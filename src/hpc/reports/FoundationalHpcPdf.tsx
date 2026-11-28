@@ -920,22 +920,22 @@ export function FoundationalHpcPdf({
           </div>
 
           {/* Row 10: आईचे नाव + आईचे शिक्षण + व्यवसाय + मोबाईल */}
-          <div className="flex items-center gap-4 w-full">
-            <div className="flex items-center gap-1.5 flex-1">
+          <div className="flex items-end gap-3 w-full">
+            <div className="flex items-end gap-1.5 w-[28%] shrink-0">
               <span className="font-bold text-slate-900 whitespace-nowrap">आईचे नाव :</span>
-              <div className="border-b border-black flex-1 min-h-[20px] px-2 font-bold text-slate-900 truncate flex items-end">
+              <div className="border-b border-black flex-1 min-w-0 min-h-[20px] px-1.5 font-bold text-slate-900 break-words leading-tight pb-0.5">
                 {profile?.motherName && profile.motherName !== "-" ? profile.motherName : "-"}
               </div>
             </div>
-            <div className="flex items-center gap-1.5 w-44">
-              <span className="font-bold text-slate-900 whitespace-nowrap text-[11px]">शिक्षण व व्यवसाय :</span>
-              <div className="border-b border-black flex-1 min-h-[20px] px-1 font-bold text-slate-900 text-center truncate flex items-end justify-center">
+            <div className="flex items-end gap-1.5 flex-1 min-w-0">
+              <span className="font-bold text-slate-900 whitespace-nowrap text-[11px] shrink-0">शिक्षण व व्यवसाय :</span>
+              <div className="border-b border-black flex-1 min-w-0 min-h-[20px] px-1.5 font-bold text-slate-900 text-[10.5px] leading-tight pb-0.5 text-center break-words">
                 {[profile?.motherEducation, profile?.motherOccupation].filter(Boolean).filter(v => v !== "-").join(", ") || "-"}
               </div>
             </div>
-            <div className="flex items-center gap-1.5 w-48">
-              <span className="font-bold text-slate-900 whitespace-nowrap text-[11px]">मोबाईल क्र. :</span>
-              <div className="border-b border-black flex-1 min-h-[20px] px-2 font-bold font-mono text-slate-900 flex items-end">
+            <div className="flex items-end gap-1.5 w-40 shrink-0">
+              <span className="font-bold text-slate-900 whitespace-nowrap text-[11px] shrink-0">मोबाईल क्र. :</span>
+              <div className="border-b border-black flex-1 min-w-0 min-h-[20px] px-1.5 font-bold font-mono text-slate-900 pb-0.5">
                 {profile?.motherPhone && profile.motherPhone !== "-"
                   ? profile.motherPhone
                   : student.parentPhone && student.parentPhone !== "-"
@@ -946,22 +946,22 @@ export function FoundationalHpcPdf({
           </div>
 
           {/* Row 11: वडिलांचे नाव + वडिलांचे शिक्षण + व्यवसाय + मोबाईल */}
-          <div className="flex items-center gap-4 w-full">
-            <div className="flex items-center gap-1.5 flex-1">
+          <div className="flex items-end gap-3 w-full">
+            <div className="flex items-end gap-1.5 w-[28%] shrink-0">
               <span className="font-bold text-slate-900 whitespace-nowrap">वडिलांचे नाव :</span>
-              <div className="border-b border-black flex-1 min-h-[20px] px-2 font-bold text-slate-900 truncate flex items-end">
+              <div className="border-b border-black flex-1 min-w-0 min-h-[20px] px-1.5 font-bold text-slate-900 break-words leading-tight pb-0.5">
                 {profile?.fatherName && profile.fatherName !== "-" ? profile.fatherName : "-"}
               </div>
             </div>
-            <div className="flex items-center gap-1.5 w-44">
-              <span className="font-bold text-slate-900 whitespace-nowrap text-[11px]">शिक्षण व व्यवसाय :</span>
-              <div className="border-b border-black flex-1 min-h-[20px] px-1 font-bold text-slate-900 text-center truncate flex items-end justify-center">
+            <div className="flex items-end gap-1.5 flex-1 min-w-0">
+              <span className="font-bold text-slate-900 whitespace-nowrap text-[11px] shrink-0">शिक्षण व व्यवसाय :</span>
+              <div className="border-b border-black flex-1 min-w-0 min-h-[20px] px-1.5 font-bold text-slate-900 text-[10.5px] leading-tight pb-0.5 text-center break-words">
                 {[profile?.fatherEducation, profile?.fatherOccupation].filter(Boolean).filter(v => v !== "-").join(", ") || "-"}
               </div>
             </div>
-            <div className="flex items-center gap-1.5 w-48">
-              <span className="font-bold text-slate-900 whitespace-nowrap text-[11px]">मोबाईल क्र. :</span>
-              <div className="border-b border-black flex-1 min-h-[20px] px-2 font-bold font-mono text-slate-900 flex items-end">
+            <div className="flex items-end gap-1.5 w-40 shrink-0">
+              <span className="font-bold text-slate-900 whitespace-nowrap text-[11px] shrink-0">मोबाईल क्र. :</span>
+              <div className="border-b border-black flex-1 min-w-0 min-h-[20px] px-1.5 font-bold font-mono text-slate-900 pb-0.5">
                 {profile?.fatherPhone && profile.fatherPhone !== "-"
                   ? profile.fatherPhone
                   : student.parentPhone && student.parentPhone !== "-"
@@ -1234,14 +1234,67 @@ export function FoundationalHpcPdf({
 
               {/* Nested Green Double Border Frame */}
               <div
-                className="rounded-2xl p-3 pt-4 bg-white min-h-[90px] flex flex-col justify-center"
+                className="rounded-2xl px-4 py-3 pt-5 bg-white min-h-[90px] flex flex-col justify-center"
                 style={{ border: "4px double #009b4d" }}
               >
-                <p className="text-xs font-bold text-slate-800 leading-relaxed text-center px-2">
-                  {profile?.familyDescription && profile.familyDescription !== "-"
-                    ? profile.familyDescription
-                    : ""}
-                </p>
+                {(() => {
+                  const mName = profile?.motherName && profile.motherName !== "-" ? profile.motherName.trim() : "";
+                  const fName = profile?.fatherName && profile.fatherName !== "-" ? profile.fatherName.trim() : "";
+                  const sibCountStr = String(profile?.siblingCount ?? "").trim();
+                  const isOneSibling = sibCountStr === "1" || sibCountStr === "१";
+                  const hasSiblings = Boolean(
+                    sibCountStr &&
+                    sibCountStr !== "-" &&
+                    sibCountStr !== "0" &&
+                    sibCountStr !== "०"
+                  );
+                  const customDesc =
+                    profile?.familyDescription && profile.familyDescription !== "-"
+                      ? profile.familyDescription.trim()
+                      : "";
+
+                  const formatMother = (n: string) =>
+                    n.startsWith("सौ.") || n.startsWith("श्रीमती") ? n : `सौ. ${n}`;
+                  const formatFather = (n: string) =>
+                    n.startsWith("श्री.") || n.startsWith("श्री ") ? n : `श्री. ${n}`;
+
+                  const membersText = customDesc
+                    ? customDesc
+                    : hasSiblings
+                    ? isOneSibling
+                      ? "आई, वडील, भावंडे व मी"
+                      : `आई, वडील, ${sibCountStr} भावंडे व मी`
+                    : mName || fName
+                    ? "आई, वडील व मी"
+                    : "";
+
+                  if (!mName && !fName && !membersText) {
+                    return null;
+                  }
+
+                  return (
+                    <div className="text-xs font-bold text-slate-900 leading-snug space-y-1 text-left">
+                      {mName && (
+                        <div>
+                          <span className="font-black text-[#8a4b08]">आई:</span>{" "}
+                          <span>{formatMother(mName)}</span>
+                        </div>
+                      )}
+                      {fName && (
+                        <div>
+                          <span className="font-black text-[#8a4b08]">वडील:</span>{" "}
+                          <span>{formatFather(fName)}</span>
+                        </div>
+                      )}
+                      {membersText && (
+                        <div>
+                          <span className="font-black text-[#8a4b08]">कुटुंबातील व्यक्ती:</span>{" "}
+                          <span>{membersText}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
               <div className="text-center mt-1">
                 <span className="text-sm font-black text-slate-900">माझे कुटुंब</span>

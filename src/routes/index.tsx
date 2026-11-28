@@ -30,6 +30,27 @@ import logoImg from "@/assets/logo.jpeg";
 import heroVideo from "@/assets/new-hero-banner.mp4";
 
 export const Route = createFileRoute("/")({
+  head: () => ({
+    links: [{ rel: "canonical", href: "https://sgkbrainova.com/" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "SGK Brainova",
+          operatingSystem: "Android, Web",
+          applicationCategory: "EducationalApplication",
+          url: "https://sgkbrainova.com/",
+          downloadUrl:
+            "https://play.google.com/store/apps/details?id=com.spark.sgkbrainova",
+          inLanguage: "mr",
+          description:
+            "महाराष्ट्रातील शिक्षकांसाठी वेळापत्रक, परिपाठ, मासिक सभा, MDM, SQAAF, CCE निकाल, HPC Card, पाठ टाचणवही, गृहपाठ व प्रश्नपत्रिका तयार करण्याचे डिजिटल व्यासपीठ.",
+        }),
+      },
+    ],
+  }),
   component: LandingPage,
 });
 

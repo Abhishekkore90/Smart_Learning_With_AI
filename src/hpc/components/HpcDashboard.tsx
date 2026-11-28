@@ -35,6 +35,7 @@ import { toast } from "sonner";
 import { HpcStageId } from "../types/hpc";
 import { HPC_STAGES_INFO } from "../data/hpcCurricularGoals";
 import { HpcAddStudentModal } from "./HpcAddStudentModal";
+import { HpcPdfProgressModal } from "./HpcPdfProgressModal";
 import {
   getHpcProgressForClass,
   HpcStudentProgressItem,
@@ -102,8 +103,24 @@ export function HpcDashboard() {
   });
   const [academicYear, setAcademicYear] = useState<string>(() => getInitialAcademicYear());
   const [selectedMedium, setSelectedMedium] = useState<string>(() => {
-    return localStorage.getItem("cce_selected_medium") || "marathi";
+    if (typeof window !== "undefined") {
+      return (
+        localStorage.getItem("hpc_selected_medium") ||
+        localStorage.getItem("cce_selected_medium") ||
+        "marathi"
+      );
+    }
+    return "marathi";
   });
+
+  const handleMediumChange = (med: string) => {
+    setSelectedMedium(med);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("hpc_selected_medium", med);
+      localStorage.setItem("cce_selected_medium", med);
+      window.dispatchEvent(new CustomEvent("hpc_medium_changed", { detail: med }));
+    }
+  };
 
   const handleAcademicYearChange = (yr: string) => {
     setAcademicYear(yr);
@@ -129,13 +146,21 @@ export function HpcDashboard() {
         setActiveStage(e.detail.stageId);
       }
     };
+    const handleMediumEvent = (e: any) => {
+      const med = e.detail;
+      if (med && med !== selectedMedium) {
+        setSelectedMedium(med);
+      }
+    };
     window.addEventListener("hpc_academic_year_changed", handleYearEvent);
     window.addEventListener("hpc_class_changed", handleClassEvent);
+    window.addEventListener("hpc_medium_changed", handleMediumEvent);
     return () => {
       window.removeEventListener("hpc_academic_year_changed", handleYearEvent);
       window.removeEventListener("hpc_class_changed", handleClassEvent);
+      window.removeEventListener("hpc_medium_changed", handleMediumEvent);
     };
-  }, [academicYear, selectedClass, activeStage]);
+  }, [academicYear, selectedClass, activeStage, selectedMedium]);
 
   const [selectedDivision, setSelectedDivision] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "pending">("all");
@@ -328,6 +353,7 @@ export function HpcDashboard() {
   // Download PDF
   const handleDownloadPdf = async () => {
     if (!previewContainerRef.current) return;
+    setPdfProgress({ current: 0, total: 0, message: "" });
     setPdfGenerating(true);
     try {
       const filename = `HPC_${previewStudent.student.name}_${selectedClass}.pdf`;
@@ -374,14 +400,22 @@ export function HpcDashboard() {
             </div>
           </div>
 
-          {/* Quick Medium Info */}
+          {/* Medium Selector (like CCE) */}
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="bg-white/90 backdrop-blur-md border border-slate-200/90 rounded-2xl px-4 py-2 flex items-center gap-2.5 shadow-xs">
-              <div className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">माध्यम:</span>
-              <span className="text-xs font-black text-emerald-700">
-                {selectedMedium === "semi" ? "सेमी इंग्रजी" : "मराठी"}
-              </span>
+            <div className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/20 rounded-2xl px-4 py-2 ring-2 ring-purple-100/60">
+              <span className="text-xs font-bold text-purple-200 uppercase tracking-wider">माध्यम:</span>
+              <select
+                value={selectedMedium}
+                onChange={(e) => handleMediumChange(e.target.value)}
+                className="bg-transparent text-white text-xs font-extrabold outline-none cursor-pointer border-none"
+              >
+                <option value="marathi" className="text-slate-800 font-bold">
+                  मराठी माध्यम (Marathi)
+                </option>
+                <option value="semi" className="text-slate-800 font-bold">
+                  सेमी इंग्रजी (Semi-English)
+                </option>
+              </select>
             </div>
           </div>
         </div>
@@ -658,42 +692,6 @@ export function HpcDashboard() {
             <div className="h-6 w-px bg-slate-200 hidden lg:block mx-1" />
 
             {/* Division Selector */}
-            <div className="flex items-center gap-1.5 bg-slate-100/90 hover:bg-slate-200/80 px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 border border-slate-200/60 shadow-2xs transition-colors">
-              <span className="text-slate-500 font-black">तुकडी:</span>
-              <select
-                value={selectedDivision}
-                onChange={(e) => setSelectedDivision(e.target.value)}
-                className="bg-transparent outline-none cursor-pointer font-black text-indigo-700"
-              >
-                <option value="all">सर्व (All)</option>
-                <option value="अ">तुकडी अ</option>
-                <option value="ब">तुकडी ब</option>
-                <option value="क">तुकडी क</option>
-                <option value="ड">तुकडी ड</option>
-              </select>
-            </div>
-
-            {/* Status Filter */}
-            <div className="flex items-center gap-1.5 bg-slate-100/90 hover:bg-slate-200/80 px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 border border-slate-200/60 shadow-2xs transition-colors">
-              <span className="text-slate-500 font-black">स्थिती:</span>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="bg-transparent outline-none cursor-pointer font-black text-indigo-700"
-              >
-                <option value="all">सर्व (All)</option>
-                <option value="completed">केवळ पूर्ण (Completed)</option>
-                <option value="pending">अपूर्ण (Pending)</option>
-              </select>
-            </div>
-
-            <button
-              onClick={loadProgress}
-              className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer shadow-2xs"
-              title="माहिती रिफ्रेश करा"
-            >
-              <RefreshCw className="size-3.5" />
-            </button>
           </div>
 
           {/* Actions: Add Student & Search Box */}
@@ -749,7 +747,111 @@ export function HpcDashboard() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Card List (Zero Horizontal Scrollbar) */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {filteredStudents.map((item) => {
+              const s = item.student;
+              return (
+                <div key={s.id} className="p-3.5 space-y-3 bg-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="inline-flex items-center justify-center size-7 rounded-lg bg-slate-100 font-black text-slate-800 text-xs shrink-0">
+                        {s.rollNo}
+                      </span>
+                      <div className="size-9 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 font-black text-white flex items-center justify-center overflow-hidden shrink-0 text-xs">
+                        {s.photoUrl ? (
+                          <img src={s.photoUrl} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          s.name.charAt(0)
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block font-black text-slate-900 text-xs truncate">{s.fullName || s.name}</span>
+                        <span className="text-[10px] text-slate-500 font-semibold block truncate">
+                          तुकडी: {s.division || "अ"}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black ${
+                        item.overallStatus === "completed"
+                          ? "bg-emerald-600 text-white"
+                          : item.overallStatus === "in_progress"
+                          ? "bg-amber-500 text-white"
+                          : "bg-slate-200 text-slate-700"
+                      }`}
+                    >
+                      {item.overallStatus === "completed" ? "पूर्ण ✓" : item.overallStatus === "in_progress" ? "प्रगतीपथावर" : "अपूर्ण"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Link
+                      to="/teacher/hpc/student/$studentId"
+                      params={{ studentId: s.id }}
+                      className={`text-center px-2.5 py-1.5 rounded-xl text-[11px] font-black ${
+                        item.profileCompleted ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      भाग अ: {item.profileCompleted ? "✓ पूर्ण" : "+ नोंदवा"}
+                    </Link>
+                    <Link
+                      to="/teacher/hpc/assessment/$studentId"
+                      params={{ studentId: s.id }}
+                      search={{ session: "session1" } as any}
+                      className={`text-center px-2.5 py-1.5 rounded-xl text-[11px] font-black ${
+                        item.session1Completed ? "bg-indigo-100 text-indigo-800" : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      सत्र १: {item.session1Completed ? "✓ पूर्ण" : "+ भरा"}
+                    </Link>
+                    <Link
+                      to="/teacher/hpc/assessment/$studentId"
+                      params={{ studentId: s.id }}
+                      search={{ session: "session2" } as any}
+                      className={`text-center px-2.5 py-1.5 rounded-xl text-[11px] font-black ${
+                        item.session2Completed ? "bg-purple-100 text-purple-800" : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      सत्र २: {item.session2Completed ? "✓ पूर्ण" : "+ भरा"}
+                    </Link>
+                    <Link
+                      to="/teacher/hpc/assessment/$studentId"
+                      params={{ studentId: s.id }}
+                      search={{ tab: "annual" } as any}
+                      className={`text-center px-2.5 py-1.5 rounded-xl text-[11px] font-black ${
+                        item.annualCompleted ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      वार्षिक: {item.annualCompleted ? "✓ पूर्ण" : "+ भरा"}
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      onClick={() => handleOpenPreview(s.id)}
+                      disabled={previewLoadingId === s.id}
+                      className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-orange-50 text-orange-700 font-bold text-xs border border-orange-300 cursor-pointer disabled:opacity-50"
+                    >
+                      {previewLoadingId === s.id ? <Loader2 className="size-3.5 animate-spin" /> : <Eye className="size-3.5" />}
+                      <span>HPC कार्ड पहा</span>
+                    </button>
+                    <Link
+                      to="/teacher/hpc/assessment/$studentId"
+                      params={{ studentId: s.id }}
+                      className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-xs border border-emerald-300"
+                    >
+                      <Edit className="size-3.5" />
+                      <span>HPC कार्ड भरा</span>
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 border-b-2 border-slate-300 text-slate-950 font-black text-sm sm:text-base tracking-wider uppercase">
@@ -907,6 +1009,7 @@ export function HpcDashboard() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
@@ -915,29 +1018,29 @@ export function HpcDashboard() {
         <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden">
           <div className="bg-slate-900 rounded-2xl sm:rounded-3xl w-full max-w-6xl h-[94vh] max-h-[94vh] flex flex-col shadow-2xl overflow-hidden border border-slate-700/80 animate-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-700/80 flex items-center justify-between bg-slate-900 text-white shrink-0">
-              <div>
-                <h3 className="text-base font-black">
+            <div className="p-3 sm:p-5 border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white shrink-0">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-black truncate">
                   HPC समग्र प्रगतिपत्रक प्रिव्ह्यू: {previewStudent.student?.name}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-[11px] sm:text-xs text-slate-400 truncate">
                   {currentStageInfo.titleMarathi} | इयत्ता {selectedClass} | सन {academicYear}
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <button
                   onClick={handlePrint}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border border-slate-700 shadow-xs"
+                  className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-[11px] sm:text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer border border-slate-700 shadow-xs"
                   title="थेट प्रिंट करा किंवा PDF सेव्ह करा"
                 >
                   <Printer className="size-3.5" />
-                  <span>प्रिंट / PDF सेव्ह</span>
+                  <span>प्रिंट / PDF</span>
                 </button>
                 <button
                   onClick={handleDownloadPdf}
                   disabled={pdfGenerating}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] sm:text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {pdfGenerating ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -947,12 +1050,12 @@ export function HpcDashboard() {
                   <span>
                     {pdfGenerating
                       ? pdfProgress.message || "PDF तयार होत आहे..."
-                      : "PDF डाऊनलोड करा"}
+                      : "PDF डाऊनलोड"}
                   </span>
                 </button>
                 <button
                   onClick={() => setPreviewStudent(null)}
-                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                  className="p-1.5 sm:p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
                 >
                   <X className="size-5" />
                 </button>
@@ -960,14 +1063,15 @@ export function HpcDashboard() {
             </div>
 
             {/* Modal Body / Report Container */}
-            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto p-4 sm:p-8 bg-slate-200/90 flex flex-col items-center">
-              <div className="mb-5 px-5 py-2.5 bg-white/95 backdrop-blur-md rounded-full text-xs font-black text-slate-800 border border-slate-300 shadow-xs flex items-center gap-2 shrink-0 sticky top-0 z-20">
-                <FileText className="size-4 text-indigo-600" />
-                <span>HPC समग्र प्रगतिपत्रक (एकूण १९ पृष्ठे) — खाली स्क्रोल करून सर्व पृष्ठे तपासा</span>
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden md:overflow-x-auto p-2 sm:p-8 bg-slate-200/90 flex flex-col items-center">
+              <style>{`@media screen and (max-width: 768px) { .hpc-mobile-preview-fit { zoom: 0.42; } }`}</style>
+              <div className="mb-3 sm:mb-5 px-3 sm:px-5 py-2 bg-white/95 backdrop-blur-md rounded-full text-[11px] sm:text-xs font-black text-slate-800 border border-slate-300 shadow-xs flex items-center gap-2 shrink-0 sticky top-0 z-20 max-w-full">
+                <FileText className="size-4 text-indigo-600 shrink-0" />
+                <span className="truncate">HPC समग्र प्रगतिपत्रक — खाली स्क्रोल करून सर्व पृष्ठे तपासा</span>
               </div>
               <div
                 ref={previewContainerRef}
-                className="scale-[0.9] sm:scale-100 origin-top flex flex-col items-center"
+                className="hpc-mobile-preview-fit origin-top flex flex-col items-center"
               >
                 {activeStage === "foundational" ? (
                   <FoundationalHpcPdf
@@ -1027,6 +1131,13 @@ export function HpcDashboard() {
           }}
         />
       )}
+
+      <HpcPdfProgressModal
+        isOpen={pdfGenerating}
+        current={pdfProgress.current}
+        total={pdfProgress.total}
+        message={pdfProgress.message}
+      />
     </div>
   );
 }

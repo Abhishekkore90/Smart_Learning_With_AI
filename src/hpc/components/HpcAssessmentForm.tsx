@@ -1253,7 +1253,7 @@ export function HpcAssessmentForm({
         <p className="text-[11px] font-black text-slate-400 uppercase tracking-wider px-3 pt-1 pb-2">
           {isFoundational ? "६ विकास क्षेत्रे (6 Developmental Areas):" : "मूल्यांकन विषय सूची (Subjects):"}
         </p>
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pb-1">
           {areas.map((area, idx) => {
             const isSelected = activeAreaId === area.id;
             const areaRecord = areaAssessments[area.id];
@@ -1267,7 +1267,7 @@ export function HpcAssessmentForm({
               <button
                 key={area.id}
                 onClick={() => setActiveAreaId(area.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black transition-all whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl text-[11px] sm:text-xs font-black transition-all text-left sm:whitespace-nowrap cursor-pointer ${
                   isSelected
                     ? "bg-slate-900 text-white shadow-md shadow-slate-900/20 scale-[1.01]"
                     : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
@@ -1420,37 +1420,6 @@ export function HpcAssessmentForm({
 
         {/* ---------------- 3. Activities & Outcomes (उपक्रम व कृती) ---------------- */}
         <div>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-end pb-3 border-b border-slate-100 gap-2">
-            {availableCompetencies.length > 0 && (
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-slate-500">क्षमता निवडा:</span>
-                <select
-                  value={activeBankCompCode}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSelectedBankCompCode(val);
-                    if (val) {
-                      const match = availableCompetencies.find((c) => c.code === val);
-                      if (match && !(currentAssessment.selectedCompetencyIds || []).includes(match.id)) {
-                        updateCurrentAssessment({
-                          selectedCompetencyIds: [...(currentAssessment.selectedCompetencyIds || []), match.id],
-                        });
-                      }
-                    }
-                  }}
-                  className="px-3 py-1.5 text-xs font-black rounded-full border border-indigo-200 bg-indigo-50/70 text-indigo-900 cursor-pointer max-w-[260px] shadow-2xs"
-                >
-                  <option value="">-- कृपया क्षमता निवडा --</option>
-                  {availableCompetencies.map((c) => (
-                    <option key={c.id} value={c.code}>
-                      {c.code}: {c.titleMarathi.slice(0, 30)}...
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-
           {!activeBankCompCode ? (
             <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl mt-4 text-center space-y-2">
               <Sparkles className="size-6 text-purple-600 mx-auto" />
@@ -1482,25 +1451,6 @@ export function HpcAssessmentForm({
                           या क्षमतेअंतर्गत विद्यार्थ्याने साध्य केलेल्या अध्ययन निष्पत्ती निवडा
                         </p>
                       </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const allSelected = learningOutcomes.every((lo) =>
-                            (currentAssessment.selectedLearningOutcomes || []).includes(lo)
-                          );
-                          updateCurrentAssessment({
-                            selectedLearningOutcomes: allSelected ? [] : [...learningOutcomes],
-                          });
-                        }}
-                        className="px-3.5 py-1.5 rounded-full text-xs font-black bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 transition-all cursor-pointer shadow-2xs"
-                      >
-                        {(currentAssessment.selectedLearningOutcomes || []).length === learningOutcomes.length
-                          ? "सर्व अनचेक करा"
-                          : "सर्व साध्य (Select All) ✓"}
-                      </button>
                     </div>
                   </div>
 

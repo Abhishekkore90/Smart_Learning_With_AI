@@ -35,6 +35,7 @@ import {
   getHpcDynamicActivities,
 } from "@/hpc/services/hpcService";
 import { generateHpcPdf, downloadBlob } from "@/hpc/reports/HpcPdfGenerator";
+import { HpcPdfProgressModal } from "@/hpc/components/HpcPdfProgressModal";
 import { FoundationalHpcPdf } from "@/hpc/reports/FoundationalHpcPdf";
 import { PreparatoryHpcPdf } from "@/hpc/reports/PreparatoryHpcPdf";
 import { MiddleHpcPdf } from "@/hpc/reports/MiddleHpcPdf";
@@ -72,8 +73,24 @@ function TeacherHpcReportsPage() {
   });
   const [academicYear, setAcademicYear] = useState<string>(() => getInitialAcademicYear());
   const [selectedMedium, setSelectedMedium] = useState<string>(() => {
-    return localStorage.getItem("cce_selected_medium") || "marathi";
+    if (typeof window !== "undefined") {
+      return (
+        localStorage.getItem("hpc_selected_medium") ||
+        localStorage.getItem("cce_selected_medium") ||
+        "marathi"
+      );
+    }
+    return "marathi";
   });
+
+  const handleMediumChange = (med: string) => {
+    setSelectedMedium(med);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("hpc_selected_medium", med);
+      localStorage.setItem("cce_selected_medium", med);
+      window.dispatchEvent(new CustomEvent("hpc_medium_changed", { detail: med }));
+    }
+  };
 
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<StudentInfoSummary[]>([]);
@@ -100,11 +117,18 @@ function TeacherHpcReportsPage() {
         setSelectedClass(e.detail.cls);
       }
     };
+    const handleMediumChangeEvent = (e: any) => {
+      if (e.detail && e.detail !== selectedMedium) {
+        setSelectedMedium(e.detail);
+      }
+    };
     window.addEventListener("hpc_class_changed", handleClassChange);
+    window.addEventListener("hpc_medium_changed", handleMediumChangeEvent);
     return () => {
       window.removeEventListener("hpc_class_changed", handleClassChange);
+      window.removeEventListener("hpc_medium_changed", handleMediumChangeEvent);
     };
-  }, [selectedClass]);
+  }, [selectedClass, selectedMedium]);
 
   useEffect(() => {
     let isMounted = true;
@@ -152,7 +176,7 @@ function TeacherHpcReportsPage() {
         getHpcAnnualSummary(studentId, academicYear),
         getHpcStudentAttendance(selectedClass, academicYear, studentId),
         getHpcSchoolSettings(),
-        getHpcClassWorkingDays(selectedClass, academicYear),
+        getHpcClassWorkingDays(selectedClass, academicYear, selectedMedium),
         getHpcDynamicRubrics(),
         getHpcDynamicActivities(),
       ]);
@@ -215,6 +239,7 @@ function TeacherHpcReportsPage() {
   // Download Single PDF
   const handleDownloadSinglePdf = async (customData?: any) => {
     if (!previewContainerRef.current) return;
+    setPdfProgress({ current: 0, total: 0, message: "" });
     setPdfGenerating(true);
     try {
       const currentStudent = customData || activePreviewStudent;
@@ -357,6 +382,18 @@ function TeacherHpcReportsPage() {
                   {c.label}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-3.5 py-2 rounded-2xl shadow-sm">
+            <span className="text-xs font-bold text-purple-200">माध्यम:</span>
+            <select
+              value={selectedMedium}
+              onChange={(e) => handleMediumChange(e.target.value)}
+              className="bg-transparent text-xs font-black text-white outline-none cursor-pointer"
+            >
+              <option value="marathi" className="text-slate-800 font-bold">मराठी माध्यम (Marathi)</option>
+              <option value="semi" className="text-slate-800 font-bold">सेमी इंग्रजी (Semi-English)</option>
             </select>
           </div>
         </div>
@@ -532,10 +569,11 @@ function TeacherHpcReportsPage() {
             </div>
 
             {/* Modal Body / Report Container */}
-            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto p-4 sm:p-8 bg-slate-200/90 flex flex-col items-center">
-              <div className="mb-5 px-5 py-2.5 bg-white/95 backdrop-blur-md rounded-full text-xs font-black text-slate-800 border border-slate-300 shadow-xs flex items-center gap-2 shrink-0 sticky top-0 z-20">
-                <FileText className="size-4 text-indigo-600" />
-                <span>HPC समग्र प्रगतिपत्रक (एकूण १९ पृष्ठे) — खाली स्क्रोल करून सर्व पृष्ठे तपासा</span>
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden md:overflow-x-auto p-2 sm:p-8 bg-slate-200/90 flex flex-col items-center">
+              <style>{`@media screen and (max-width: 768px) { .hpc-mobile-preview-fit { zoom: 0.42; } }`}</style>
+              <div className="mb-3 sm:mb-5 px-3 sm:px-5 py-2 bg-white/95 backdrop-blur-md rounded-full text-[11px] sm:text-xs font-black text-slate-800 border border-slate-300 shadow-xs flex items-center gap-2 shrink-0 sticky top-0 z-20 max-w-full">
+                <FileText className="size-4 text-indigo-600 shrink-0" />
+                <span className="truncate">HPC समग्र प्रगतिपत्रक — खाली स्क्रोल करून सर्व पृष्ठे तपासा</span>
               </div>
 
               <div
@@ -545,7 +583,7 @@ function TeacherHpcReportsPage() {
                   transformOrigin: "top center",
                   marginBottom: previewZoom < 100 ? `-${(100 - previewZoom) * 180}px` : "24px",
                 }}
-                className="flex flex-col items-center transition-transform"
+                className="hpc-mobile-preview-fit flex flex-col items-center transition-transform"
               >
                 {stageId === "foundational" ? (
                   <FoundationalHpcPdf
@@ -588,6 +626,13 @@ function TeacherHpcReportsPage() {
           </div>
         </div>
       )}
+
+      <HpcPdfProgressModal
+        isOpen={pdfGenerating}
+        current={pdfProgress.current}
+        total={pdfProgress.total}
+        message={pdfProgress.message}
+      />
     </div>
   );
 }

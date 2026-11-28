@@ -7,3 +7,5 @@ Allow: /
 
 User-agent: Googlebot-Image
 Allow: /
+
+Sitemap: https://sgkbrainova.com/sitemap.xml

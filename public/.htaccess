@@ -1,9 +1,15 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  ErrorDocument 404 /404.html
+
   RewriteRule ^index\.html$ - [L]
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteCond %{REQUEST_FILENAME} !-l
-  RewriteRule . /index.html [L]
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  RewriteRule ^(about|admin|ai-shikshak|ai-tools|cce-nikal|contact|courses|digital_school|digital-school|digital-school-software|forgot-password|gruhpath|hpc-card|login|masik-sabha|mcq|mdm-madhyanha-bhojan|mentors|paripath|path-tachan|prashnapatrika|pricing|products|profile|resources|school|shikshak-sanchika|signup|sqaaf|student|teacher|teacher-overview|templates|upload|uploader|varshik-masik-niyojan|velapatrak|vidyarthi-sanchika|webResult)(/.*)?$ /index.html [L]
+
+  RewriteRule ^ - [R=404,L]
 </IfModule>

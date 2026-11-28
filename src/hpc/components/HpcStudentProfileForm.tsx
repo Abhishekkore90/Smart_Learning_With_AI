@@ -28,6 +28,7 @@ import {
   MapPin,
   HeartHandshake,
   BookOpen,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { compressImageToDataUrl } from "@/lib/imageCompress";
@@ -749,32 +750,49 @@ export function HpcStudentProfileForm({
     }
   };
 
-  const handleWorkingDaysChange = (monthKey: string, valStr: string) => {
-    const clean = valStr.replace(/[^0-9]/g, "");
-    if (clean === "") {
-      setWorkingDays((prev) => ({ ...prev, [monthKey]: 0 }));
-      return;
+  const [showWorkingDaysModal, setShowWorkingDaysModal] = useState(false);
+  const [workingDaysDraft, setWorkingDaysDraft] = useState<Record<string, number>>({});
+  const [savingWorkingDays, setSavingWorkingDays] = useState(false);
+
+  const handleOpenWorkingDaysModal = () => {
+    setWorkingDaysDraft({ ...workingDays });
+    setShowWorkingDaysModal(true);
+  };
+
+  const handleSaveClassWorkingDays = async () => {
+    setSavingWorkingDays(true);
+    try {
+      const ok = await saveHpcClassWorkingDays(classId, academicYear, workingDaysDraft);
+      if (ok) {
+        setWorkingDays({ ...workingDaysDraft });
+        setAttendedDays((aPrev) => {
+          const updated = { ...aPrev };
+          Object.keys(workingDaysDraft).forEach((k) => {
+            const maxD = workingDaysDraft[k] ?? 0;
+            if ((updated[k] || 0) > maxD) {
+              updated[k] = maxD;
+            }
+          });
+          return updated;
+        });
+        toast.success(`इयत्ता ${classId} मधील सर्व विद्यार्थ्यांसाठी कामाचे दिवस जतन झाले!`);
+        setShowWorkingDaysModal(false);
+      } else {
+        toast.error("कामाचे दिवस जतन करताना त्रुटी आली.");
+      }
+    } catch (err: any) {
+      toast.error("त्रुटी: " + (err?.message || "पुन्हा प्रयत्न करा."));
+    } finally {
+      setSavingWorkingDays(false);
     }
-    const num = Math.min(31, Math.max(0, parseInt(clean, 10) || 0));
-    setWorkingDays((prev) => {
-      const next = { ...prev, [monthKey]: num };
-      // Bounded attended days if exceeded
-      setAttendedDays((aPrev) => {
-        if ((aPrev[monthKey] || 0) > num) {
-          return { ...aPrev, [monthKey]: num };
-        }
-        return aPrev;
-      });
-      return next;
-    });
   };
 
   const handleFillDefaultWorkingDays = () => {
     const defaultMap = Object.fromEntries(
       ATTENDANCE_MONTHS.map((m) => [m.key, m.defaultWorkingDays])
     );
-    setWorkingDays(defaultMap);
-    toast.success("सर्व महिन्यांचे प्रमाणभूत कामकाज दिवस (Default Working Days) भरले!");
+    setWorkingDaysDraft(defaultMap);
+    toast.success("सर्व महिन्यांचे प्रमाणभूत कामकाज दिवस भरले! आता जतन करा वर क्लिक करा.");
   };
 
   const handleAttendanceChange = (monthKey: string, valStr: string) => {
@@ -1531,7 +1549,7 @@ export function HpcStudentProfileForm({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  मुख्याध्यापक / शाळाप्रमुख नाव (HPC स्वाक्षरी)
+                  मुख्याध्यापक / शाळाप्रमुख नाव
                 </label>
                 <input
                   type="text"
@@ -2069,22 +2087,22 @@ export function HpcStudentProfileForm({
                 <CalendarCheck className="size-5 text-emerald-700 shrink-0" />
                 <div>
                   <span className="text-xs font-black text-emerald-950 block">
-                    प्रत्येक महिन्याचे 'कामाचे दिवस' व 'हजर दिवस' थेट भरा
+                    प्रत्येक विद्यार्थ्याचे फक्त 'हजर दिवस' भरा
                   </span>
                   <span className="text-[11px] font-semibold text-emerald-800 block">
-                    (हे भरलेले कामकाज दिवस वर्ग पातळीवर सेव्ह होतात व सर्व विद्यार्थ्यांसाठी उपलब्ध राहतात)
+                    (वर्गाचे कामाचे दिवस उजवीकडील बटणावरून भरा — ते या वर्गातील सर्व विद्यार्थ्यांना लागू होतील)
                   </span>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={handleFillDefaultWorkingDays}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer self-start sm:self-auto shrink-0"
-                title="महाराष्ट्र शासनाचे मानक कामकाज दिवस भरा"
+                onClick={handleOpenWorkingDaysModal}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black transition-all shadow-sm active:scale-95 cursor-pointer self-start sm:self-auto shrink-0"
+                title="संपूर्ण वर्गासाठी महिन्यांचे कामाचे दिवस भरा"
               >
-                <Sparkles className="size-3.5 text-emerald-600" />
-                <span>मानक कामकाज दिवस भरा (Auto-fill Standard Days)</span>
+                <Calendar className="size-3.5" />
+                <span>वर्गाचे कामाचे दिवस भरा</span>
               </button>
             </div>
 
@@ -2122,14 +2140,9 @@ export function HpcStudentProfileForm({
                       <div className="grid grid-cols-2 gap-2 text-left">
                         <div>
                           <label className="text-[10px] font-bold text-slate-500 block mb-1">कामाचे दिवस</label>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={workingVal === 0 ? "" : workingVal}
-                            onChange={(e) => handleWorkingDaysChange(m.key, e.target.value)}
-                            placeholder="22"
-                            className="w-full px-2 py-1.5 text-xs font-bold text-slate-800 bg-white border border-slate-200 rounded-xl text-center focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100"
-                          />
+                          <div className="w-full px-2 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200/80 rounded-xl text-center select-none">
+                            {workingVal}
+                          </div>
                         </div>
 
                         <div>
@@ -2195,14 +2208,9 @@ export function HpcStudentProfileForm({
                       <div className="grid grid-cols-2 gap-2 text-left">
                         <div>
                           <label className="text-[10px] font-bold text-slate-500 block mb-1">कामाचे दिवस</label>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={workingVal === 0 ? "" : workingVal}
-                            onChange={(e) => handleWorkingDaysChange(m.key, e.target.value)}
-                            placeholder="22"
-                            className="w-full px-2 py-1.5 text-xs font-bold text-slate-800 bg-white border border-slate-200 rounded-xl text-center focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-100"
-                          />
+                          <div className="w-full px-2 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200/80 rounded-xl text-center select-none">
+                            {workingVal}
+                          </div>
                         </div>
 
                         <div>
@@ -2533,6 +2541,118 @@ export function HpcStudentProfileForm({
               {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
               <span>जतन करा आणि भाग ब (सत्रनिहाय मूल्यमापन) वर जा →</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Shared Class Working Days Modal (Applies to ALL students in the same class) */}
+      {showWorkingDaysModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
+            <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-500 to-orange-600 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center">
+                  <Calendar className="size-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black">वर्गाचे कामाचे दिवस (Class Working Days)</h3>
+                  <p className="text-xs text-amber-100 font-semibold">
+                    इयत्ता {classId} | सन {academicYear} — हे दिवस या वर्गातील सर्व विद्यार्थ्यांना लागू होतील
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWorkingDaysModal(false)}
+                className="size-8 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleFillDefaultWorkingDays}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold cursor-pointer"
+                >
+                  <Sparkles className="size-3.5" />
+                  <span>मानक दिवस भरा</span>
+                </button>
+              </div>
+
+              <div>
+                <span className="text-xs font-black text-blue-800 block mb-2">प्रथम सत्र (जून ते ऑक्टोबर):</span>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {ATTENDANCE_MONTHS.filter((m) => m.term === 1).map((m) => (
+                    <div key={m.key} className="text-center">
+                      <label className="text-[11px] font-bold text-slate-600 block mb-1">{m.labelMarathi}</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="31"
+                        value={workingDaysDraft[m.key] !== undefined ? workingDaysDraft[m.key] : 0}
+                        onChange={(e) => {
+                          const num = Math.min(31, Math.max(0, parseInt(e.target.value, 10) || 0));
+                          setWorkingDaysDraft((prev) => ({ ...prev, [m.key]: num }));
+                        }}
+                        className="w-full text-center text-xs font-black py-2 border border-slate-300 rounded-xl focus:border-amber-500 focus:outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <span className="text-xs font-black text-purple-800 block mb-2">द्वितीय सत्र (नोव्हेंबर ते मे):</span>
+                <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
+                  {ATTENDANCE_MONTHS.filter((m) => m.term === 2).map((m) => (
+                    <div key={m.key} className="text-center">
+                      <label className="text-[11px] font-bold text-slate-600 block mb-1">{m.labelMarathi}</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="31"
+                        value={workingDaysDraft[m.key] !== undefined ? workingDaysDraft[m.key] : 0}
+                        onChange={(e) => {
+                          const num = Math.min(31, Math.max(0, parseInt(e.target.value, 10) || 0));
+                          setWorkingDaysDraft((prev) => ({ ...prev, [m.key]: num }));
+                        }}
+                        className="w-full text-center text-xs font-black py-2 border border-slate-300 rounded-xl focus:border-amber-500 focus:outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs font-bold text-slate-800">
+                <span>वार्षिक एकूण कामाचे दिवस:</span>
+                <span className="text-sm font-black text-amber-700 font-mono">
+                  {Object.values(workingDaysDraft).reduce((a, b) => a + (Number(b) || 0), 0)} दिवस
+                </span>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-slate-200 flex items-center justify-end gap-3 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setShowWorkingDaysModal(false)}
+                disabled={savingWorkingDays}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                रद्द करा
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveClassWorkingDays}
+                disabled={savingWorkingDays}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-black shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {savingWorkingDays ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                <span>वर्गासाठी जतन करा</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import {
   useNavigate,
   useSearch,
 } from "@tanstack/react-router";
+import { buildSeoHead } from "@/components/seo/SeoFeatureLandingPage";
 import {
   motion,
   AnimatePresence,
@@ -56,16 +57,7 @@ export const Route = createFileRoute("/courses/")({
         ? search.action
         : undefined,
   }),
-  head: () => ({
-    meta: [
-      { title: "Choose Your Path — SMART LEARNING" },
-      {
-        name: "description",
-        content:
-          "Select a domain and start your learning journey or contribute your knowledge.",
-      },
-    ],
-  }),
+  head: () => buildSeoHead("courses"),
   component: InteractiveCourseSelection,
 });
 

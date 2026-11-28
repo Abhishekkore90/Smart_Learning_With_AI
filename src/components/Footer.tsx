@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Sparkles, Globe, Mail, MapPin, Phone } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { DICTIONARY } from "@/lib/translations";
+import { SEO_PAGES } from "@/data/seoPagesData";
 import logoImg from "@/assets/logo.jpeg";
 
 function WhatsAppIcon({ className = "size-5" }: { className?: string }) {
@@ -131,6 +132,23 @@ export function Footer() {
                 <Sparkles className="size-5" />
               </button>
             </div>
+          </div>
+        </div>
+
+        <div className="pt-8 pb-8 border-t border-white/10">
+          <h4 className="text-xs font-black text-footer-heading uppercase tracking-widest mb-4">
+            शिक्षक व शाळा विभाग (Quick Guides)
+          </h4>
+          <div className="flex flex-wrap gap-2">
+            {SEO_PAGES.map((p) => (
+              <Link
+                key={p.slug}
+                to={`/${p.slug}` as any}
+                className="text-xs text-footer-text/90 hover:text-primary-light bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg transition-colors"
+              >
+                {p.label}
+              </Link>
+            ))}
           </div>
         </div>
 

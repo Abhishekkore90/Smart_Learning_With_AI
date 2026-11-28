@@ -570,16 +570,34 @@ export async function getHpcStudentAttendance(
   };
 }
 
+function resolveMediumKey(medium?: string): "marathi" | "semi" {
+  const raw =
+    medium ||
+    (typeof window !== "undefined"
+      ? localStorage.getItem("hpc_selected_medium") ||
+        localStorage.getItem("cce_selected_medium")
+      : "") ||
+    "marathi";
+  return raw.toLowerCase().includes("semi") ? "semi" : "marathi";
+}
+
 /**
- * Get shared class working days for a specific academic year and class
+ * Get shared class working days for a specific academic year, class, and medium
  */
 export async function getHpcClassWorkingDays(
   classId: string,
-  academicYear: string
+  academicYear: string,
+  medium?: string
 ): Promise<Record<string, number>> {
   try {
-    const docId = `${academicYear}_${classId}`;
-    const snap = await getDoc(doc(db, "hpc_class_working_days", docId));
+    const cleanMed = resolveMediumKey(medium);
+    const medDocId = `${academicYear}_${classId}_${cleanMed}`;
+    const medSnap = await getDoc(doc(db, "hpc_class_working_days", medDocId));
+    if (medSnap.exists()) {
+      return (medSnap.data().workingDays as Record<string, number>) || {};
+    }
+    const legacyDocId = `${academicYear}_${classId}`;
+    const snap = await getDoc(doc(db, "hpc_class_working_days", legacyDocId));
     if (snap.exists()) {
       return (snap.data().workingDays as Record<string, number>) || {};
     }
@@ -590,20 +608,23 @@ export async function getHpcClassWorkingDays(
 }
 
 /**
- * Save shared class working days for a specific academic year and class
+ * Save shared class working days for a specific academic year, class, and medium
  */
 export async function saveHpcClassWorkingDays(
   classId: string,
   academicYear: string,
-  workingDays: Record<string, number>
+  workingDays: Record<string, number>,
+  medium?: string
 ): Promise<boolean> {
   try {
-    const docId = `${academicYear}_${classId}`;
+    const cleanMed = resolveMediumKey(medium);
+    const docId = `${academicYear}_${classId}_${cleanMed}`;
     await setDoc(
       doc(db, "hpc_class_working_days", docId),
       {
         classId,
         academicYear,
+        medium: cleanMed,
         workingDays,
         updatedAt: new Date().toISOString(),
       },

@@ -66,8 +66,24 @@ function TeacherHpcStudentsPage() {
   });
   const [academicYear, setAcademicYear] = useState<string>(() => getInitialAcademicYear());
   const [selectedMedium, setSelectedMedium] = useState<string>(() => {
-    return localStorage.getItem("cce_selected_medium") || "marathi";
+    if (typeof window !== "undefined") {
+      return (
+        localStorage.getItem("hpc_selected_medium") ||
+        localStorage.getItem("cce_selected_medium") ||
+        "marathi"
+      );
+    }
+    return "marathi";
   });
+
+  const handleMediumChange = (med: string) => {
+    setSelectedMedium(med);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("hpc_selected_medium", med);
+      localStorage.setItem("cce_selected_medium", med);
+      window.dispatchEvent(new CustomEvent("hpc_medium_changed", { detail: med }));
+    }
+  };
 
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<StudentInfoSummary[]>([]);
@@ -102,7 +118,7 @@ function TeacherHpcStudentsPage() {
     setShowWorkingDaysModal(true);
     setLoadingWorkingDays(true);
     try {
-      const existing = await getHpcClassWorkingDays(selectedClass, academicYear);
+      const existing = await getHpcClassWorkingDays(selectedClass, academicYear, selectedMedium);
       if (existing && Object.keys(existing).length > 0) {
         setWorkingDaysMap({ ...defaultWorkingDays, ...existing });
       } else {
@@ -118,7 +134,7 @@ function TeacherHpcStudentsPage() {
   const handleSaveWorkingDays = async () => {
     setSavingWorkingDays(true);
     try {
-      const ok = await saveHpcClassWorkingDays(selectedClass, academicYear, workingDaysMap);
+      const ok = await saveHpcClassWorkingDays(selectedClass, academicYear, workingDaysMap, selectedMedium);
       if (ok) {
         const clsLabel = CLASSES_LIST.find((c) => c.id === selectedClass)?.label || selectedClass;
         toast.success(
@@ -148,11 +164,18 @@ function TeacherHpcStudentsPage() {
         setSelectedClass(e.detail.cls);
       }
     };
+    const handleMediumChangeEvent = (e: any) => {
+      if (e.detail && e.detail !== selectedMedium) {
+        setSelectedMedium(e.detail);
+      }
+    };
     window.addEventListener("hpc_class_changed", handleClassChange);
+    window.addEventListener("hpc_medium_changed", handleMediumChangeEvent);
     return () => {
       window.removeEventListener("hpc_class_changed", handleClassChange);
+      window.removeEventListener("hpc_medium_changed", handleMediumChangeEvent);
     };
-  }, [selectedClass]);
+  }, [selectedClass, selectedMedium]);
 
   useEffect(() => {
     let isMounted = true;
@@ -274,6 +297,18 @@ function TeacherHpcStudentsPage() {
                   {c.label}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-3.5 py-2 rounded-2xl shadow-sm">
+            <span className="text-xs font-bold text-purple-200">माध्यम:</span>
+            <select
+              value={selectedMedium}
+              onChange={(e) => handleMediumChange(e.target.value)}
+              className="bg-transparent text-xs font-black text-white outline-none cursor-pointer"
+            >
+              <option value="marathi" className="text-slate-800 font-bold">मराठी माध्यम (Marathi)</option>
+              <option value="semi" className="text-slate-800 font-bold">सेमी इंग्रजी (Semi-English)</option>
             </select>
           </div>
 
@@ -426,7 +461,7 @@ function TeacherHpcStudentsPage() {
                   <span className="text-xs font-black text-amber-800 block mb-2">
                     प्रथम सत्र (जून ते ऑक्टोबर):
                   </span>
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                     {[
                       { k: "june", l: "जून" },
                       { k: "july", l: "जुलै" },
@@ -459,7 +494,7 @@ function TeacherHpcStudentsPage() {
                   <span className="text-xs font-black text-amber-800 block mb-2">
                     द्वितीय सत्र (नोव्हेंबर ते मे):
                   </span>
-                  <div className="grid grid-cols-7 gap-1.5">
+                  <div className="grid grid-cols-3 sm:grid-cols-7 gap-1.5">
                     {[
                       { k: "november", l: "नोव्हें." },
                       { k: "december", l: "डिसें." },

@@ -31,7 +31,7 @@ async function inlineImagesAsDataUrls(
         try {
           const fetchWithTimeout = async (url: string, opts: RequestInit = {}) => {
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3500);
+            const timeoutId = setTimeout(() => controller.abort(), 1200);
             try {
               return await fetch(url, { ...opts, signal: controller.signal });
             } finally {
@@ -90,6 +90,7 @@ export async function generateHpcPdf(
   onProgress?: ProgressCallback
 ): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
+  const { toJpeg } = await import("html-to-image");
   // @ts-ignore
   const html2canvasModule = await import("html2canvas-pro");
   const html2canvas = html2canvasModule.default || html2canvasModule;
@@ -111,7 +112,7 @@ export async function generateHpcPdf(
             img.onload = () => resolve();
             img.onerror = () => resolve();
             // safety timeout so an image never hangs the whole process
-            setTimeout(resolve, 2000);
+            setTimeout(resolve, 1000);
           }
         })
     )
@@ -137,10 +138,15 @@ export async function generateHpcPdf(
   });
 
   const totalPages = pageElements.length;
-  const BATCH_SIZE = 1;
+  const BATCH_SIZE = 2;
   let completedPages = 0;
   const imageCache = new Map<string, string>();
   const inFlightMap = new Map<string, Promise<string>>();
+
+  if (onProgress) {
+    onProgress(0, totalPages, `पृष्ठ 1 / ${totalPages} तयार होत आहे...`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
 
   const renderPageToJpeg = async (pageEl: HTMLElement, pageIdx: number): Promise<string> => {
     const sandbox = document.createElement("div");
@@ -186,6 +192,20 @@ export async function generateHpcPdf(
     document.body.appendChild(sandbox);
 
     try {
+      try {
+        return await toJpeg(clone, {
+          quality: 0.88,
+          pixelRatio: 1.5,
+          backgroundColor: "#ffffff",
+          width: targetWidth,
+          height: targetHeight,
+          cacheBust: false,
+          skipAutoScale: true,
+        });
+      } catch (fastErr) {
+        console.warn(`html-to-image fallback to html2canvas on page ${pageIdx + 1}:`, fastErr);
+      }
+
       const canvas = await html2canvas(clone, {
         scale: 1.2,
         useCORS: false,

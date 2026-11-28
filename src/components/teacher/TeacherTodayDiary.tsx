@@ -1952,46 +1952,65 @@ export const TeacherTodayDiary: React.FC<Props> = ({
     <div className="w-full max-w-full space-y-6" ref={printRef} suppressHydrationWarning>
       {/* ═══ 3 Date Range Tabs (1 to 10, 11 to 20, 21 to 30/31) & Quick Date Selector ═══ */}
       <div className="bg-white/95 backdrop-blur-md border-2 border-slate-200/90 p-3 sm:p-4 rounded-2xl sm:rounded-3xl shadow-md space-y-2.5">
-        {(((todayDiary as any)?.pageUrl && !isStudent && profile?.role !== "student") ||
+        {((!isStudent && profile?.role !== "student") ||
           (todayDiary && !todayDiary.isHoliday)) && (
-          <div className="flex items-center justify-end gap-2 flex-wrap border-b border-slate-100 pb-3.5">
-            {(todayDiary as any)?.pageUrl && !isStudent && profile?.role !== "student" && (
+          <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-100 pb-3">
+            {!isStudent && profile?.role !== "student" && (
               <button
                 type="button"
-                onClick={handleDeleteCurrentFile}
-                className="p-2.5 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-rose-500/25 cursor-pointer active:scale-95"
-                title="फाईल डिलीट करा (Delete Uploaded File)"
+                onClick={() => {
+                  if (!hasFullAccess) setShowPaymentModal(true);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-200/80 text-[11px] sm:text-xs font-bold transition-all text-left flex-wrap ${
+                  !hasFullAccess ? "hover:bg-amber-100 cursor-pointer" : "cursor-default"
+                }`}
               >
-                <Trash2 className="size-4" />
+                <span className="text-emerald-700 font-black">✓ दैनंदिन पाहणे व एडिट मोफत</span>
+                <span className="text-slate-400">•</span>
+                <span>
+                  PDF डाऊनलोड व १० दिवसांची फाईल: <strong className="text-orange-700">₹{price || 199}</strong> (पूर्ण वर्ष)
+                </span>
               </button>
             )}
-            {todayDiary && !todayDiary.isHoliday && (
-              <>
+            <div className="flex items-center gap-2 flex-wrap ml-auto">
+              {(todayDiary as any)?.pageUrl && !isStudent && profile?.role !== "student" && (
                 <button
                   type="button"
-                  onClick={handleSaveChanges}
-                  disabled={isSaving}
-                  className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-amber-500/25 cursor-pointer active:scale-95 disabled:opacity-50"
-                  title="केलेले सर्व बदल फिक्स सेव्ह करा"
+                  onClick={handleDeleteCurrentFile}
+                  className="p-2.5 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-rose-500/25 cursor-pointer active:scale-95"
+                  title="फाईल डिलीट करा (Delete Uploaded File)"
                 >
-                  {isSaving ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <Save className="size-3.5" />
-                  )}
-                  <span>{isSaving ? "सेव्ह होत आहे..." : "बदल सेव्ह करा"}</span>
+                  <Trash2 className="size-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-emerald-600/25 cursor-pointer active:scale-95"
-                >
-                  {!hasFullAccess ? <Lock className="size-3.5 text-amber-300" /> : <Download className="size-3.5" />}
-                  <span>PDF डाऊनलोड</span>
-                  {!hasFullAccess && <span className="bg-amber-400/20 text-amber-200 px-1.5 py-0.5 rounded text-[10px] ml-1">₹१९९</span>}
-                </button>
-              </>
-            )}
+              )}
+              {todayDiary && !todayDiary.isHoliday && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleSaveChanges}
+                    disabled={isSaving}
+                    className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-amber-500/25 cursor-pointer active:scale-95 disabled:opacity-50"
+                    title="केलेले सर्व बदल फिक्स सेव्ह करा"
+                  >
+                    {isSaving ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Save className="size-3.5" />
+                    )}
+                    <span>{isSaving ? "सेव्ह होत आहे..." : "बदल सेव्ह करा"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownload}
+                    className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-emerald-600/25 cursor-pointer active:scale-95"
+                  >
+                    {!hasFullAccess ? <Lock className="size-3.5 text-amber-300" /> : <Download className="size-3.5" />}
+                    <span>PDF डाऊनलोड</span>
+                    {!hasFullAccess && <span className="bg-amber-400/20 text-amber-200 px-1.5 py-0.5 rounded text-[10px] ml-1">₹१९९</span>}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         )}
 

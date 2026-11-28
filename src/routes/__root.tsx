@@ -78,21 +78,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
-        { title: "SGK Brainova Smart Learning With AI — Engineer Your Future" },
+        { title: "SGK Brainova | शिक्षकांची सर्व कामे एका क्लिकवर" },
         {
           name: "description",
           content:
-            "Master next-generation skills through SGK Brainova Smart Learning With AI's immersive, industry-led digital learning ecosystem.",
+            "महाराष्ट्रातील शिक्षकांसाठी SGK Brainova: वेळापत्रक, टेम्पलेट्स, परिपाठ, मासिक सभा, माध्यान्ह भोजन (MDM), SQAAF मूल्यमापन, CCE निकाल, HPC Card, शिक्षक संचिका, वार्षिक मासिक नियोजन प्रश्नपेढी, टाचणवही, विद्यार्थी संचिका, माझा गृहपाठ आणि प्रश्नपत्रिका. शिक्षकांची सर्व कामे आता फक्त एका क्लिकवर.",
         },
         { name: "author", content: "SGK Brainova Smart Learning With AI" },
         {
           property: "og:title",
-          content: "SGK Brainova Smart Learning With AI — Engineer Your Future",
+          content: "SGK Brainova | शिक्षकांची सर्व कामे एका क्लिकवर",
         },
         {
           property: "og:description",
           content:
-            "Master next-generation skills through SGK Brainova Smart Learning With AI's immersive, industry-led digital learning ecosystem.",
+            "महाराष्ट्रातील शिक्षकांसाठी SGK Brainova: वेळापत्रक, टेम्पलेट्स, परिपाठ, मासिक सभा, माध्यान्ह भोजन (MDM), SQAAF मूल्यमापन, CCE निकाल, HPC Card, शिक्षक संचिका, वार्षिक मासिक नियोजन प्रश्नपेढी, टाचणवही, विद्यार्थी संचिका, माझा गृहपाठ आणि प्रश्नपत्रिका. शिक्षकांची सर्व कामे आता फक्त एका क्लिकवर.",
         },
         { property: "og:type", content: "website" },
         { property: "og:image", content: "https://sgkbrainova.com/logo.png" },
@@ -134,7 +134,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="mr" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -155,6 +155,10 @@ import { DiaryProcessingProvider } from "@/contexts/DiaryProcessingContext";
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  React.useEffect(() => {
+    document.getElementById("seo-prerender")?.remove();
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

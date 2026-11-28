@@ -9,22 +9,38 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as VidyarthiSanchikaRouteImport } from './routes/vidyarthi-sanchika'
+import { Route as VelapatrakRouteImport } from './routes/velapatrak'
+import { Route as VarshikMasikNiyojanRouteImport } from './routes/varshik-masik-niyojan'
 import { Route as UploadRouteImport } from './routes/upload'
+import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as TeacherOverviewRouteImport } from './routes/teacher-overview'
+import { Route as SqaafRouteImport } from './routes/sqaaf'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as ShikshakSanchikaRouteImport } from './routes/shikshak-sanchika'
 import { Route as ResourcesRouteImport } from './routes/resources'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as PrashnapatrikaRouteImport } from './routes/prashnapatrika'
+import { Route as PathTachanRouteImport } from './routes/path-tachan'
+import { Route as ParipathRouteImport } from './routes/paripath'
 import { Route as MentorsRouteImport } from './routes/mentors'
+import { Route as MdmMadhyanhaBhojanRouteImport } from './routes/mdm-madhyanha-bhojan'
 import { Route as McqRouteImport } from './routes/mcq'
+import { Route as MasikSabhaRouteImport } from './routes/masik-sabha'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as HpcCardRouteImport } from './routes/hpc-card'
+import { Route as GruhpathRouteImport } from './routes/gruhpath'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as Digital_schoolRouteImport } from './routes/digital_school'
+import { Route as DigitalSchoolSoftwareRouteImport } from './routes/digital-school-software'
 import { Route as DigitalSchoolRouteImport } from './routes/digital-school'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CceNikalRouteImport } from './routes/cce-nikal'
 import { Route as AiToolsRouteImport } from './routes/ai-tools'
+import { Route as AiShikshakRouteImport } from './routes/ai-shikshak'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TeacherIndexRouteImport } from './routes/teacher.index'
@@ -121,9 +137,29 @@ import { Route as TeacherHpcStudentStudentIdRouteImport } from './routes/teacher
 import { Route as TeacherHpcAssessmentStudentIdRouteImport } from './routes/teacher.hpc.assessment.$studentId'
 import { Route as WebResultUdiseNumberSrNoAcademicYearClassValueSelectedExamNameRouteImport } from './routes/webResult.$udiseNumber.$srNo.$academicYear.$classValue.$selectedExamName'
 
+const VidyarthiSanchikaRoute = VidyarthiSanchikaRouteImport.update({
+  id: '/vidyarthi-sanchika',
+  path: '/vidyarthi-sanchika',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VelapatrakRoute = VelapatrakRouteImport.update({
+  id: '/velapatrak',
+  path: '/velapatrak',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VarshikMasikNiyojanRoute = VarshikMasikNiyojanRouteImport.update({
+  id: '/varshik-masik-niyojan',
+  path: '/varshik-masik-niyojan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UploadRoute = UploadRouteImport.update({
   id: '/upload',
   path: '/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TemplatesRoute = TemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeacherOverviewRoute = TeacherOverviewRouteImport.update({
@@ -131,9 +167,19 @@ const TeacherOverviewRoute = TeacherOverviewRouteImport.update({
   path: '/teacher-overview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SqaafRoute = SqaafRouteImport.update({
+  id: '/sqaaf',
+  path: '/sqaaf',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShikshakSanchikaRoute = ShikshakSanchikaRouteImport.update({
+  id: '/shikshak-sanchika',
+  path: '/shikshak-sanchika',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResourcesRoute = ResourcesRouteImport.update({
@@ -156,9 +202,29 @@ const PricingRoute = PricingRouteImport.update({
   path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrashnapatrikaRoute = PrashnapatrikaRouteImport.update({
+  id: '/prashnapatrika',
+  path: '/prashnapatrika',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PathTachanRoute = PathTachanRouteImport.update({
+  id: '/path-tachan',
+  path: '/path-tachan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParipathRoute = ParipathRouteImport.update({
+  id: '/paripath',
+  path: '/paripath',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MentorsRoute = MentorsRouteImport.update({
   id: '/mentors',
   path: '/mentors',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MdmMadhyanhaBhojanRoute = MdmMadhyanhaBhojanRouteImport.update({
+  id: '/mdm-madhyanha-bhojan',
+  path: '/mdm-madhyanha-bhojan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McqRoute = McqRouteImport.update({
@@ -166,9 +232,24 @@ const McqRoute = McqRouteImport.update({
   path: '/mcq',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MasikSabhaRoute = MasikSabhaRouteImport.update({
+  id: '/masik-sabha',
+  path: '/masik-sabha',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HpcCardRoute = HpcCardRouteImport.update({
+  id: '/hpc-card',
+  path: '/hpc-card',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GruhpathRoute = GruhpathRouteImport.update({
+  id: '/gruhpath',
+  path: '/gruhpath',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -179,6 +260,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const Digital_schoolRoute = Digital_schoolRouteImport.update({
   id: '/digital_school',
   path: '/digital_school',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DigitalSchoolSoftwareRoute = DigitalSchoolSoftwareRouteImport.update({
+  id: '/digital-school-software',
+  path: '/digital-school-software',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DigitalSchoolRoute = DigitalSchoolRouteImport.update({
@@ -196,9 +282,19 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CceNikalRoute = CceNikalRouteImport.update({
+  id: '/cce-nikal',
+  path: '/cce-nikal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AiToolsRoute = AiToolsRouteImport.update({
   id: '/ai-tools',
   path: '/ai-tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiShikshakRoute = AiShikshakRouteImport.update({
+  id: '/ai-shikshak',
+  path: '/ai-shikshak',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -698,22 +794,38 @@ const WebResultUdiseNumberSrNoAcademicYearClassValueSelectedExamNameRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/ai-shikshak': typeof AiShikshakRoute
   '/ai-tools': typeof AiToolsRoute
+  '/cce-nikal': typeof CceNikalRoute
   '/contact': typeof ContactRoute
   '/courses': typeof CoursesRouteWithChildren
   '/digital-school': typeof DigitalSchoolRoute
+  '/digital-school-software': typeof DigitalSchoolSoftwareRoute
   '/digital_school': typeof Digital_schoolRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/gruhpath': typeof GruhpathRoute
+  '/hpc-card': typeof HpcCardRoute
   '/login': typeof LoginRoute
+  '/masik-sabha': typeof MasikSabhaRoute
   '/mcq': typeof McqRoute
+  '/mdm-madhyanha-bhojan': typeof MdmMadhyanhaBhojanRoute
   '/mentors': typeof MentorsRoute
+  '/paripath': typeof ParipathRoute
+  '/path-tachan': typeof PathTachanRoute
+  '/prashnapatrika': typeof PrashnapatrikaRoute
   '/pricing': typeof PricingRoute
   '/products': typeof ProductsRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRoute
+  '/shikshak-sanchika': typeof ShikshakSanchikaRoute
   '/signup': typeof SignupRoute
+  '/sqaaf': typeof SqaafRoute
   '/teacher-overview': typeof TeacherOverviewRoute
+  '/templates': typeof TemplatesRoute
   '/upload': typeof UploadRoute
+  '/varshik-masik-niyojan': typeof VarshikMasikNiyojanRoute
+  '/velapatrak': typeof VelapatrakRoute
+  '/vidyarthi-sanchika': typeof VidyarthiSanchikaRoute
   '/admin/ai-tools': typeof AdminAiToolsRoute
   '/admin/assembly': typeof AdminAssemblyRoute
   '/admin/cce-remarks': typeof AdminCceRemarksRoute
@@ -811,21 +923,37 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/ai-shikshak': typeof AiShikshakRoute
   '/ai-tools': typeof AiToolsRoute
+  '/cce-nikal': typeof CceNikalRoute
   '/contact': typeof ContactRoute
   '/digital-school': typeof DigitalSchoolRoute
+  '/digital-school-software': typeof DigitalSchoolSoftwareRoute
   '/digital_school': typeof Digital_schoolRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/gruhpath': typeof GruhpathRoute
+  '/hpc-card': typeof HpcCardRoute
   '/login': typeof LoginRoute
+  '/masik-sabha': typeof MasikSabhaRoute
   '/mcq': typeof McqRoute
+  '/mdm-madhyanha-bhojan': typeof MdmMadhyanhaBhojanRoute
   '/mentors': typeof MentorsRoute
+  '/paripath': typeof ParipathRoute
+  '/path-tachan': typeof PathTachanRoute
+  '/prashnapatrika': typeof PrashnapatrikaRoute
   '/pricing': typeof PricingRoute
   '/products': typeof ProductsRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRoute
+  '/shikshak-sanchika': typeof ShikshakSanchikaRoute
   '/signup': typeof SignupRoute
+  '/sqaaf': typeof SqaafRoute
   '/teacher-overview': typeof TeacherOverviewRoute
+  '/templates': typeof TemplatesRoute
   '/upload': typeof UploadRoute
+  '/varshik-masik-niyojan': typeof VarshikMasikNiyojanRoute
+  '/velapatrak': typeof VelapatrakRoute
+  '/vidyarthi-sanchika': typeof VidyarthiSanchikaRoute
   '/admin/ai-tools': typeof AdminAiToolsRoute
   '/admin/assembly': typeof AdminAssemblyRoute
   '/admin/cce-remarks': typeof AdminCceRemarksRoute
@@ -924,22 +1052,38 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/ai-shikshak': typeof AiShikshakRoute
   '/ai-tools': typeof AiToolsRoute
+  '/cce-nikal': typeof CceNikalRoute
   '/contact': typeof ContactRoute
   '/courses': typeof CoursesRouteWithChildren
   '/digital-school': typeof DigitalSchoolRoute
+  '/digital-school-software': typeof DigitalSchoolSoftwareRoute
   '/digital_school': typeof Digital_schoolRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/gruhpath': typeof GruhpathRoute
+  '/hpc-card': typeof HpcCardRoute
   '/login': typeof LoginRoute
+  '/masik-sabha': typeof MasikSabhaRoute
   '/mcq': typeof McqRoute
+  '/mdm-madhyanha-bhojan': typeof MdmMadhyanhaBhojanRoute
   '/mentors': typeof MentorsRoute
+  '/paripath': typeof ParipathRoute
+  '/path-tachan': typeof PathTachanRoute
+  '/prashnapatrika': typeof PrashnapatrikaRoute
   '/pricing': typeof PricingRoute
   '/products': typeof ProductsRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRoute
+  '/shikshak-sanchika': typeof ShikshakSanchikaRoute
   '/signup': typeof SignupRoute
+  '/sqaaf': typeof SqaafRoute
   '/teacher-overview': typeof TeacherOverviewRoute
+  '/templates': typeof TemplatesRoute
   '/upload': typeof UploadRoute
+  '/varshik-masik-niyojan': typeof VarshikMasikNiyojanRoute
+  '/velapatrak': typeof VelapatrakRoute
+  '/vidyarthi-sanchika': typeof VidyarthiSanchikaRoute
   '/admin/ai-tools': typeof AdminAiToolsRoute
   '/admin/assembly': typeof AdminAssemblyRoute
   '/admin/cce-remarks': typeof AdminCceRemarksRoute
@@ -1039,22 +1183,38 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/ai-shikshak'
     | '/ai-tools'
+    | '/cce-nikal'
     | '/contact'
     | '/courses'
     | '/digital-school'
+    | '/digital-school-software'
     | '/digital_school'
     | '/forgot-password'
+    | '/gruhpath'
+    | '/hpc-card'
     | '/login'
+    | '/masik-sabha'
     | '/mcq'
+    | '/mdm-madhyanha-bhojan'
     | '/mentors'
+    | '/paripath'
+    | '/path-tachan'
+    | '/prashnapatrika'
     | '/pricing'
     | '/products'
     | '/profile'
     | '/resources'
+    | '/shikshak-sanchika'
     | '/signup'
+    | '/sqaaf'
     | '/teacher-overview'
+    | '/templates'
     | '/upload'
+    | '/varshik-masik-niyojan'
+    | '/velapatrak'
+    | '/vidyarthi-sanchika'
     | '/admin/ai-tools'
     | '/admin/assembly'
     | '/admin/cce-remarks'
@@ -1152,21 +1312,37 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/ai-shikshak'
     | '/ai-tools'
+    | '/cce-nikal'
     | '/contact'
     | '/digital-school'
+    | '/digital-school-software'
     | '/digital_school'
     | '/forgot-password'
+    | '/gruhpath'
+    | '/hpc-card'
     | '/login'
+    | '/masik-sabha'
     | '/mcq'
+    | '/mdm-madhyanha-bhojan'
     | '/mentors'
+    | '/paripath'
+    | '/path-tachan'
+    | '/prashnapatrika'
     | '/pricing'
     | '/products'
     | '/profile'
     | '/resources'
+    | '/shikshak-sanchika'
     | '/signup'
+    | '/sqaaf'
     | '/teacher-overview'
+    | '/templates'
     | '/upload'
+    | '/varshik-masik-niyojan'
+    | '/velapatrak'
+    | '/vidyarthi-sanchika'
     | '/admin/ai-tools'
     | '/admin/assembly'
     | '/admin/cce-remarks'
@@ -1264,22 +1440,38 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about'
+    | '/ai-shikshak'
     | '/ai-tools'
+    | '/cce-nikal'
     | '/contact'
     | '/courses'
     | '/digital-school'
+    | '/digital-school-software'
     | '/digital_school'
     | '/forgot-password'
+    | '/gruhpath'
+    | '/hpc-card'
     | '/login'
+    | '/masik-sabha'
     | '/mcq'
+    | '/mdm-madhyanha-bhojan'
     | '/mentors'
+    | '/paripath'
+    | '/path-tachan'
+    | '/prashnapatrika'
     | '/pricing'
     | '/products'
     | '/profile'
     | '/resources'
+    | '/shikshak-sanchika'
     | '/signup'
+    | '/sqaaf'
     | '/teacher-overview'
+    | '/templates'
     | '/upload'
+    | '/varshik-masik-niyojan'
+    | '/velapatrak'
+    | '/vidyarthi-sanchika'
     | '/admin/ai-tools'
     | '/admin/assembly'
     | '/admin/cce-remarks'
@@ -1378,22 +1570,38 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  AiShikshakRoute: typeof AiShikshakRoute
   AiToolsRoute: typeof AiToolsRoute
+  CceNikalRoute: typeof CceNikalRoute
   ContactRoute: typeof ContactRoute
   CoursesRoute: typeof CoursesRouteWithChildren
   DigitalSchoolRoute: typeof DigitalSchoolRoute
+  DigitalSchoolSoftwareRoute: typeof DigitalSchoolSoftwareRoute
   Digital_schoolRoute: typeof Digital_schoolRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  GruhpathRoute: typeof GruhpathRoute
+  HpcCardRoute: typeof HpcCardRoute
   LoginRoute: typeof LoginRoute
+  MasikSabhaRoute: typeof MasikSabhaRoute
   McqRoute: typeof McqRoute
+  MdmMadhyanhaBhojanRoute: typeof MdmMadhyanhaBhojanRoute
   MentorsRoute: typeof MentorsRoute
+  ParipathRoute: typeof ParipathRoute
+  PathTachanRoute: typeof PathTachanRoute
+  PrashnapatrikaRoute: typeof PrashnapatrikaRoute
   PricingRoute: typeof PricingRoute
   ProductsRoute: typeof ProductsRoute
   ProfileRoute: typeof ProfileRoute
   ResourcesRoute: typeof ResourcesRoute
+  ShikshakSanchikaRoute: typeof ShikshakSanchikaRoute
   SignupRoute: typeof SignupRoute
+  SqaafRoute: typeof SqaafRoute
   TeacherOverviewRoute: typeof TeacherOverviewRoute
+  TemplatesRoute: typeof TemplatesRoute
   UploadRoute: typeof UploadRoute
+  VarshikMasikNiyojanRoute: typeof VarshikMasikNiyojanRoute
+  VelapatrakRoute: typeof VelapatrakRoute
+  VidyarthiSanchikaRoute: typeof VidyarthiSanchikaRoute
   AdminAiToolsRoute: typeof AdminAiToolsRoute
   AdminAssemblyRoute: typeof AdminAssemblyRoute
   AdminCceRemarksRoute: typeof AdminCceRemarksRoute
@@ -1465,11 +1673,39 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/vidyarthi-sanchika': {
+      id: '/vidyarthi-sanchika'
+      path: '/vidyarthi-sanchika'
+      fullPath: '/vidyarthi-sanchika'
+      preLoaderRoute: typeof VidyarthiSanchikaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/velapatrak': {
+      id: '/velapatrak'
+      path: '/velapatrak'
+      fullPath: '/velapatrak'
+      preLoaderRoute: typeof VelapatrakRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/varshik-masik-niyojan': {
+      id: '/varshik-masik-niyojan'
+      path: '/varshik-masik-niyojan'
+      fullPath: '/varshik-masik-niyojan'
+      preLoaderRoute: typeof VarshikMasikNiyojanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/upload': {
       id: '/upload'
       path: '/upload'
       fullPath: '/upload'
       preLoaderRoute: typeof UploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/templates': {
+      id: '/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof TemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/teacher-overview': {
@@ -1479,11 +1715,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeacherOverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sqaaf': {
+      id: '/sqaaf'
+      path: '/sqaaf'
+      fullPath: '/sqaaf'
+      preLoaderRoute: typeof SqaafRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signup': {
       id: '/signup'
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shikshak-sanchika': {
+      id: '/shikshak-sanchika'
+      path: '/shikshak-sanchika'
+      fullPath: '/shikshak-sanchika'
+      preLoaderRoute: typeof ShikshakSanchikaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/resources': {
@@ -1514,11 +1764,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/prashnapatrika': {
+      id: '/prashnapatrika'
+      path: '/prashnapatrika'
+      fullPath: '/prashnapatrika'
+      preLoaderRoute: typeof PrashnapatrikaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/path-tachan': {
+      id: '/path-tachan'
+      path: '/path-tachan'
+      fullPath: '/path-tachan'
+      preLoaderRoute: typeof PathTachanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/paripath': {
+      id: '/paripath'
+      path: '/paripath'
+      fullPath: '/paripath'
+      preLoaderRoute: typeof ParipathRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mentors': {
       id: '/mentors'
       path: '/mentors'
       fullPath: '/mentors'
       preLoaderRoute: typeof MentorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mdm-madhyanha-bhojan': {
+      id: '/mdm-madhyanha-bhojan'
+      path: '/mdm-madhyanha-bhojan'
+      fullPath: '/mdm-madhyanha-bhojan'
+      preLoaderRoute: typeof MdmMadhyanhaBhojanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcq': {
@@ -1528,11 +1806,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof McqRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/masik-sabha': {
+      id: '/masik-sabha'
+      path: '/masik-sabha'
+      fullPath: '/masik-sabha'
+      preLoaderRoute: typeof MasikSabhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hpc-card': {
+      id: '/hpc-card'
+      path: '/hpc-card'
+      fullPath: '/hpc-card'
+      preLoaderRoute: typeof HpcCardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gruhpath': {
+      id: '/gruhpath'
+      path: '/gruhpath'
+      fullPath: '/gruhpath'
+      preLoaderRoute: typeof GruhpathRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -1547,6 +1846,13 @@ declare module '@tanstack/react-router' {
       path: '/digital_school'
       fullPath: '/digital_school'
       preLoaderRoute: typeof Digital_schoolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/digital-school-software': {
+      id: '/digital-school-software'
+      path: '/digital-school-software'
+      fullPath: '/digital-school-software'
+      preLoaderRoute: typeof DigitalSchoolSoftwareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/digital-school': {
@@ -1570,11 +1876,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cce-nikal': {
+      id: '/cce-nikal'
+      path: '/cce-nikal'
+      fullPath: '/cce-nikal'
+      preLoaderRoute: typeof CceNikalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ai-tools': {
       id: '/ai-tools'
       path: '/ai-tools'
       fullPath: '/ai-tools'
       preLoaderRoute: typeof AiToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-shikshak': {
+      id: '/ai-shikshak'
+      path: '/ai-shikshak'
+      fullPath: '/ai-shikshak'
+      preLoaderRoute: typeof AiShikshakRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -2338,22 +2658,38 @@ const TeacherTimetableRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  AiShikshakRoute: AiShikshakRoute,
   AiToolsRoute: AiToolsRoute,
+  CceNikalRoute: CceNikalRoute,
   ContactRoute: ContactRoute,
   CoursesRoute: CoursesRouteWithChildren,
   DigitalSchoolRoute: DigitalSchoolRoute,
+  DigitalSchoolSoftwareRoute: DigitalSchoolSoftwareRoute,
   Digital_schoolRoute: Digital_schoolRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  GruhpathRoute: GruhpathRoute,
+  HpcCardRoute: HpcCardRoute,
   LoginRoute: LoginRoute,
+  MasikSabhaRoute: MasikSabhaRoute,
   McqRoute: McqRoute,
+  MdmMadhyanhaBhojanRoute: MdmMadhyanhaBhojanRoute,
   MentorsRoute: MentorsRoute,
+  ParipathRoute: ParipathRoute,
+  PathTachanRoute: PathTachanRoute,
+  PrashnapatrikaRoute: PrashnapatrikaRoute,
   PricingRoute: PricingRoute,
   ProductsRoute: ProductsRoute,
   ProfileRoute: ProfileRoute,
   ResourcesRoute: ResourcesRoute,
+  ShikshakSanchikaRoute: ShikshakSanchikaRoute,
   SignupRoute: SignupRoute,
+  SqaafRoute: SqaafRoute,
   TeacherOverviewRoute: TeacherOverviewRoute,
+  TemplatesRoute: TemplatesRoute,
   UploadRoute: UploadRoute,
+  VarshikMasikNiyojanRoute: VarshikMasikNiyojanRoute,
+  VelapatrakRoute: VelapatrakRoute,
+  VidyarthiSanchikaRoute: VidyarthiSanchikaRoute,
   AdminAiToolsRoute: AdminAiToolsRoute,
   AdminAssemblyRoute: AdminAssemblyRoute,
   AdminCceRemarksRoute: AdminCceRemarksRoute,

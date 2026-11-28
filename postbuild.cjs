@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { generateSeoPrerenderFiles } = require('./seoPrerender.cjs');
 
 const distPath = path.resolve(__dirname, 'dist');
 const clientPath = path.join(distPath, 'client');
@@ -99,6 +100,16 @@ if (fs.existsSync(clientPath)) {
     } catch (e) { }
   }
 
+  // Generate static pre-rendered HTML for all 17 SEO landing pages + 404.html
+  try {
+    generateSeoPrerenderFiles(distPath);
+    if (rootDistExists) {
+      generateSeoPrerenderFiles(rootDistPath);
+    }
+  } catch (e) {
+    console.warn('Post-build SEO warning:', e.message);
+  }
+
   // Create vercel.json for SPA routing inside both dist folders (for drag-and-drop)
   const writeVercelJson = (dir) => {
     const vercelJsonPath = path.join(dir, 'vercel.json');
@@ -127,16 +138,24 @@ if (fs.existsSync(clientPath)) {
   RewriteEngine On
   RewriteBase /
 
+  ErrorDocument 404 /404.html
+
   # Proxy Bunny CDN / Storage files through PHP proxy (CORS support)
   RewriteRule ^api/pdf-proxy/?$ pdf-proxy.php [L,QSA]
   RewriteRule ^api/bunny-storage/(.*)$ pdf-proxy.php?path=$1 [L,QSA]
   RewriteRule ^api/bunny-cdn/(.*)$ pdf-proxy.php?path=$1 [L,QSA]
 
-  # Existing files and directories
+  # Existing files and directories (including sitemap.xml and pre-rendered SEO pages)
   RewriteRule ^index\\.html$ - [L]
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Valid SPA routes fallback to /index.html
+  RewriteRule ^(about|admin|ai-shikshak|ai-tools|cce-nikal|contact|courses|digital_school|digital-school|digital-school-software|forgot-password|gruhpath|hpc-card|login|masik-sabha|mcq|mdm-madhyanha-bhojan|mentors|paripath|path-tachan|prashnapatrika|pricing|products|profile|resources|school|shikshak-sanchika|signup|sqaaf|student|teacher|teacher-overview|templates|upload|uploader|varshik-masik-niyojan|velapatrak|vidyarthi-sanchika|webResult)(/.*)?$ /index.html [L]
+
+  # Return real HTTP 404 for unknown URLs
+  RewriteRule ^ - [R=404,L]
 </IfModule>
 `;
     fs.writeFileSync(htaccessPath, htaccessConfig, 'utf-8');
