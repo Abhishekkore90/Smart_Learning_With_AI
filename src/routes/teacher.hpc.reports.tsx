@@ -424,7 +424,54 @@ function TeacherHpcReportsPage() {
         </div>
       ) : (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <table className="w-full text-left border-collapse text-xs">
+          {/* Mobile Card List (No cut-off columns) */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {filtered.map((s) => (
+              <div key={s.id} className="p-3.5 space-y-3 bg-white">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="inline-flex items-center justify-center size-7 rounded-lg bg-slate-100 font-black text-slate-800 text-xs shrink-0">
+                      {s.rollNo}
+                    </span>
+                    <div className="size-9 rounded-xl bg-indigo-50 font-black text-indigo-700 flex items-center justify-center overflow-hidden shrink-0 text-xs">
+                      {s.photoUrl ? (
+                        <img src={s.photoUrl} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        s.name.charAt(0)
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block font-black text-slate-900 text-xs truncate">
+                        {s.fullName || s.name}
+                      </span>
+                      <span className="block text-[10px] text-slate-500 font-semibold truncate">
+                        {s.class || selectedClass} / {s.division || "अ"} {s.saralId ? `• सरल: ${s.saralId}` : ""}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => handleOpenPreview(s.id, false)}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors cursor-pointer"
+                  >
+                    <Eye className="size-3.5" />
+                    <span>प्रिव्ह्यू पहा</span>
+                  </button>
+                  <button
+                    onClick={() => handleOpenPreview(s.id, true)}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs"
+                  >
+                    <Download className="size-3.5" />
+                    <span>PDF डाऊनलोड</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <table className="hidden md:table w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 border-b-2 border-slate-300 text-slate-950 font-black text-sm sm:text-base tracking-wider uppercase">
                 <th className="py-4 px-3 w-20 text-center font-black text-slate-950 text-sm sm:text-base whitespace-nowrap">हजेरी क्र.</th>
@@ -492,7 +539,7 @@ function TeacherHpcReportsPage() {
         <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden">
           <div className="bg-slate-900 rounded-2xl sm:rounded-3xl w-full max-w-6xl h-[94vh] max-h-[94vh] flex flex-col shadow-2xl overflow-hidden border border-slate-700/80 animate-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-700/80 flex items-center justify-between bg-slate-900 text-white shrink-0">
+            <div className="px-3 py-2.5 sm:px-6 sm:py-4 border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white shrink-0">
               <div className="min-w-0 pr-2">
                 <h3 className="text-sm sm:text-base font-black truncate">
                   समग्र प्रगतिपत्रक प्रिव्ह्यू: {activePreviewStudent.student?.name}

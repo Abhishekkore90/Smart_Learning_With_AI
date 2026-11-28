@@ -18,14 +18,14 @@ function TeacherHpcLayout() {
     location.pathname === "/teacher/hpc" || location.pathname === "/teacher/hpc/";
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-gradient-to-br from-slate-50 via-indigo-50/25 to-purple-50/20 font-sans selection:bg-indigo-600 selection:text-white">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-gradient-to-br from-slate-50 via-indigo-50/25 to-purple-50/20 font-sans selection:bg-indigo-600 selection:text-white">
       <TeacherHeader />
       <TeacherSidebar />
 
-      <main className="lg:pl-0 pt-16 min-h-screen w-full max-w-full overflow-x-hidden">
+      <main className="lg:pl-0 pt-16 min-h-screen w-full max-w-full overflow-x-clip">
         <HpcNav />
 
-        <div className="p-3 sm:p-6 md:p-8 w-full max-w-full overflow-x-hidden">
+        <div className="p-3 sm:p-6 md:p-8 w-full max-w-full overflow-x-clip">
           <ModulePaywall moduleId="hpc-card" isPaidTab={true}>
             {isIndex ? <HpcDashboard /> : <Outlet />}
           </ModulePaywall>

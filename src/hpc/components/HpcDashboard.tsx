@@ -471,16 +471,16 @@ export function HpcDashboard() {
                 )}
 
                 <div>
-                  <div className="flex items-start justify-between gap-3 mb-4">
-                    <div className="flex items-center gap-3.5">
+                  <div className="flex items-start justify-between gap-3 mb-2.5">
+                    <div className="flex items-center gap-3">
                       <div
-                        className={`size-14 rounded-2xl flex items-center justify-center font-black transition-all ${
+                        className={`size-12 rounded-2xl flex items-center justify-center font-black transition-all ${
                           isSelected
                             ? `bg-gradient-to-tr ${themeGradient} text-white shadow-lg shadow-indigo-500/25 scale-105 ring-4 ring-white`
                             : "bg-slate-100 text-slate-700 group-hover:bg-slate-200"
                         }`}
                       >
-                        <IconComp className="size-7" />
+                        <IconComp className="size-6" />
                       </div>
                       <div>
                         <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${badgeBg}`}>
@@ -501,14 +501,10 @@ export function HpcDashboard() {
                       </span>
                     )}
                   </div>
-
-                  <p className="text-xs text-slate-600 font-medium leading-relaxed mb-4">
-                    {stg.descriptionMarathi}
-                  </p>
                 </div>
 
                 {/* Class Quick Selection - "वर्ग निवडा:" clearly ABOVE, and classes DOWNSIDE */}
-                <div className="pt-3.5 border-t border-slate-200/90 space-y-2 mt-auto">
+                <div className="pt-2.5 border-t border-slate-200/90 space-y-2 mt-auto">
                   <div className="flex items-center justify-center text-center">
                     <span className="text-xs sm:text-sm font-extrabold text-slate-800 tracking-tight flex items-center justify-center gap-1.5">
                       <span className="size-2 rounded-full bg-orange-500 ring-2 ring-orange-200"></span>
@@ -552,37 +548,37 @@ export function HpcDashboard() {
 
 
       {/* ---------------- 3. DASHBOARD METRICS STRIP WITH PROGRESS BAR ---------------- */}
-      <div className="space-y-4">
+      <div className="space-y-2.5 sm:space-y-3">
         {/* Class Progress Header Bar */}
-        <div className="bg-white/90 backdrop-blur-md p-5 sm:p-6 rounded-[28px] border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative overflow-hidden">
-          <div className="absolute top-0 left-0 bottom-0 w-2 bg-gradient-to-b from-indigo-500 to-emerald-500" />
+        <div className="bg-white/90 backdrop-blur-md p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative overflow-hidden">
+          <div className="absolute top-0 left-0 bottom-0 w-1.5 bg-gradient-to-b from-indigo-500 to-emerald-500" />
 
-          <div className="flex items-center gap-4 pl-1">
-            <div className="size-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-emerald-500 text-white flex items-center justify-center font-black shadow-md shadow-indigo-500/20">
-              <TrendingUp className="size-6" />
+          <div className="flex items-center gap-3 pl-1">
+            <div className="size-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-emerald-500 text-white flex items-center justify-center font-black shadow-sm shrink-0">
+              <TrendingUp className="size-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="text-base sm:text-lg font-black text-slate-900">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm sm:text-base font-black text-slate-900">
                   {CLASSES_BY_STAGE[activeStage]?.find((c) => c.id === selectedClass)?.labelMarathi} — वर्ग मूल्यमापन प्रगती
                 </span>
-                <span className="text-xs font-black px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-emerald-600 animate-ping" />
+                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs flex items-center gap-1">
+                  <span className="size-1.5 rounded-full bg-emerald-600 animate-ping" />
                   <span>{completionPercentage}% पूर्ण</span>
                 </span>
               </div>
-              <p className="text-xs text-slate-500 font-semibold mt-1">
+              <p className="text-[11px] text-slate-500 font-semibold mt-0.5">
                 एकूण <b className="text-slate-800">{totalStudents}</b> पैकी <b className="text-emerald-700">{completedHpc}</b> विद्यार्थ्यांचे HPC कार्ड पूर्ण झाले आहे.
               </p>
             </div>
           </div>
 
-          <div className="w-full sm:w-72 flex flex-col gap-1.5">
+          <div className="w-full sm:w-64 flex flex-col gap-1">
             <div className="flex items-center justify-between text-xs font-black">
               <span className="text-slate-500 uppercase tracking-wider text-[10px]">प्रगती दर (Rate)</span>
               <span className="text-indigo-700 font-black">{completionPercentage}%</span>
             </div>
-            <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/80 shadow-inner">
+            <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/80 shadow-inner">
               <div
                 className="h-full bg-gradient-to-r from-indigo-600 via-purple-600 to-emerald-500 rounded-full transition-all duration-700 shadow-sm"
                 style={{ width: `${completionPercentage}%` }}
@@ -591,86 +587,86 @@ export function HpcDashboard() {
           </div>
         </div>
 
-        {/* 6 Metric Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 sm:gap-4">
+        {/* 6 Metric Cards (Mobile: 3 per row x 2 rows = 6 cards; Desktop: 6 in 1 row) */}
+        <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
           {/* Total Students */}
-          <div className="bg-white/90 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-1 transition-all relative overflow-hidden group">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 to-indigo-600" />
-            <div className="flex items-center justify-between mb-2.5">
-              <p className="text-[10px] font-black text-slate-500 uppercase tracking-wider">एकूण विद्यार्थी</p>
-              <div className="size-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Users className="size-4" />
+          <div className="bg-white/90 backdrop-blur-md p-2.5 sm:p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden group">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-600" />
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <p className="text-[9.5px] sm:text-[10px] font-black text-slate-500 uppercase tracking-tight leading-tight">एकूण विद्यार्थी</p>
+              <div className="size-6 sm:size-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <Users className="size-3 sm:size-3.5" />
               </div>
             </div>
-            <p className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{totalStudents}</p>
-            <span className="text-[10px] font-bold text-slate-500 mt-1 block">इयत्ता {selectedClass}</span>
+            <p className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight leading-none">{totalStudents}</p>
+            <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 mt-1 block">इयत्ता {selectedClass}</span>
           </div>
 
           {/* Completed HPC */}
-          <div className="bg-white/90 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-emerald-200 shadow-2xs hover:shadow-md hover:-translate-y-1 transition-all relative overflow-hidden group bg-gradient-to-b from-emerald-50/20 to-white">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-500 to-teal-500" />
-            <div className="flex items-center justify-between mb-2.5">
-              <p className="text-[10px] font-black text-emerald-700 uppercase tracking-wider">पूर्ण HPC कार्ड</p>
-              <div className="size-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <CheckCircle2 className="size-4 stroke-[2.5]" />
+          <div className="bg-white/90 backdrop-blur-md p-2.5 sm:p-3.5 rounded-2xl border border-emerald-200 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden group bg-gradient-to-b from-emerald-50/20 to-white">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <p className="text-[9.5px] sm:text-[10px] font-black text-emerald-700 uppercase tracking-tight leading-tight">पूर्ण HPC कार्ड</p>
+              <div className="size-6 sm:size-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="size-3 sm:size-3.5 stroke-[2.5]" />
               </div>
             </div>
-            <p className="text-2xl sm:text-3xl font-black text-emerald-700 tracking-tight">{completedHpc}</p>
-            <span className="text-[10px] font-black text-emerald-600 mt-1 block">
+            <p className="text-lg sm:text-2xl font-black text-emerald-700 tracking-tight leading-none">{completedHpc}</p>
+            <span className="text-[9px] sm:text-[10px] font-black text-emerald-600 mt-1 block">
               {completionPercentage}% पूर्ण
             </span>
           </div>
 
           {/* Pending HPC */}
-          <div className="bg-white/90 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-amber-200 shadow-2xs hover:shadow-md hover:-translate-y-1 transition-all relative overflow-hidden group bg-gradient-to-b from-amber-50/20 to-white">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-500 to-orange-500" />
-            <div className="flex items-center justify-between mb-2.5">
-              <p className="text-[10px] font-black text-amber-700 uppercase tracking-wider">अपूर्ण (Pending)</p>
-              <div className="size-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Clock className="size-4" />
+          <div className="bg-white/90 backdrop-blur-md p-2.5 sm:p-3.5 rounded-2xl border border-amber-200 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden group bg-gradient-to-b from-amber-50/20 to-white">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 to-orange-500" />
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <p className="text-[9.5px] sm:text-[10px] font-black text-amber-700 uppercase tracking-tight leading-tight">अपूर्ण (Pending)</p>
+              <div className="size-6 sm:size-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <Clock className="size-3 sm:size-3.5" />
               </div>
             </div>
-            <p className="text-2xl sm:text-3xl font-black text-amber-700 tracking-tight">{pendingHpc}</p>
-            <span className="text-[10px] font-bold text-amber-600 mt-1 block">मूल्यांकन बाकी</span>
+            <p className="text-lg sm:text-2xl font-black text-amber-700 tracking-tight leading-none">{pendingHpc}</p>
+            <span className="text-[9px] sm:text-[10px] font-bold text-amber-600 mt-1 block">मूल्यांकन बाकी</span>
           </div>
 
           {/* Session 1 Completed */}
-          <div className="bg-white/90 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-indigo-200 shadow-2xs hover:shadow-md hover:-translate-y-1 transition-all relative overflow-hidden group bg-gradient-to-b from-indigo-50/20 to-white">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 to-blue-600" />
-            <div className="flex items-center justify-between mb-2.5">
-              <p className="text-[10px] font-black text-indigo-700 uppercase tracking-wider">सत्र १ मूल्यांकन</p>
-              <div className="size-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <BookOpen className="size-4" />
+          <div className="bg-white/90 backdrop-blur-md p-2.5 sm:p-3.5 rounded-2xl border border-indigo-200 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden group bg-gradient-to-b from-indigo-50/20 to-white">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-blue-600" />
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <p className="text-[9.5px] sm:text-[10px] font-black text-indigo-700 uppercase tracking-tight leading-tight">सत्र १ मूल्यांकन</p>
+              <div className="size-6 sm:size-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                <BookOpen className="size-3 sm:size-3.5" />
               </div>
             </div>
-            <p className="text-2xl sm:text-3xl font-black text-indigo-700 tracking-tight">{session1Count}</p>
-            <span className="text-[10px] font-bold text-indigo-600 mt-1 block">{session1Count} / {totalStudents} पूर्ण</span>
+            <p className="text-lg sm:text-2xl font-black text-indigo-700 tracking-tight leading-none">{session1Count}</p>
+            <span className="text-[9px] sm:text-[10px] font-bold text-indigo-600 mt-1 block">{session1Count} / {totalStudents} पूर्ण</span>
           </div>
 
           {/* Session 2 Completed */}
-          <div className="bg-white/90 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-purple-200 shadow-2xs hover:shadow-md hover:-translate-y-1 transition-all relative overflow-hidden group bg-gradient-to-b from-purple-50/20 to-white">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-purple-500 to-pink-500" />
-            <div className="flex items-center justify-between mb-2.5">
-              <p className="text-[10px] font-black text-purple-700 uppercase tracking-wider">सत्र २ मूल्यांकन</p>
-              <div className="size-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Layers className="size-4" />
+          <div className="bg-white/90 backdrop-blur-md p-2.5 sm:p-3.5 rounded-2xl border border-purple-200 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden group bg-gradient-to-b from-purple-50/20 to-white">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-500 to-pink-500" />
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <p className="text-[9.5px] sm:text-[10px] font-black text-purple-700 uppercase tracking-tight leading-tight">सत्र २ मूल्यांकन</p>
+              <div className="size-6 sm:size-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                <Layers className="size-3 sm:size-3.5" />
               </div>
             </div>
-            <p className="text-2xl sm:text-3xl font-black text-purple-700 tracking-tight">{session2Count}</p>
-            <span className="text-[10px] font-bold text-purple-600 mt-1 block">{session2Count} / {totalStudents} पूर्ण</span>
+            <p className="text-lg sm:text-2xl font-black text-purple-700 tracking-tight leading-none">{session2Count}</p>
+            <span className="text-[9px] sm:text-[10px] font-bold text-purple-600 mt-1 block">{session2Count} / {totalStudents} पूर्ण</span>
           </div>
 
           {/* Annual Summary Completed */}
-          <div className="bg-white/90 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-rose-200 shadow-2xs hover:shadow-md hover:-translate-y-1 transition-all relative overflow-hidden group bg-gradient-to-b from-rose-50/20 to-white">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-rose-500 to-pink-600" />
-            <div className="flex items-center justify-between mb-2.5">
-              <p className="text-[10px] font-black text-rose-700 uppercase tracking-wider">वार्षिक गोषवारा</p>
-              <div className="size-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Award className="size-4" />
+          <div className="bg-white/90 backdrop-blur-md p-2.5 sm:p-3.5 rounded-2xl border border-rose-200 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden group bg-gradient-to-b from-rose-50/20 to-white">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-500 to-pink-600" />
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <p className="text-[9.5px] sm:text-[10px] font-black text-rose-700 uppercase tracking-tight leading-tight">वार्षिक गोषवारा</p>
+              <div className="size-6 sm:size-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <Award className="size-3 sm:size-3.5" />
               </div>
             </div>
-            <p className="text-2xl sm:text-3xl font-black text-rose-700 tracking-tight">{annualCount}</p>
-            <span className="text-[10px] font-bold text-rose-600 mt-1 block">{annualCount} / {totalStudents} पूर्ण</span>
+            <p className="text-lg sm:text-2xl font-black text-rose-700 tracking-tight leading-none">{annualCount}</p>
+            <span className="text-[9px] sm:text-[10px] font-bold text-rose-600 mt-1 block">{annualCount} / {totalStudents} पूर्ण</span>
           </div>
         </div>
       </div>
