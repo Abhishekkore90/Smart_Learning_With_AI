@@ -655,13 +655,25 @@ export async function getHpcStudentProfile(
   }
 }
 
+function stripUndefinedValues(val: any): any {
+  if (Array.isArray(val)) return val.map(stripUndefinedValues);
+  if (val && typeof val === "object" && !(val instanceof Date)) {
+    const out: Record<string, any> = {};
+    Object.entries(val).forEach(([k, v]) => {
+      if (v !== undefined) out[k] = stripUndefinedValues(v);
+    });
+    return out;
+  }
+  return val;
+}
+
 export async function saveHpcStudentProfile(profile: HpcStudentProfile): Promise<boolean> {
   try {
     const docId = `${profile.studentId}_${profile.academicYear}`;
-    await setDoc(doc(db, "hpc_student_profiles", docId), {
+    await setDoc(doc(db, "hpc_student_profiles", docId), stripUndefinedValues({
       ...profile,
       updatedAt: new Date().toISOString(),
-    });
+    }));
 
     // Also sync to student_details if fields provided
     try {
@@ -847,10 +859,10 @@ export async function getHpcAnnualSummary(
 export async function saveHpcAnnualSummary(summary: HpcAnnualSummary): Promise<boolean> {
   try {
     const docId = `${summary.studentId}_${summary.academicYear}`;
-    await setDoc(doc(db, "hpc_annual_summaries", docId), {
+    await setDoc(doc(db, "hpc_annual_summaries", docId), stripUndefinedValues({
       ...summary,
       updatedAt: new Date().toISOString(),
-    });
+    }));
     return true;
   } catch (err) {
     console.error("Error saving HPC annual summary:", err);
@@ -1891,9 +1903,12 @@ export function getHpcAreasForStage(
   dynamicGoals?: HpcCurricularGoal[],
   dynamicActivities?: HpcDynamicActivity[]
 ): HpcAreaDefinition[] {
-  // For foundational stage, SCERT strictly mandates the 6 developmental areas
+  // For foundational & preparatory stages, official HPC mandates the fixed 6 areas/subjects
   if (stageId === "foundational") {
     return getAreasForStage("foundational");
+  }
+  if (stageId === "preparatory") {
+    return getAreasForStage("preparatory");
   }
 
   const defaultAreas = getAreasForStage(stageId);

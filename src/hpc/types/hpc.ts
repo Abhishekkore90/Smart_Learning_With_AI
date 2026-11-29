@@ -55,15 +55,20 @@ export interface HpcStudentProfile {
   
   // Part A(1) - School & Teacher Info
   schoolName?: string;
+  schoolAddress?: string; // शाळेचा पत्ता
+  villageOrWard?: string; // गाव/वॉर्ड
+  brc?: string; // गट साधन केंद्र (BRC)
+  crc?: string; // समूह साधन केंद्र (CRC)
   udiseNumber?: string;
   pincode?: string; // पिन कोड
   cluster?: string; // केंद्र
   taluka?: string; // तालुका
   district?: string; // जिल्हा
+  state?: string; // राज्य
   headmasterName?: string; // मुख्याध्यापक
   teacherName?: string; // वर्गशिक्षक
   teacherPhone?: string; // वर्गशिक्षक मोबाईल
-  teacherIdNumber?: string; // अंगणवाडी सेविका / शिक्षक आय.डी.
+  teacherIdNumber?: string; // अंगणवाडी सेविका / शिक्षक आय.डी. / शिक्षक संकेतांक
 
   // Part A(1) - Student & Parent Details
   fullName?: string;
@@ -162,6 +167,39 @@ export interface HpcStudentProfile {
   // Self reflection
   studentSelfReflection?: string; // विद्यार्थी स्वतःच्या प्रगतीविषयी नोंदी
   parentCollaborationNotes?: string; // पालक-शिक्षक सहयोग
+
+  // Preparatory Stage (पूर्वतयारी स्तर) Part A(2) - माझ्याबद्दलच्या गोष्टी
+  familyPhotoUrl?: string; // माझे कुटुंब (फोटो/चित्र)
+  goodAt?: string; // मला हे चांगले जमते...
+  notGoodAt?: string; // मला हे फारसे जमत नाही...
+  skillToImprove?: string; // मला हे कौशल्य सुधारायचे आहे...
+  whatILike?: string; // मला हे आवडते...
+  whatIDislike?: string; // मला हे आवडत नाही...
+  favoriteFestival?: string; // आवडता सण-उत्सव
+  roleModel?: string; // माझा आदर्श (मला प्रेरणा देणारी एक व्यक्ती)
+  threeThingsToLearn?: string[]; // या शैक्षणिक वर्षात मला शिकायच्या तीन गोष्टी
+
+  // Preparatory Stage Part A(3) - मला शाळेत कसे वाटते ? (७ विधाने)
+  schoolFeelings?: Record<string, "yes" | "sometimes" | "no" | "not_sure" | "">;
+
+  // Preparatory Stage - सहाध्यायी अभिप्राय (सहाध्यायी १ व २)
+  peerFeedback1?: {
+    myName?: string;
+    friendName?: string;
+    answers?: Record<string, "yes" | "sometimes" | "no" | "not_sure" | "">;
+  };
+  peerFeedback2?: {
+    myName?: string;
+    friendName?: string;
+    answers?: Record<string, "yes" | "sometimes" | "no" | "not_sure" | "">;
+  };
+
+  // Preparatory Stage - तुमचे मूल महत्त्वाचे आहे ! (पालक अभिप्राय - भाग अ)
+  homeResources?: string[]; // घरी उपलब्ध असलेली साधने
+  homeResourcesOther?: string; // इतर काही (कृपया नमूद करा)
+  parentChildQuestions?: Record<string, "yes" | "sometimes" | "no" | "not_sure" | "">; // ११ विधाने
+  childNeedsHelpIn?: string[]; // माझ्या मुलाला यामध्ये साहाय्याची गरज आहे...
+  childNeedsHelpOther?: string; // इतर विषय क्षेत्रे (नमूद करा)
   
   updatedAt?: string;
 }
@@ -230,6 +268,18 @@ export interface HpcAreaAssessment {
   
   // 360 Assessment
   threeSixty: Hpc360Assessment;
+
+  // Preparatory Stage (पूर्वतयारी स्तर) Part B Extensions
+  artSubDomain?: string; // कला शिक्षण: दृश्यकला (VA) / रंगभूमी (T) / संगीत (MU) / नृत्य व हालचाल (DM)
+  assessmentPlan?: string; // मूल्यमापन (रचनात्मक मूल्यमापन आराखडा)
+  rubricDescriptions?: {
+    awareness?: { beginner?: string; proficient?: string; advanced?: string };
+    sensitivity?: { beginner?: string; proficient?: string; advanced?: string };
+    creativity?: { beginner?: string; proficient?: string; advanced?: string };
+  };
+  teacherChallenges?: string; // विद्यार्थ्याला कोणती आव्हाने आली ?
+  teacherChallengesResolved?: string; // ती आव्हाने कशी दूर केली गेली ?
+  prepSelfAssessment?: Record<string, "yes" | "no" | "dont_know" | "">; // स्वयं-मूल्यमापन ८ विधाने
 }
 
 // Session Assessment (Session 1 or Session 2)
@@ -261,10 +311,14 @@ export interface HpcAnnualSummary {
       areaOrSubjectId: string;
       areaOrSubjectNameMarathi: string;
       finalLevel: "beginner" | "proficient" | "advanced" | "";
+      awarenessLevel?: "beginner" | "proficient" | "advanced" | "";
+      sensitivityLevel?: "beginner" | "proficient" | "advanced" | "";
+      creativityLevel?: "beginner" | "proficient" | "advanced" | "";
       awarenessSummary?: string;
       sensitivitySummary?: string;
       creativitySummary?: string;
       qualitativeRemarks?: string;
+      observationNote?: string; // प्रत्येक प्रवर्गासाठी निरीक्षण नोंद
     }
   >;
   
@@ -272,6 +326,15 @@ export interface HpcAnnualSummary {
   finalParentRemarks?: string; // पालकांचा अंतिम अभिप्राय
   specialAchievements?: string;
   recommendationsForNextClass?: string;
+
+  // Preparatory Stage Part C (एकूण कामगिरी व श्रेयांक)
+  overallCompetencyLevels?: {
+    awareness?: "beginner" | "proficient" | "advanced" | "";
+    sensitivity?: "beginner" | "proficient" | "advanced" | "";
+    creativity?: "beginner" | "proficient" | "advanced" | "";
+  };
+  overallObservationNote?: string;
+  earnedCredits?: Record<string, number>; // विषयनिहाय विद्यार्थ्याने मिळवलेले श्रेयांक-गुण (स्तंभ ५)
   
   attendanceSummary?: {
     term1WorkingDays: number;

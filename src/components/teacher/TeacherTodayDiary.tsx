@@ -39,6 +39,7 @@ import {
   toMarathiDayName,
   formatMarathiDate,
   fitPdfDayPageToA4,
+  formatTachanPdfBaseName,
 } from "@/components/DocumentLivePreview";
 import { getBunnyStorageUrl } from "@/lib/bunny-auth-pdf";
 import { useAuth } from "@/hooks/use-auth";
@@ -1753,12 +1754,15 @@ export const TeacherTodayDiary: React.FC<Props> = ({
 
   const buildPrintableHTML = () => {
     if (!todayDiary || !activeDate) return "";
-    const displayDateVal = todayDiary.displayDate || (activeDate ? format(activeDate, "d/M/yyyy") : "-");
+    const pdfTitle = formatTachanPdfBaseName(
+      selectedClass || todayDiary.className || activeProfile.className,
+      activeDate || todayDiary.displayDate
+    );
     return `<!DOCTYPE html>
 <html lang="mr">
 <head>
   <meta charset="UTF-8" />
-  <title>दैनंदिन पाठ टाचण — ${displayDateVal}</title>
+  <title>${pdfTitle}</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800;900&display=swap');
     
@@ -1851,7 +1855,10 @@ export const TeacherTodayDiary: React.FC<Props> = ({
         } catch {}
       }
 
-      const fileName = `दैनंदिन_पाठ_टाचण_${todayDiary.displayDate || format(activeDate, "dd-MM-yyyy")}.pdf`;
+      const fileName = `${formatTachanPdfBaseName(
+        selectedClass || todayDiary.className || activeProfile.className,
+        activeDate || todayDiary.displayDate
+      )}.pdf`;
 
       const pdfOptions = {
         margin: [0, 0, 0, 0],

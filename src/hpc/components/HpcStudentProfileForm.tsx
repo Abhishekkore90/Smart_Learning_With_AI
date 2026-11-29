@@ -59,6 +59,13 @@ import {
   saveHpcClassWorkingDays,
   StudentInfoSummary,
 } from "../services/hpcService";
+import {
+  PreparatoryAboutMeSection,
+  PreparatoryFeelingsAndPeerSection,
+  PreparatoryParentFeedbackSection,
+  PreparatoryPartAState,
+} from "./PreparatoryPartAExtras";
+import { PREP_INTERESTS_LIST } from "../data/preparatoryHpcData";
 
 interface HpcStudentProfileFormProps {
   studentId: string;
@@ -350,7 +357,8 @@ export function HpcStudentProfileForm({
   onProceedToPartB,
 }: HpcStudentProfileFormProps) {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<"a1" | "a2">(initialTab);
+  const isPreparatory = stageId === "preparatory";
+  const [activeTab, setActiveTab] = useState<"a1" | "a2" | "prep_a3">(initialTab);
 
   const [student, setStudent] = useState<StudentInfoSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -375,6 +383,11 @@ export function HpcStudentProfileForm({
 
   // School context info
   const [schoolName, setSchoolName] = useState("");
+  const [schoolAddress, setSchoolAddress] = useState("");
+  const [villageOrWard, setVillageOrWard] = useState("");
+  const [brc, setBrc] = useState("");
+  const [crc, setCrc] = useState("");
+  const [stateName, setStateName] = useState("महाराष्ट्र");
   const [udiseNumber, setUdiseNumber] = useState("");
   const [pincode, setPincode] = useState("");
   const [cluster, setCluster] = useState("");
@@ -383,6 +396,34 @@ export function HpcStudentProfileForm({
   const [headmasterName, setHeadmasterName] = useState("");
   const [teacherPhone, setTeacherPhone] = useState("");
   const [teacherIdNumber, setTeacherIdNumber] = useState("");
+
+  // Preparatory Stage Part A Extra Fields (पूर्वतयारी स्तर)
+  const [familyPhotoUrl, setFamilyPhotoUrl] = useState("");
+  const [familyDescription, setFamilyDescription] = useState("");
+  const [goodAt, setGoodAt] = useState("");
+  const [notGoodAt, setNotGoodAt] = useState("");
+  const [skillToImprove, setSkillToImprove] = useState("");
+  const [whatILike, setWhatILike] = useState("");
+  const [whatIDislike, setWhatIDislike] = useState("");
+  const [favoriteFestival, setFavoriteFestival] = useState("");
+  const [roleModel, setRoleModel] = useState("");
+  const [threeThingsToLearn, setThreeThingsToLearn] = useState<string[]>(["", "", ""]);
+  const [schoolFeelings, setSchoolFeelings] = useState<Record<string, "yes" | "sometimes" | "no" | "not_sure" | "">>({});
+  const [peerFeedback1, setPeerFeedback1] = useState<{
+    myName: string;
+    friendName: string;
+    answers: Record<string, "yes" | "sometimes" | "no" | "not_sure" | "">;
+  }>({ myName: "", friendName: "", answers: {} });
+  const [peerFeedback2, setPeerFeedback2] = useState<{
+    myName: string;
+    friendName: string;
+    answers: Record<string, "yes" | "sometimes" | "no" | "not_sure" | "">;
+  }>({ myName: "", friendName: "", answers: {} });
+  const [homeResources, setHomeResources] = useState<string[]>([]);
+  const [homeResourcesOther, setHomeResourcesOther] = useState("");
+  const [parentChildQuestions, setParentChildQuestions] = useState<Record<string, "yes" | "sometimes" | "no" | "not_sure" | "">>({});
+  const [childNeedsHelpIn, setChildNeedsHelpIn] = useState<string[]>([]);
+  const [childNeedsHelpOther, setChildNeedsHelpOther] = useState("");
 
   // ---------------- SECTION 2: उंची व वजन (सर्व सत्रे) ----------------
   const [term1Height, setTerm1Height] = useState("");
@@ -672,6 +713,43 @@ export function HpcStudentProfileForm({
         if (existing.parentCollaborationNotes) setParentCollaborationNotes(existing.parentCollaborationNotes);
         if (existing.attendanceReason1) setAttendanceReason1(existing.attendanceReason1);
         if (existing.attendanceReason2) setAttendanceReason2(existing.attendanceReason2);
+
+        // Preparatory Stage Part A fields
+        if (existing.schoolAddress) setSchoolAddress(existing.schoolAddress);
+        if (existing.villageOrWard) setVillageOrWard(existing.villageOrWard);
+        if (existing.brc) setBrc(existing.brc);
+        if (existing.crc) setCrc(existing.crc);
+        if (existing.state) setStateName(existing.state);
+        if (existing.familyPhotoUrl) setFamilyPhotoUrl(existing.familyPhotoUrl);
+        if (existing.familyDescription) setFamilyDescription(existing.familyDescription);
+        if (existing.goodAt) setGoodAt(existing.goodAt);
+        if (existing.notGoodAt) setNotGoodAt(existing.notGoodAt);
+        if (existing.skillToImprove) setSkillToImprove(existing.skillToImprove);
+        if (existing.whatILike) setWhatILike(existing.whatILike);
+        if (existing.whatIDislike) setWhatIDislike(existing.whatIDislike);
+        if (existing.favoriteFestival) setFavoriteFestival(existing.favoriteFestival);
+        if (existing.roleModel) setRoleModel(existing.roleModel);
+        if (existing.threeThingsToLearn) setThreeThingsToLearn(existing.threeThingsToLearn);
+        if (existing.schoolFeelings) setSchoolFeelings(existing.schoolFeelings);
+        if (existing.peerFeedback1) {
+          setPeerFeedback1({
+            myName: existing.peerFeedback1.myName || "",
+            friendName: existing.peerFeedback1.friendName || "",
+            answers: existing.peerFeedback1.answers || {},
+          });
+        }
+        if (existing.peerFeedback2) {
+          setPeerFeedback2({
+            myName: existing.peerFeedback2.myName || "",
+            friendName: existing.peerFeedback2.friendName || "",
+            answers: existing.peerFeedback2.answers || {},
+          });
+        }
+        if (existing.homeResources) setHomeResources(existing.homeResources);
+        if (existing.homeResourcesOther) setHomeResourcesOther(existing.homeResourcesOther);
+        if (existing.parentChildQuestions) setParentChildQuestions(existing.parentChildQuestions);
+        if (existing.childNeedsHelpIn) setChildNeedsHelpIn(existing.childNeedsHelpIn);
+        if (existing.childNeedsHelpOther) setChildNeedsHelpOther(existing.childNeedsHelpOther);
       }
 
       setLoading(false);
@@ -921,12 +999,64 @@ export function HpcStudentProfileForm({
         monthlyWorkingDays: workingDays,
         attendanceReason1,
         attendanceReason2,
+
+        // Preparatory Stage Part A fields (saved only when present / preparatory)
+        ...(isPreparatory
+          ? {
+              schoolAddress,
+              villageOrWard,
+              brc,
+              crc,
+              state: stateName,
+              familyPhotoUrl,
+              familyDescription,
+              goodAt,
+              notGoodAt,
+              skillToImprove,
+              whatILike,
+              whatIDislike,
+              favoriteFestival,
+              roleModel,
+              threeThingsToLearn,
+              schoolFeelings,
+              peerFeedback1,
+              peerFeedback2,
+              homeResources,
+              homeResourcesOther,
+              parentChildQuestions,
+              childNeedsHelpIn,
+              childNeedsHelpOther,
+            }
+          : {}),
       };
 
       await saveHpcStudentProfile(profileData);
       await saveHpcClassWorkingDays(classId, academicYear, workingDays);
 
-      if (activeTab === "a1") {
+      if (isPreparatory) {
+        if (activeTab === "a1") {
+          toast.success("भाग अ(१) जतन झाले! आता भाग अ(२) (उपस्थिती, आवड व माझ्याबद्दल) उघडत आहे.");
+          setActiveTab("a2");
+          window.scrollTo({ top: 160, behavior: "smooth" });
+        } else if (activeTab === "a2") {
+          toast.success("भाग अ(२) जतन झाले! आता भाग अ(३) (शाळेतील अनुभव, सहाध्यायी व पालक अभिप्राय) उघडत आहे.");
+          setActiveTab("prep_a3");
+          window.scrollTo({ top: 160, behavior: "smooth" });
+        } else {
+          toast.success("भाग अ संपूर्ण जतन झाले! आता भाग ब (सत्रनिहाय मूल्यमापन) उघडत आहे...");
+          if (onProceedToPartB) {
+            onProceedToPartB();
+          } else if (onSaved) {
+            onSaved();
+          } else {
+            navigate({
+              to: "/teacher/hpc/assessment/$studentId",
+              params: { studentId },
+              search: { session: "session1", tab: "assessment" } as any,
+            });
+          }
+        }
+      } else if (activeTab === "a1") {
         toast.success("भाग A(1) ची माहिती जतन झाली! आता पुढील भाग A(2) (उपस्थिती व आवड) उघडले आहे.");
         setActiveTab("a2");
         window.scrollTo({ top: 160, behavior: "smooth" });
@@ -1033,7 +1163,11 @@ export function HpcStudentProfileForm({
         >
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
           <span>
-            {activeTab === "a1"
+            {isPreparatory
+              ? activeTab === "prep_a3"
+                ? "जतन करा आणि भाग ब वर जा →"
+                : "नोंद सेव्ह करा व पुढे जा →"
+              : activeTab === "a1"
               ? "नोंद सेव्ह करा (Save Profile)"
               : "नोंद सेव्ह करा आणि भाग ब वर जा →"}
           </span>
@@ -1042,35 +1176,62 @@ export function HpcStudentProfileForm({
 
       {/* ================= TAB SWITCHER ================= */}
       <div className="flex items-center justify-center sm:justify-start">
-        <div className="inline-flex items-center p-1.5 bg-white sm:bg-slate-100 rounded-full border border-slate-200/90 shadow-xs gap-1 sm:gap-2">
-          {/* Tab 1: भाग A(1) - शाळा व शिक्षक / मूलभूत माहिती */}
-          <button
-            type="button"
-            onClick={() => setActiveTab("a1")}
-            className={`px-5 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold sm:font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "a1"
-                ? "bg-[#0f6b4d] text-white shadow-md shadow-emerald-950/20"
-                : "text-slate-700 hover:text-slate-900 hover:bg-slate-200/70"
-            }`}
-          >
-            <Building2 className="size-4" />
-            <span>भाग A(1) - शाळा व शिक्षक</span>
-          </button>
+        {isPreparatory ? (
+          <div className="inline-flex flex-wrap items-center p-1.5 bg-white sm:bg-slate-100 rounded-2xl sm:rounded-full border border-slate-200/90 shadow-xs gap-1 sm:gap-2">
+            {[
+              { id: "a1" as const, label: "भाग अ(१) - शाळा व विद्यार्थी", icon: Building2 },
+              { id: "a2" as const, label: "भाग अ(२) - उपस्थिती, आवड व माझ्याबद्दल", icon: CalendarCheck },
+              { id: "prep_a3" as const, label: "भाग अ(३) - अनुभव, सहाध्यायी व पालक", icon: Users },
+            ].map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`px-4 sm:px-5 py-2.5 rounded-xl sm:rounded-full text-xs sm:text-sm font-bold sm:font-black transition-all flex items-center gap-2 cursor-pointer ${
+                    activeTab === t.id
+                      ? "bg-[#0f6b4d] text-white shadow-md shadow-emerald-950/20"
+                      : "text-slate-700 hover:text-slate-900 hover:bg-slate-200/70"
+                  }`}
+                >
+                  <Icon className="size-4" />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="inline-flex items-center p-1.5 bg-white sm:bg-slate-100 rounded-full border border-slate-200/90 shadow-xs gap-1 sm:gap-2">
+            {/* Tab 1: भाग A(1) - शाळा व शिक्षक / मूलभूत माहिती */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("a1")}
+              className={`px-5 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold sm:font-black transition-all flex items-center gap-2 cursor-pointer ${
+                activeTab === "a1"
+                  ? "bg-[#0f6b4d] text-white shadow-md shadow-emerald-950/20"
+                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-200/70"
+              }`}
+            >
+              <Building2 className="size-4" />
+              <span>भाग A(1) - शाळा व शिक्षक</span>
+            </button>
 
-          {/* Tab 2: भाग A(2) - उपस्थिती व आवड */}
-          <button
-            type="button"
-            onClick={() => setActiveTab("a2")}
-            className={`px-5 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold sm:font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "a2"
-                ? "bg-[#0f6b4d] text-white shadow-md shadow-emerald-950/20"
-                : "text-slate-700 hover:text-slate-900 hover:bg-slate-200/70"
-            }`}
-          >
-            <CalendarCheck className="size-4" />
-            <span>भाग A(2) - उपस्थिती व आवड</span>
-          </button>
-        </div>
+            {/* Tab 2: भाग A(2) - उपस्थिती व आवड */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("a2")}
+              className={`px-5 sm:px-6 py-2.5 rounded-full text-xs sm:text-sm font-bold sm:font-black transition-all flex items-center gap-2 cursor-pointer ${
+                activeTab === "a2"
+                  ? "bg-[#0f6b4d] text-white shadow-md shadow-emerald-950/20"
+                  : "text-slate-700 hover:text-slate-900 hover:bg-slate-200/70"
+              }`}
+            >
+              <CalendarCheck className="size-4" />
+              <span>भाग A(2) - उपस्थिती व आवड</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* =========================================================================
@@ -2036,6 +2197,73 @@ export function HpcStudentProfileForm({
             </div>
           </div>
 
+          {/* Preparatory Stage Only: शाळेचा अतिरिक्त तपशील (PDF पान ३) */}
+          {isPreparatory && (
+            <div className="rounded-2xl border border-emerald-200/90 overflow-hidden shadow-sm bg-white">
+              <div className="bg-emerald-800 text-white px-5 sm:px-6 py-3 flex items-center justify-between">
+                <div className="flex items-center gap-2 font-black text-sm">
+                  <Building2 className="size-4" />
+                  <span>शाळेचा पत्ता व केंद्र माहिती (पूर्वतयारी स्तर — भाग अ १)</span>
+                </div>
+                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-white text-emerald-900">
+                  पान ३
+                </span>
+              </div>
+              <div className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">शाळेचा पत्ता</label>
+                  <input
+                    type="text"
+                    value={schoolAddress}
+                    onChange={(e) => setSchoolAddress(e.target.value)}
+                    placeholder="उदा. मु. पो. ..., ता. ..., जि. ..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">गाव / वॉर्ड</label>
+                  <input
+                    type="text"
+                    value={villageOrWard}
+                    onChange={(e) => setVillageOrWard(e.target.value)}
+                    placeholder="गाव किंवा वॉर्डचे नाव"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">गट साधन केंद्र (BRC)</label>
+                  <input
+                    type="text"
+                    value={brc}
+                    onChange={(e) => setBrc(e.target.value)}
+                    placeholder="BRC चे नाव"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">समूह साधन केंद्र (CRC)</label>
+                  <input
+                    type="text"
+                    value={crc || cluster}
+                    onChange={(e) => setCrc(e.target.value)}
+                    placeholder="CRC / केंद्राचे नाव"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">राज्य</label>
+                  <input
+                    type="text"
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    placeholder="महाराष्ट्र"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Part A(1) Bottom Actions */}
           <div className="pt-4 flex items-center justify-end">
             <button
@@ -2282,7 +2510,8 @@ export function HpcStudentProfileForm({
             </div>
           </div>
 
-          {/* SECTION 7: ७. HPC विशेष: आवडीनिवडी व परिसर (HPC पान ३) */}
+          {/* SECTION 7: ७. HPC विशेष: आवडीनिवडी व परिसर (Foundational / Middle) */}
+          {!isPreparatory && (
           <div className="rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm bg-white">
             <div className="bg-[#0f6b4d] text-white px-5 sm:px-6 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2 font-black text-sm sm:text-base">
@@ -2403,6 +2632,7 @@ export function HpcStudentProfileForm({
               </div>
             </div>
           </div>
+          )}
 
           {/* SECTION 8: ८. माझी आवड (Interests - HPC पान ३) */}
           <div className="rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm bg-white">
@@ -2421,9 +2651,9 @@ export function HpcStudentProfileForm({
                 विद्यार्थ्याला आवडणारे किंवा आनंद देणारे घटक निवडा (एक किंवा अनेक):
               </p>
 
-              {/* 12 Checkbox Options Grid */}
+              {/* Checkbox Options Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {HOBBIES_LIST.map((hobby) => {
+                {(isPreparatory ? [...PREP_INTERESTS_LIST] : HOBBIES_LIST).map((hobby) => {
                   const isChecked = selectedHobbies.includes(hobby);
                   return (
                     <button
@@ -2467,7 +2697,8 @@ export function HpcStudentProfileForm({
             </div>
           </div>
 
-          {/* Section: घरातील सहभाग व स्व-मूल्यांकन */}
+          {/* Section: घरातील सहभाग व स्व-मूल्यांकन (Foundational / Middle) */}
+          {!isPreparatory && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
@@ -2518,6 +2749,55 @@ export function HpcStudentProfileForm({
               </div>
             </div>
           </div>
+          )}
+
+          {/* Preparatory Stage: भाग अ (२) माझ्याबद्दलच्या गोष्टी (embedded inside Tab 2 just like Payabhut) */}
+          {isPreparatory && (
+            <PreparatoryAboutMeSection
+              state={{
+                fullName,
+                age,
+                familyPhotoUrl,
+                familyDescription,
+                goodAt,
+                notGoodAt,
+                skillToImprove,
+                whatILike,
+                whatIDislike,
+                favoriteFood,
+                favoriteGame,
+                favoriteFestival,
+                ambition,
+                roleModel,
+                threeThingsToLearn,
+                schoolFeelings,
+                peerFeedback1,
+                peerFeedback2,
+                homeResources,
+                homeResourcesOther,
+                parentChildQuestions,
+                childNeedsHelpIn,
+                childNeedsHelpOther,
+              }}
+              updateState={(patch) => {
+                if (patch.fullName !== undefined) setFullName(patch.fullName);
+                if (patch.age !== undefined) setAge(patch.age);
+                if (patch.familyPhotoUrl !== undefined) setFamilyPhotoUrl(patch.familyPhotoUrl);
+                if (patch.familyDescription !== undefined) setFamilyDescription(patch.familyDescription);
+                if (patch.goodAt !== undefined) setGoodAt(patch.goodAt);
+                if (patch.notGoodAt !== undefined) setNotGoodAt(patch.notGoodAt);
+                if (patch.skillToImprove !== undefined) setSkillToImprove(patch.skillToImprove);
+                if (patch.whatILike !== undefined) setWhatILike(patch.whatILike);
+                if (patch.whatIDislike !== undefined) setWhatIDislike(patch.whatIDislike);
+                if (patch.favoriteFood !== undefined) setFavoriteFood(patch.favoriteFood);
+                if (patch.favoriteGame !== undefined) setFavoriteGame(patch.favoriteGame);
+                if (patch.favoriteFestival !== undefined) setFavoriteFestival(patch.favoriteFestival);
+                if (patch.ambition !== undefined) setAmbition(patch.ambition);
+                if (patch.roleModel !== undefined) setRoleModel(patch.roleModel);
+                if (patch.threeThingsToLearn !== undefined) setThreeThingsToLearn(patch.threeThingsToLearn);
+              }}
+            />
+          )}
 
           {/* Part A(2) Bottom Action Buttons */}
           <div className="pt-2 flex items-center justify-between">
@@ -2539,11 +2819,101 @@ export function HpcStudentProfileForm({
               className="px-8 py-3.5 rounded-2xl bg-[#0f6b4d] hover:bg-[#0c593f] text-white text-xs sm:text-sm font-black shadow-lg shadow-emerald-900/25 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-              <span>जतन करा आणि भाग ब (सत्रनिहाय मूल्यमापन) वर जा →</span>
+              <span>
+                {isPreparatory
+                  ? "जतन करा आणि भाग अ(३): अनुभव, सहाध्यायी व पालक वर जा →"
+                  : "जतन करा आणि भाग ब (सत्रनिहाय मूल्यमापन) वर जा →"}
+              </span>
             </button>
           </div>
         </div>
       )}
+
+      {/* =========================================================================
+          PREPARATORY STAGE TAB 3: भाग अ (३) शाळेतील अनुभव, सहाध्यायी व पालक अभिप्राय
+      ========================================================================= */}
+      {isPreparatory && activeTab === "prep_a3" && (() => {
+        const prepState: PreparatoryPartAState = {
+          fullName,
+          age,
+          familyPhotoUrl,
+          familyDescription,
+          goodAt,
+          notGoodAt,
+          skillToImprove,
+          whatILike,
+          whatIDislike,
+          favoriteFood,
+          favoriteGame,
+          favoriteFestival,
+          ambition,
+          roleModel,
+          threeThingsToLearn,
+          schoolFeelings,
+          peerFeedback1,
+          peerFeedback2,
+          homeResources,
+          homeResourcesOther,
+          parentChildQuestions,
+          childNeedsHelpIn,
+          childNeedsHelpOther,
+        };
+        const updatePrepState = (patch: Partial<PreparatoryPartAState>) => {
+          if (patch.fullName !== undefined) setFullName(patch.fullName);
+          if (patch.age !== undefined) setAge(patch.age);
+          if (patch.familyPhotoUrl !== undefined) setFamilyPhotoUrl(patch.familyPhotoUrl);
+          if (patch.familyDescription !== undefined) setFamilyDescription(patch.familyDescription);
+          if (patch.goodAt !== undefined) setGoodAt(patch.goodAt);
+          if (patch.notGoodAt !== undefined) setNotGoodAt(patch.notGoodAt);
+          if (patch.skillToImprove !== undefined) setSkillToImprove(patch.skillToImprove);
+          if (patch.whatILike !== undefined) setWhatILike(patch.whatILike);
+          if (patch.whatIDislike !== undefined) setWhatIDislike(patch.whatIDislike);
+          if (patch.favoriteFood !== undefined) setFavoriteFood(patch.favoriteFood);
+          if (patch.favoriteGame !== undefined) setFavoriteGame(patch.favoriteGame);
+          if (patch.favoriteFestival !== undefined) setFavoriteFestival(patch.favoriteFestival);
+          if (patch.ambition !== undefined) setAmbition(patch.ambition);
+          if (patch.roleModel !== undefined) setRoleModel(patch.roleModel);
+          if (patch.threeThingsToLearn !== undefined) setThreeThingsToLearn(patch.threeThingsToLearn);
+          if (patch.schoolFeelings !== undefined) setSchoolFeelings(patch.schoolFeelings);
+          if (patch.peerFeedback1 !== undefined) setPeerFeedback1(patch.peerFeedback1);
+          if (patch.peerFeedback2 !== undefined) setPeerFeedback2(patch.peerFeedback2);
+          if (patch.homeResources !== undefined) setHomeResources(patch.homeResources);
+          if (patch.homeResourcesOther !== undefined) setHomeResourcesOther(patch.homeResourcesOther);
+          if (patch.parentChildQuestions !== undefined) setParentChildQuestions(patch.parentChildQuestions);
+          if (patch.childNeedsHelpIn !== undefined) setChildNeedsHelpIn(patch.childNeedsHelpIn);
+          if (patch.childNeedsHelpOther !== undefined) setChildNeedsHelpOther(patch.childNeedsHelpOther);
+        };
+
+        return (
+          <div className="space-y-6">
+            <PreparatoryFeelingsAndPeerSection state={prepState} updateState={updatePrepState} />
+            <PreparatoryParentFeedbackSection state={prepState} updateState={updatePrepState} />
+
+            <div className="pt-2 flex items-center justify-between flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("a2");
+                  window.scrollTo({ top: 160, behavior: "smooth" });
+                }}
+                className="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+              >
+                ← मागील: भाग अ(२)
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="px-8 py-3.5 rounded-2xl bg-[#0f6b4d] hover:bg-[#0c593f] text-white text-xs sm:text-sm font-black shadow-lg shadow-emerald-900/25 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                <span>जतन करा आणि भाग ब (सत्रनिहाय मूल्यमापन) वर जा →</span>
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Shared Class Working Days Modal (Applies to ALL students in the same class) */}
       {showWorkingDaysModal && (

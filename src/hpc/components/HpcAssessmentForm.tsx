@@ -72,6 +72,7 @@ import {
   getHpcDynamicRubrics,
   getHpcAreasForStage,
 } from "../services/hpcService";
+import { PreparatoryAssessmentSection } from "./PreparatoryAssessmentSection";
 
 const HELP_NEEDED_OPTIONS = [
   { id: "peer", labelMarathi: "वर्गमित्र", icon: Users },
@@ -1304,6 +1305,15 @@ export function HpcAssessmentForm({
           </div>
         </div>
 
+        {/* Preparatory Stage (पूर्वतयारी स्तर) Dedicated PDF-Aligned Form */}
+        {stageId === "preparatory" && currentArea ? (
+          <PreparatoryAssessmentSection
+            currentArea={currentArea}
+            currentAssessment={currentAssessment}
+            updateCurrentAssessment={updateCurrentAssessment}
+          />
+        ) : (
+          <>
         {/* ---------------- 1. Curricular Goals (CG) Checkboxes ---------------- */}
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -2728,6 +2738,8 @@ export function HpcAssessmentForm({
             </div>
           </div>
         </div>
+          </>
+        )}
 
         {/* ---------------- 7. Save Actions ---------------- */}
         <div className="pt-5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">

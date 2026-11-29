@@ -174,15 +174,73 @@ function AdminModulePaymentsPage() {
       setLoading(false);
     });
 
-    // 2. Fetch teacher payment records
-    const unsubPayments = onSnapshot(collection(db, "teacher_module_payments"), (snap) => {
-      const list: TeacherPaymentRecord[] = snap.docs.map((d) => ({
-        id: d.id,
-        ...d.data(),
-      })) as TeacherPaymentRecord[];
+    // 2. Fetch teacher payment records from teacher_module_payments, razorpay_transactions & digital_school_payments
+    let modPayments: TeacherPaymentRecord[] = [];
+    let rzpTransactions: TeacherPaymentRecord[] = [];
+    let digitalPayments: TeacherPaymentRecord[] = [];
 
-      list.sort((a, b) => new Date(b.paidAt || 0).getTime() - new Date(a.paidAt || 0).getTime());
-      setPayments(list);
+    const normalizeRecord = (raw: any, docId: string, source: string): TeacherPaymentRecord => {
+      const paidAtRaw = raw.paidAt || raw.createdAt || raw.timestamp;
+      const paidAt =
+        typeof paidAtRaw === "string"
+          ? paidAtRaw
+          : paidAtRaw?.toDate?.()?.toISOString?.() || "";
+      return {
+        id: docId,
+        teacherId: raw.teacherId || raw.userId || raw.udiseNo || docId,
+        teacherName: raw.teacherName || raw.customerName || raw.schoolName || raw.teacherEmail || "-",
+        teacherEmail: raw.teacherEmail || raw.email || "",
+        teacherPhone: raw.teacherPhone || raw.phone || "",
+        moduleId: raw.moduleId || raw.planId || (source === "digital" ? "digital-school" : ""),
+        moduleTitle: raw.moduleTitle || raw.planTitle || raw.moduleId || "-",
+        amount: Number(raw.amount) || 0,
+        razorpayPaymentId: raw.razorpayPaymentId || raw.paymentId || "",
+        razorpayOrderId: raw.razorpayOrderId || raw.orderId || "",
+        paymentMethod: raw.paymentMethod || (raw.razorpayPaymentId || raw.paymentId ? "RAZORPAY" : ""),
+        utrNumber: raw.utrNumber || "",
+        status: raw.status || "SUCCESS",
+        paidAt,
+        expiresAt: raw.expiresAt || raw.validTill || "",
+      };
+    };
+
+    const rebuildMergedPayments = () => {
+      const seenPayIds = new Set<string>();
+      const merged: TeacherPaymentRecord[] = [];
+
+      const pushList = (items: TeacherPaymentRecord[]) => {
+        for (const item of items) {
+          const payKey = (item.razorpayPaymentId || "").trim();
+          if (payKey) {
+            if (seenPayIds.has(payKey)) continue;
+            seenPayIds.add(payKey);
+          }
+          merged.push(item);
+        }
+      };
+
+      // Prefer immutable razorpay_transactions first, then digital_school_payments, then teacher_module_payments
+      pushList(rzpTransactions);
+      pushList(digitalPayments);
+      pushList(modPayments);
+
+      merged.sort((a, b) => new Date(b.paidAt || 0).getTime() - new Date(a.paidAt || 0).getTime());
+      setPayments(merged);
+    };
+
+    const unsubPayments = onSnapshot(collection(db, "teacher_module_payments"), (snap) => {
+      modPayments = snap.docs.map((d) => normalizeRecord(d.data(), d.id, "module"));
+      rebuildMergedPayments();
+    });
+
+    const unsubRzpTxns = onSnapshot(collection(db, "razorpay_transactions"), (snap) => {
+      rzpTransactions = snap.docs.map((d) => normalizeRecord(d.data(), d.id, "rzp"));
+      rebuildMergedPayments();
+    });
+
+    const unsubDigitalPayments = onSnapshot(collection(db, "digital_school_payments"), (snap) => {
+      digitalPayments = snap.docs.map((d) => normalizeRecord(d.data(), d.id, "digital"));
+      rebuildMergedPayments();
     });
 
     // 3. Fetch admin-granted access records
@@ -212,6 +270,8 @@ function AdminModulePaymentsPage() {
     return () => {
       unsubPricing();
       unsubPayments();
+      unsubRzpTxns();
+      unsubDigitalPayments();
       unsubAccess();
       unsubUsers();
       unsubLoggedUsers();
@@ -387,16 +447,20 @@ function AdminModulePaymentsPage() {
     const isUpiQr = p.paymentMethod === "UPI_QR" || (typeof p.utrNumber === "string" && p.utrNumber.trim() !== "");
     if (isUpiQr) return false;
 
+    const statusUpper = String(p.status || "SUCCESS").toUpperCase();
+    if (statusUpper === "FAILED" || statusUpper === "CANCELLED") return false;
+
     const term = searchTerm.toLowerCase();
     return (
       (p.teacherName || "").toLowerCase().includes(term) ||
+      (p.teacherEmail || "").toLowerCase().includes(term) ||
       (p.teacherPhone || "").toLowerCase().includes(term) ||
       (p.moduleTitle || "").toLowerCase().includes(term) ||
       (p.razorpayPaymentId || "").toLowerCase().includes(term)
     );
   });
 
-  const totalRevenue = filteredPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
+  const totalRevenue = filteredPayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
 
   // Check if specific module is granted to a teacher
   const isModuleGranted = (tId: string, mId: string) => {

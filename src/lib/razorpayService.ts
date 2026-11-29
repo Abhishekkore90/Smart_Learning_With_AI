@@ -1,3 +1,6 @@
+import { db, auth } from "@/lib/firebase";
+import { doc, setDoc } from "firebase/firestore";
+
 // Helper to load Razorpay SDK dynamically
 export const loadRazorpayScript = (): Promise<boolean> => {
   return new Promise((resolve) => {
@@ -77,7 +80,35 @@ export const processRazorpayPayment = async (options: RazorpayPaymentOptions) =>
     image: "https://cdn-icons-png.flaticon.com/512/2991/2991148.png",
     handler: function (response: any) {
       if (response && response.razorpay_payment_id) {
-        options.onSuccess(response.razorpay_payment_id, response.razorpay_order_id || generatedOrderId);
+        const paymentId = String(response.razorpay_payment_id);
+        const orderId = response.razorpay_order_id || generatedOrderId || "";
+        // Log every individual Razorpay transaction immutably so overwritten module docs never lose payment history
+        try {
+          const currentUser = auth?.currentUser;
+          setDoc(
+            doc(db, "razorpay_transactions", paymentId),
+            {
+              id: paymentId,
+              teacherId: currentUser?.uid || options.teacherEmail || "guest",
+              teacherName: options.teacherName || currentUser?.displayName || "शिक्षक",
+              teacherEmail: options.teacherEmail || currentUser?.email || "",
+              teacherPhone: options.teacherPhone || "",
+              moduleId: options.moduleId,
+              moduleTitle: options.moduleTitle,
+              amount: Number(options.amount) || 0,
+              razorpayPaymentId: paymentId,
+              razorpayOrderId: orderId,
+              paymentMethod: "RAZORPAY",
+              status: "SUCCESS",
+              paidAt: new Date().toISOString(),
+            },
+            { merge: true }
+          ).catch((e) => console.warn("Could not log razorpay transaction:", e));
+        } catch (logErr) {
+          console.warn("Razorpay transaction log skipped:", logErr);
+        }
+
+        options.onSuccess(paymentId, orderId || undefined);
       } else {
         if (options.onError) options.onError("पेमेंट ट्रान्सॅक्शन आयडी मिळाला नाही.");
       }

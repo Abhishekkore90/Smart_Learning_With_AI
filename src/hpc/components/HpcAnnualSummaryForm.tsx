@@ -38,6 +38,7 @@ import {
   HPC_FINAL_COMPREHENSIVE_REMARKS,
   HPC_NEXT_CLASS_RECOMMENDATIONS,
 } from "../data/hpcFinalRemarksBank";
+import { PreparatoryAnnualSummarySection } from "./PreparatoryAnnualSummarySection";
 
 interface HpcAnnualSummaryFormProps {
   studentId: string;
@@ -151,6 +152,16 @@ export function HpcAnnualSummaryForm({
   const [finalTeacherRemarks, setFinalTeacherRemarks] = useState("");
   const [recommendationsForNextClass, setRecommendationsForNextClass] = useState("");
   const [attendance, setAttendance] = useState<any>(null);
+
+  // Preparatory Stage Part C Extra State
+  const isPreparatory = stageId === "preparatory";
+  const [overallCompetencyLevels, setOverallCompetencyLevels] = useState<{
+    awareness?: "beginner" | "proficient" | "advanced" | "";
+    sensitivity?: "beginner" | "proficient" | "advanced" | "";
+    creativity?: "beginner" | "proficient" | "advanced" | "";
+  }>({});
+  const [overallObservationNote, setOverallObservationNote] = useState("");
+  const [earnedCredits, setEarnedCredits] = useState<Record<string, number>>({});
 
   // Helper to remove level names like [निर्झर], [पर्वत], [आकाश], निर्झर –, पर्वत –, आकाश –
   const cleanDisplayOption = (
@@ -287,6 +298,15 @@ export function HpcAnnualSummaryForm({
         setAreaSummaries(existing.areaSummaries || {});
         setFinalTeacherRemarks(existing.finalTeacherRemarks || "");
         setRecommendationsForNextClass(existing.recommendationsForNextClass || "");
+        if (existing.overallCompetencyLevels) {
+          setOverallCompetencyLevels(existing.overallCompetencyLevels);
+        }
+        if (existing.overallObservationNote) {
+          setOverallObservationNote(existing.overallObservationNote);
+        }
+        if (existing.earnedCredits) {
+          setEarnedCredits(existing.earnedCredits);
+        }
       } else {
         // Initialize area summaries safely without wiping in-flight selections
         setAreaSummaries((prev) => {
@@ -341,6 +361,13 @@ export function HpcAnnualSummaryForm({
         areaSummaries,
         finalTeacherRemarks,
         recommendationsForNextClass,
+        ...(isPreparatory
+          ? {
+              overallCompetencyLevels,
+              overallObservationNote,
+              earnedCredits,
+            }
+          : {}),
         attendanceSummary: attendance
           ? {
               term1WorkingDays: attendance.term1?.totalWorking || 110,
@@ -467,6 +494,22 @@ export function HpcAnnualSummaryForm({
       )}
 
       {/* Area / Subject-wise Annual Evaluation Table */}
+      {isPreparatory ? (
+        <PreparatoryAnnualSummarySection
+          studentId={studentId}
+          academicYear={academicYear}
+          classId={classId}
+          areas={areas}
+          areaSummaries={areaSummaries}
+          setAreaSummaries={setAreaSummaries}
+          overallCompetencyLevels={overallCompetencyLevels}
+          setOverallCompetencyLevels={setOverallCompetencyLevels}
+          overallObservationNote={overallObservationNote}
+          setOverallObservationNote={setOverallObservationNote}
+          earnedCredits={earnedCredits}
+          setEarnedCredits={setEarnedCredits}
+        />
+      ) : (
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
         <h3 className="text-base font-black text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
           <BookOpen className="size-5 text-indigo-600" />
@@ -602,7 +645,10 @@ export function HpcAnnualSummaryForm({
             );
           })}
         </div>
+      </div>
+      )}
 
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
         {/* Final Comprehensive Teacher Remarks (Sheet 4) & Next Class Recommendation (Sheet 5) */}
         <div className="pt-6 border-t border-slate-100 space-y-6">
           {/* 1. Final Comprehensive Teacher Remarks */}

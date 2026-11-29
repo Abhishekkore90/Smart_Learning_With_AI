@@ -374,6 +374,62 @@ export const getMarathiDayName = (dateStr: string) => {
   return "";
 };
 
+const ENGLISH_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MARATHI_MONTH_NAMES = [
+  "जानेवारी",
+  "फेब्रुवारी",
+  "मार्च",
+  "एप्रिल",
+  "मे",
+  "जून",
+  "जुलै",
+  "ऑगस्ट",
+  "सप्टेंबर",
+  "ऑक्टोबर",
+  "नोव्हेंबर",
+  "डिसेंबर",
+];
+
+/**
+ * Formats the Tachanvahi PDF base filename (without .pdf extension):
+ * e.g. "दैनंदिन पाठ टाचण इयत्ता पहिली Monday 30 नोव्हेंबर 2026"
+ */
+export const formatTachanPdfBaseName = (
+  rawClass?: string | null,
+  dateInput?: Date | string | null
+): string => {
+  const parts: string[] = ["दैनंदिन पाठ टाचण"];
+
+  const marathiClass = toMarathiClassName(rawClass);
+  if (marathiClass && marathiClass !== "-") {
+    parts.push(marathiClass.startsWith("इयत्ता") ? marathiClass : `इयत्ता ${marathiClass}`);
+  }
+
+  let dateObj: Date | null = null;
+  if (dateInput instanceof Date && !isNaN(dateInput.getTime())) {
+    dateObj = dateInput;
+  } else if (typeof dateInput === "string" && dateInput.trim() && dateInput.trim() !== "-") {
+    const iso = formatDateToIso(dateInput);
+    if (iso) {
+      const [y, m, d] = iso.split("-").map((n) => parseInt(n, 10));
+      if (y && m && d) {
+        const candidate = new Date(y, m - 1, d);
+        if (!isNaN(candidate.getTime())) {
+          dateObj = candidate;
+        }
+      }
+    }
+  }
+
+  if (dateObj) {
+    const dayName = ENGLISH_WEEKDAYS[dateObj.getDay()];
+    const monthName = MARATHI_MONTH_NAMES[dateObj.getMonth()];
+    parts.push(`${dayName} ${dateObj.getDate()} ${monthName} ${dateObj.getFullYear()}`);
+  }
+
+  return parts.join(" ");
+};
+
 export function getStoredSchoolProfile() {
   try {
     if (typeof window !== "undefined") {
@@ -2578,25 +2634,32 @@ export const DocumentLivePreview = forwardRef<DocumentLivePreviewRef, DocumentLi
         if (res.ok) blob = await res.blob();
       }
 
+      const downloadFileName = isPdf
+        ? `${formatTachanPdfBaseName(
+            savedRecord?.className || structuredPages?.[0]?.std || schoolProfile?.className,
+            selectedDateIso || structuredPages?.[0]?.date || savedRecord?.diaryDate || savedRecord?.date || savedRecord?.displayDate
+          )}.pdf`
+        : activeFileName;
+
       if (blob) {
         const blobUrl = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = blobUrl;
-        a.download = activeFileName;
+        a.download = downloadFileName;
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-        toast.success(`✅ "${activeFileName}" फाईल डाउनलोड झाली!`);
+        toast.success(`✅ "${downloadFileName}" फाईल डाउनलोड झाली!`);
       } else {
         const a = document.createElement("a");
         a.href = downloadUrl;
-        a.download = activeFileName;
+        a.download = downloadFileName;
         a.target = "_self";
         document.body.appendChild(a);
         a.click();
         a.remove();
-        toast.success(`✅ "${activeFileName}" फाईल डाउनलोड झाली!`);
+        toast.success(`✅ "${downloadFileName}" फाईल डाउनलोड झाली!`);
       }
     } catch (err: any) {
       toast.error("फाइल डाउनलोड करताना अडचण आली.");
@@ -2814,7 +2877,10 @@ export const DocumentLivePreview = forwardRef<DocumentLivePreviewRef, DocumentLi
       } catch {}
     }
 
-    const baseName = activeFileName.replace(/\.[^/.]+$/, "") || "Teaching_Diary";
+    const baseName = formatTachanPdfBaseName(
+      savedRecord?.className || pagesToUse?.[0]?.std || schoolProfile?.className,
+      selectedDateIso || pagesToUse?.[0]?.date || savedRecord?.diaryDate || savedRecord?.date || savedRecord?.displayDate
+    );
     const opt = {
       margin:       [0, 0, 0, 0],
       filename:     `${baseName}.pdf`,
@@ -2919,7 +2985,10 @@ export const DocumentLivePreview = forwardRef<DocumentLivePreviewRef, DocumentLi
     toast.success("PDF डाउनलोड तयार होत आहे... (Generating PDF...)");
 
     try {
-      const baseName = activeFileName.replace(/\.[^/.]+$/, "") || "Teaching_Diary";
+      const baseName = formatTachanPdfBaseName(
+        savedRecord?.className || pagesToUse?.[0]?.std || schoolProfile?.className,
+        selectedDateIso || pagesToUse?.[0]?.date || savedRecord?.diaryDate || savedRecord?.date || savedRecord?.displayDate
+      );
 
       // If we already have a generated blob and no active unsaved edits, download directly
       if (generatedPdfPreviewUrl && !currentEdited) {
