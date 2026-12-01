@@ -1316,28 +1316,127 @@ export async function resetEntireHpcDatabase(): Promise<{
 }
 
 /**
- * Bulk upload activities in batches of 400
+ * Strip undefined values recursively so Firestore writeBatch never throws on optional fields.
+ */
+function sanitizeForFirestore<T>(obj: T): T {
+  if (obj === null || typeof obj !== "object") return obj;
+  if (Array.isArray(obj)) {
+    return obj.map((item) => sanitizeForFirestore(item)) as unknown as T;
+  }
+  const cleaned: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj as Record<string, any>)) {
+    if (value !== undefined) {
+      cleaned[key] = sanitizeForFirestore(value);
+    }
+  }
+  return cleaned as T;
+}
+
+/**
+ * Commit a single writeBatch with a timeout so Firestore WebChannel stalls never hang indefinitely.
+ */
+async function commitBatchWithTimeout<T>(
+  chunk: T[],
+  collectionName: string,
+  getId: (item: T) => string,
+  timeoutMs: number = 25000
+): Promise<void> {
+  const batch = writeBatch(db);
+  for (const item of chunk) {
+    const rawId = String(getId(item) || "").replace(/\//g, "_").trim();
+    if (!rawId) continue;
+    const docRef = doc(db, collectionName, rawId);
+    batch.set(docRef, sanitizeForFirestore(item) as any, { merge: true });
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      batch.commit(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Firestore batch commit timed out after ${timeoutMs}ms (${collectionName})`)),
+          timeoutMs
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Generic helper to upload documents in controlled parallel batches.
+ * Uses 200-doc chunks and 2 concurrent workers with timeout + smaller-chunk retry
+ * so large uploads finish in seconds without saturating Firestore's WebChannel.
+ */
+async function parallelBatchWrite<T>(
+  items: T[],
+  collectionName: string,
+  getId: (item: T) => string,
+  chunkSize: number = 200,
+  concurrency: number = 2,
+  onProgress?: (processed: number, total: number) => void
+): Promise<number> {
+  if (!items || items.length === 0) return 0;
+
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += chunkSize) {
+    chunks.push(items.slice(i, i + chunkSize));
+  }
+
+  let processedCount = 0;
+  let chunkIndex = 0;
+
+  async function commitChunkResilient(chunk: T[]): Promise<void> {
+    try {
+      await commitBatchWithTimeout(chunk, collectionName, getId, 25000);
+    } catch (err) {
+      // If a large batch fails or times out, split into smaller 50-doc sub-batches and retry
+      if (chunk.length > 50) {
+        for (let i = 0; i < chunk.length; i += 50) {
+          const subChunk = chunk.slice(i, i + 50);
+          await commitBatchWithTimeout(subChunk, collectionName, getId, 25000);
+        }
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  async function worker() {
+    while (chunkIndex < chunks.length) {
+      const idx = chunkIndex++;
+      const chunk = chunks[idx];
+      await commitChunkResilient(chunk);
+      processedCount += chunk.length;
+      if (onProgress) {
+        onProgress(Math.min(processedCount, items.length), items.length);
+      }
+    }
+  }
+
+  const numWorkers = Math.min(concurrency, chunks.length);
+  const workers = Array.from({ length: numWorkers }, () => worker());
+  await Promise.all(workers);
+  return items.length;
+}
+
+/**
+ * Bulk upload activities in fast controlled batches of 150
  */
 export async function bulkUploadHpcActivities(
   activities: HpcDynamicActivity[],
   onProgress?: (processed: number, total: number) => void
 ): Promise<number> {
-  let count = 0;
-  const chunkSize = 400;
-  for (let i = 0; i < activities.length; i += chunkSize) {
-    const chunk = activities.slice(i, i + chunkSize);
-    const batch = writeBatch(db);
-    for (const act of chunk) {
-      const docRef = doc(db, "hpc_activities", act.id);
-      batch.set(docRef, act, { merge: true });
-      count++;
-    }
-    await batch.commit();
-    if (onProgress) {
-      onProgress(Math.min(i + chunkSize, activities.length), activities.length);
-    }
-  }
-  return count;
+  return parallelBatchWrite(
+    activities,
+    "hpc_activities",
+    (act) => act.id,
+    150,
+    2,
+    onProgress
+  );
 }
 
 // ===========================================================================
@@ -1395,22 +1494,14 @@ export async function bulkUploadHpcRemarks(
   remarks: HpcDynamicRemark[],
   onProgress?: (processed: number, total: number) => void
 ): Promise<number> {
-  let count = 0;
-  const chunkSize = 400;
-  for (let i = 0; i < remarks.length; i += chunkSize) {
-    const chunk = remarks.slice(i, i + chunkSize);
-    const batch = writeBatch(db);
-    for (const rem of chunk) {
-      const docRef = doc(db, "hpc_remarks_bank", rem.id);
-      batch.set(docRef, rem, { merge: true });
-      count++;
-    }
-    await batch.commit();
-    if (onProgress) {
-      onProgress(Math.min(i + chunkSize, remarks.length), remarks.length);
-    }
-  }
-  return count;
+  return parallelBatchWrite(
+    remarks,
+    "hpc_remarks_bank",
+    (rem) => rem.id,
+    250,
+    2,
+    onProgress
+  );
 }
 
 /**
@@ -1421,12 +1512,22 @@ export async function deleteHpcActivitiesByClass(classId: string): Promise<numbe
   const snap = await getDocs(colRef);
   let count = 0;
 
+  const stageForClass: HpcStageId = ["1st", "2nd"].includes(classId)
+    ? "foundational"
+    : ["3rd", "4th", "5th"].includes(classId)
+    ? "preparatory"
+    : "middle";
+
   const docsToDelete = snap.docs.filter((d) => {
     const data = d.data() as HpcDynamicActivity;
     // 1. Direct class match
     if (data.classId === classId) return true;
     // 2. ID prefix match (e.g. act_1st_...)
     if (d.id.startsWith(`act_${classId}_`)) return true;
+    // 3. Stage-wide activities (uploaded with classId unset or "all")
+    if ((!data.classId || data.classId === "all") && data.stageId === stageForClass) {
+      return true;
+    }
     return false;
   });
 
@@ -1619,22 +1720,14 @@ export async function bulkUploadHpcRubrics(
   rubrics: HpcDynamicRubric[],
   onProgress?: (processed: number, total: number) => void
 ): Promise<number> {
-  let count = 0;
-  const chunkSize = 400;
-  for (let i = 0; i < rubrics.length; i += chunkSize) {
-    const chunk = rubrics.slice(i, i + chunkSize);
-    const batch = writeBatch(db);
-    for (const rub of chunk) {
-      const docRef = doc(db, "hpc_rubrics", rub.id);
-      batch.set(docRef, rub, { merge: true });
-      count++;
-    }
-    await batch.commit();
-    if (onProgress) {
-      onProgress(Math.min(i + chunkSize, rubrics.length), rubrics.length);
-    }
-  }
-  return count;
+  return parallelBatchWrite(
+    rubrics,
+    "hpc_rubrics",
+    (rub) => rub.id,
+    250,
+    2,
+    onProgress
+  );
 }
 
 // ===========================================================================
@@ -1861,36 +1954,145 @@ export async function bulkUploadHpcGoalsAndCompetencies(
   competencies: HpcCompetency[],
   onProgress?: (processed: number, total: number) => void
 ): Promise<{ goalsCount: number; compsCount: number }> {
-  let gCount = 0;
-  let cCount = 0;
+  let gDone = 0;
+  let cDone = 0;
   const total = goals.length + competencies.length;
 
-  const chunkSize = 400;
-  for (let i = 0; i < goals.length; i += chunkSize) {
-    const chunk = goals.slice(i, i + chunkSize);
-    const batch = writeBatch(db);
-    for (const g of chunk) {
-      const docRef = doc(db, "hpc_custom_goals", g.id);
-      batch.set(docRef, g, { merge: true });
-      gCount++;
+  const updateProgress = () => {
+    if (onProgress) {
+      onProgress(gDone + cDone, total);
     }
-    await batch.commit();
-    if (onProgress) onProgress(gCount, total);
-  }
+  };
 
-  for (let i = 0; i < competencies.length; i += chunkSize) {
-    const chunk = competencies.slice(i, i + chunkSize);
-    const batch = writeBatch(db);
-    for (const c of chunk) {
-      const docRef = doc(db, "hpc_custom_competencies", c.id);
-      batch.set(docRef, c, { merge: true });
-      cCount++;
+  const gCount = await parallelBatchWrite(
+    goals,
+    "hpc_custom_goals",
+    (g) => g.id,
+    250,
+    2,
+    (processed) => {
+      gDone = processed;
+      updateProgress();
     }
-    await batch.commit();
-    if (onProgress) onProgress(gCount + cCount, total);
-  }
+  );
+  const cCount = await parallelBatchWrite(
+    competencies,
+    "hpc_custom_competencies",
+    (c) => c.id,
+    250,
+    2,
+    (processed) => {
+      cDone = processed;
+      updateProgress();
+    }
+  );
 
   return { goalsCount: gCount, compsCount: cCount };
+}
+
+/**
+ * Match an uploaded Excel subject/area name or goal code against an HPC area definition.
+ * Handles differences between official area names (e.g. "भाषा शिक्षण (R1)") and
+ * SCERT Excel sheet subject names (e.g. "प्रथम भाषा (R1)", "R1", "L1CG1").
+ */
+export function matchHpcAreaSubject(
+  area: { id?: string; code?: string; nameMarathi?: string; nameEnglish?: string },
+  subjectOrArea?: string,
+  goalCode?: string
+): boolean {
+  const sub = (subjectOrArea || "").trim().toLowerCase();
+  const code = (goalCode || "").trim().toUpperCase().replace(/^CUSTOM[-_]/, "");
+  const areaId = (area.id || "").trim().toLowerCase();
+  const areaCode = (area.code || "").trim().toLowerCase();
+  const areaMar = (area.nameMarathi || "").trim().toLowerCase();
+  const areaEng = (area.nameEnglish || "").trim().toLowerCase();
+
+  // 1. Direct ID / exact / substring match (guarding against ambiguous "भाषा" matching both R1 & R2)
+  if (sub && sub !== "general") {
+    if (sub === areaId || sub === areaCode || sub === areaMar || (areaEng && sub === areaEng)) {
+      return true;
+    }
+    const isR1Area = areaId.includes("r1") || areaCode.includes("r1") || areaMar.includes("r1");
+    const isR2Area = areaId.includes("r2") || areaCode.includes("r2") || areaMar.includes("r2");
+    if (!isR1Area && !isR2Area) {
+      if ((areaMar && (areaMar.includes(sub) || sub.includes(areaMar))) ||
+          (areaCode && (areaCode.includes(sub) || sub.includes(areaCode)))) {
+        return true;
+      }
+    }
+  }
+
+  // 2. Preparatory & Middle subject-specific matching
+  if (areaId === "prep_r1" || areaId === "mid_r1") {
+    if (
+      sub.includes("r1") || sub.includes("l1") || sub.includes("प्रथम भाषा") ||
+      (sub.includes("मराठी") && !sub.includes("r2") && !sub.includes("द्वितीय")) ||
+      code.startsWith("L1") || code.startsWith("R1")
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  if (areaId === "prep_r2" || areaId === "mid_r2") {
+    if (
+      sub.includes("r2") || sub.includes("l2") || sub.includes("द्वितीय भाषा") ||
+      sub.includes("इंग्रजी") || sub.includes("english") || sub.includes("हिंदी") ||
+      code.startsWith("L2") || code.startsWith("R2")
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  if (areaId === "prep_math" || areaId === "mid_math") {
+    return sub.includes("गणित") || sub.includes("math") || code.startsWith("MCG") || code.startsWith("M-");
+  }
+
+  if (areaId === "prep_evs") {
+    return (
+      sub.includes("भोवताल") || sub.includes("परिसर") || sub.includes("evs") || sub.includes("world") ||
+      code.startsWith("TW") || code.startsWith("EVS") || code.startsWith("EW")
+    );
+  }
+
+  if (areaId === "prep_arts" || areaId === "mid_arts") {
+    return (
+      sub.includes("कला") || sub.includes("सौंदर्य") || sub.includes("art") || sub.includes("(ae)") ||
+      code.startsWith("AE") || code.startsWith("VA") || code.startsWith("ART") || code.startsWith("ACG")
+    );
+  }
+
+  if (areaId === "prep_pe" || areaId === "mid_pe") {
+    return (
+      sub.includes("शारीरिक") || sub.includes("आरोग्य") || sub.includes("कल्याण") ||
+      sub.includes("physical") || sub.includes("phe") ||
+      code.startsWith("PE") || code.startsWith("PHE")
+    );
+  }
+
+  // 3. Foundational developmental area matching
+  const normCode = code.replace(/[^A-Z0-9]/g, "");
+  if (areaId === "physical_health") {
+    return sub.includes("शारीरिक") || sub.includes("आरोग्य") || ["CG1", "CG2", "CG3"].includes(normCode);
+  }
+  if (areaId === "socio_emotional") {
+    return sub.includes("सामाजिक") || sub.includes("भावनिक") || sub.includes("नैतिक") || ["CG4", "CG5", "CG6"].includes(normCode);
+  }
+  if (areaId === "cognitive") {
+    return sub.includes("बोध") || sub.includes("ज्ञानात्मक") || ["CG7", "CG8"].includes(normCode);
+  }
+  if (areaId === "language_literacy") {
+    return sub.includes("भाषा") || sub.includes("साक्षरता") || ["CG9", "CG10", "CG11"].includes(normCode);
+  }
+  if (areaId === "aesthetic_cultural") {
+    return sub.includes("सौंदर्य") || sub.includes("सांस्कृतिक") || sub.includes("कला") || normCode === "CG12";
+  }
+  if (areaId === "positive_habits") {
+    return sub.includes("सवयी") || sub.includes("अध्ययन") || normCode === "CG13";
+  }
+
+  return false;
 }
 
 /**

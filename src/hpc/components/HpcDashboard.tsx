@@ -1092,6 +1092,8 @@ export function HpcDashboard() {
                     attendance={previewStudent.attendance}
                     schoolSettings={previewStudent.schoolSettings}
                     academicYear={academicYear}
+                    stageRubrics={previewStudent.stageRubrics || []}
+                    stageActivities={previewStudent.stageActivities || []}
                   />
                 ) : (
                   <MiddleHpcPdf
@@ -1103,6 +1105,8 @@ export function HpcDashboard() {
                     attendance={previewStudent.attendance}
                     schoolSettings={previewStudent.schoolSettings}
                     academicYear={academicYear}
+                    stageRubrics={previewStudent.stageRubrics || []}
+                    stageActivities={previewStudent.stageActivities || []}
                   />
                 )}
               </div>

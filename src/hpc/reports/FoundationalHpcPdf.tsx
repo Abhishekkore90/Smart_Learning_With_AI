@@ -167,6 +167,8 @@ interface FoundationalHpcPdfProps {
   academicYear?: string;
   stageRubrics?: HpcDynamicRubric[];
   stageActivities?: HpcDynamicActivity[];
+  stageId?: string;
+  onlyCoverAndPartA1?: boolean;
 }
 
 export function FoundationalHpcPdf({
@@ -180,6 +182,8 @@ export function FoundationalHpcPdf({
   academicYear = "२०२५ - २०२६",
   stageRubrics = [],
   stageActivities = [],
+  stageId,
+  onlyCoverAndPartA1 = false,
 }: FoundationalHpcPdfProps) {
   const student: StudentInfoSummary = rawStudent || {
     id: "default",
@@ -190,6 +194,22 @@ export function FoundationalHpcPdf({
     class: "1st",
     division: "अ",
   };
+
+  const sClass = String(student?.class || "").toLowerCase();
+  const effectiveStage = stageId || (
+    sClass.includes("3") || sClass.includes("4") || sClass.includes("5")
+      ? "preparatory"
+      : sClass.includes("6") || sClass.includes("7") || sClass.includes("8")
+      ? "middle"
+      : "foundational"
+  );
+
+  const isPreparatory = effectiveStage === "preparatory";
+  const stageTitle = isPreparatory
+    ? "पूर्वतयारी स्तर"
+    : effectiveStage === "middle"
+    ? "माध्यमिक स्तर"
+    : "पायाभूत स्तर";
   const schoolName =
     schoolSettings?.schoolName ||
     schoolSettings?.name ||
@@ -404,6 +424,13 @@ export function FoundationalHpcPdf({
             border-radius: 4px !important;
           }
         }
+        .hpc-pdf-document {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        .hpc-pdf-document thead th {
+          background-color: revert-layer;
+        }
         @media print {
           @page {
             size: A4 portrait;
@@ -491,7 +518,7 @@ export function FoundationalHpcPdf({
               समग्र प्रगतिपत्रक (HPC)
             </h1>
             <h2 className="text-[32px] font-black text-slate-900 tracking-wider mt-2.5">
-              पायाभूत स्तर
+              {stageTitle}
             </h2>
           </div>
         </div>
@@ -582,36 +609,93 @@ export function FoundationalHpcPdf({
             </span>
           </div>
 
-          {/* Row 2: केंद्र / तालुका / जिल्हा + Right-aligned पिन कोड : with 6 boxes */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2 flex-1">
-              <span className="font-bold text-slate-900 whitespace-nowrap">पत्ता / तालुका व जिल्हा :</span>
-              <div className="border-b border-black flex-1 min-h-[22px] px-2 pb-0.5 font-bold text-slate-900 truncate">
-                {[schoolAddressLine, schoolTaluka ? `तालुका: ${schoolTaluka}` : "", schoolDistrict ? `जिल्हा: ${schoolDistrict}` : ""].filter(Boolean).join(", ") || schoolAddressLine || "-"}
+          {/* Row 2: Preparatory (गाव/वॉर्ड, BRC, CRC, जिल्हा, राज्य, पिन) vs Foundational */}
+          {isPreparatory ? (
+            <>
+              <div className="grid grid-cols-3 gap-3 text-[11px]">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold text-slate-900 whitespace-nowrap">गाव/वॉर्ड :</span>
+                  <span className="border-b border-black flex-1 min-h-[20px] px-1.5 font-bold text-slate-900 truncate">
+                    {profile?.villageOrWard || schoolAddressLine || "-"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold text-slate-900 whitespace-nowrap">गट साधन केंद्र (BRC) :</span>
+                  <span className="border-b border-black flex-1 min-h-[20px] px-1.5 font-bold text-slate-900 truncate">
+                    {profile?.brc || schoolTaluka || "-"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold text-slate-900 whitespace-nowrap">समूह साधन केंद्र (CRC) :</span>
+                  <span className="border-b border-black flex-1 min-h-[20px] px-1.5 font-bold text-slate-900 truncate">
+                    {profile?.crc || (profile as any)?.cluster || "-"}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-1.5 flex-1">
+                  <span className="font-bold text-slate-900 whitespace-nowrap">जिल्हा :</span>
+                  <span className="border-b border-black flex-1 min-h-[20px] px-1.5 font-bold text-slate-900 truncate">
+                    {schoolDistrict || "-"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-1">
+                  <span className="font-bold text-slate-900 whitespace-nowrap">राज्य :</span>
+                  <span className="border-b border-black flex-1 min-h-[20px] px-1.5 font-bold text-slate-900 truncate">
+                    {profile?.state || "महाराष्ट्र"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="font-bold text-slate-900 whitespace-nowrap">पिन कोड :</span>
+                  <div className="flex items-center">
+                    {Array.from({ length: 6 }).map((_, i) => {
+                      const pinChars = String(profile?.pincode || schoolSettings?.pincode || "").replace(/\D/g, "").split("");
+                      return (
+                        <span
+                          key={i}
+                          className="w-5.5 h-5.5 border border-black font-mono font-bold text-xs flex items-center justify-center text-slate-900 bg-white -ml-px first:ml-0"
+                        >
+                          {pinChars[i] || ""}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2 flex-1">
+                <span className="font-bold text-slate-900 whitespace-nowrap">पत्ता / तालुका व जिल्हा :</span>
+                <div className="border-b border-black flex-1 min-h-[22px] px-2 pb-0.5 font-bold text-slate-900 truncate">
+                  {[schoolAddressLine, schoolTaluka ? `तालुका: ${schoolTaluka}` : "", schoolDistrict ? `जिल्हा: ${schoolDistrict}` : ""].filter(Boolean).join(", ") || schoolAddressLine || "-"}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-bold text-slate-900 whitespace-nowrap">पिन कोड :</span>
+                <div className="flex items-center">
+                  {Array.from({ length: 6 }).map((_, i) => {
+                    const pinChars = String(profile?.pincode || schoolSettings?.pincode || "").replace(/\D/g, "").split("");
+                    return (
+                      <span
+                        key={i}
+                        className="w-5.5 h-5.5 border border-black font-mono font-bold text-xs flex items-center justify-center text-slate-900 bg-white -ml-px first:ml-0"
+                      >
+                        {pinChars[i] || ""}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="font-bold text-slate-900 whitespace-nowrap">पिन कोड :</span>
-              <div className="flex items-center">
-                {Array.from({ length: 6 }).map((_, i) => {
-                  const pinChars = String(profile?.pincode || schoolSettings?.pincode || "").replace(/\D/g, "").split("");
-                  return (
-                    <span
-                      key={i}
-                      className="w-5.5 h-5.5 border border-black font-mono font-bold text-xs flex items-center justify-center text-slate-900 bg-white -ml-px first:ml-0"
-                    >
-                      {pinChars[i] || ""}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          )}
 
-          {/* Row 3: युडायस नंबर : with 11 boxes & अंगणवाडी सेविका/शिक्षक आय.डी. with wide box */}
+          {/* Row 3: युडायस नंबर : with 11 boxes & शिक्षक संकेतांक / आय.डी. */}
           <div className="flex items-center justify-between gap-4 pt-0.5">
             <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-900 whitespace-nowrap">युडायस नंबर :</span>
+              <span className="font-bold text-slate-900 whitespace-nowrap">
+                {isPreparatory ? "युडायस+ संकेतांक :" : "युडायस नंबर :"}
+              </span>
               <div className="flex items-center">
                 {Array.from({ length: 11 }).map((_, i) => {
                   const udiseChars = String(profile?.udiseNumber || schoolSettings?.udiseNumber || schoolSettings?.udise || "")
@@ -631,8 +715,14 @@ export function FoundationalHpcPdf({
 
             <div className="flex items-center gap-2">
               <div className="text-right leading-tight">
-                <span className="font-bold text-slate-900 text-[10px] block">अंगणवाडी सेविका / शिक्षक</span>
-                <span className="font-bold text-slate-900 text-[10px] block">आय.डी. :</span>
+                {isPreparatory ? (
+                  <span className="font-bold text-slate-900 text-[10px] block whitespace-nowrap">शिक्षक संकेतांक :</span>
+                ) : (
+                  <>
+                    <span className="font-bold text-slate-900 text-[10px] block">अंगणवाडी सेविका / शिक्षक</span>
+                    <span className="font-bold text-slate-900 text-[10px] block">आय.डी. :</span>
+                  </>
+                )}
               </div>
               <div className="w-44 h-6 border border-black flex items-center justify-center font-mono font-bold text-slate-900 text-xs px-2 truncate bg-white">
                 {teacherIdDisplay}
@@ -727,36 +817,82 @@ export function FoundationalHpcPdf({
               {/* Row 4: इयत्ता Checkboxes */}
               <div className="flex items-center gap-2 flex-wrap text-[11px] pt-0.5">
                 <span className="font-bold text-slate-900 whitespace-nowrap">इयत्ता :</span>
-                <label className="inline-flex items-center gap-1">
-                  <span>बालवाटिका १</span>
-                  <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
-                    {student.class === "balvatika_1" ? "✓" : ""}
-                  </span>
-                </label>
-                <label className="inline-flex items-center gap-1">
-                  <span>बालवाटिका २</span>
-                  <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
-                    {student.class === "balvatika_2" ? "✓" : ""}
-                  </span>
-                </label>
-                <label className="inline-flex items-center gap-1">
-                  <span>बालवाटिका ३</span>
-                  <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
-                    {student.class === "balvatika_3" ? "✓" : ""}
-                  </span>
-                </label>
-                <label className="inline-flex items-center gap-1 font-bold">
-                  <span>इ. पहिली</span>
-                  <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
-                    {student.class === "1st" || student.class === "इ. पहिली" ? "✓" : ""}
-                  </span>
-                </label>
-                <label className="inline-flex items-center gap-1 font-bold">
-                  <span>इ. दुसरी</span>
-                  <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
-                    {student.class === "2nd" || student.class === "इ. दुसरी" ? "✓" : ""}
-                  </span>
-                </label>
+                {isPreparatory ? (
+                  <>
+                    <label className="inline-flex items-center gap-1 font-bold">
+                      <span>इयत्ता ३ री</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "3rd" || String(student.class).includes("3") || String(student.class).includes("३") ? "✓" : ""}
+                      </span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 font-bold">
+                      <span>इयत्ता ४ थी</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "4th" || String(student.class).includes("4") || String(student.class).includes("४") ? "✓" : ""}
+                      </span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 font-bold">
+                      <span>इयत्ता ५ वी</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "5th" || String(student.class).includes("5") || String(student.class).includes("५") ? "✓" : ""}
+                      </span>
+                    </label>
+                  </>
+                ) : effectiveStage === "middle" ? (
+                  <>
+                    <label className="inline-flex items-center gap-1 font-bold">
+                      <span>इयत्ता ६ वी</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "6th" || String(student.class).includes("6") || String(student.class).includes("६") ? "✓" : ""}
+                      </span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 font-bold">
+                      <span>इयत्ता ७ वी</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "7th" || String(student.class).includes("7") || String(student.class).includes("७") ? "✓" : ""}
+                      </span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 font-bold">
+                      <span>इयत्ता ८ वी</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "8th" || String(student.class).includes("8") || String(student.class).includes("८") ? "✓" : ""}
+                      </span>
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <label className="inline-flex items-center gap-1">
+                      <span>बालवाटिका १</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "balvatika_1" ? "✓" : ""}
+                      </span>
+                    </label>
+                    <label className="inline-flex items-center gap-1">
+                      <span>बालवाटिका २</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "balvatika_2" ? "✓" : ""}
+                      </span>
+                    </label>
+                    <label className="inline-flex items-center gap-1">
+                      <span>बालवाटिका ३</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "balvatika_3" ? "✓" : ""}
+                      </span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 font-bold">
+                      <span>इ. पहिली</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "1st" || student.class === "इ. पहिली" ? "✓" : ""}
+                      </span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 font-bold">
+                      <span>इ. दुसरी</span>
+                      <span className="w-4 h-4 border border-black inline-flex items-center justify-center font-bold text-xs bg-white text-slate-900">
+                        {student.class === "2nd" || student.class === "इ. दुसरी" ? "✓" : ""}
+                      </span>
+                    </label>
+                  </>
+                )}
               </div>
 
               {/* Row 5: तुकडी + लिंग + जन्म दिनांक */}
@@ -1086,6 +1222,43 @@ export function FoundationalHpcPdf({
           </table>
         </div>
 
+        {/* Preparatory Stage: आवड (मला यात रस आहे) */}
+        {isPreparatory && (
+          <div className="bg-[#fff7f0] border border-[#ea580c]/40 rounded-xl px-3 py-2 space-y-1 text-[10.5px]">
+            <div className="font-black text-[#c85a28]">आवड (मला यात रस आहे) :</div>
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              {[
+                "वाचन",
+                "नृत्य किंवा गायन किंवा वाद्यवादन",
+                "क्रीडा किंवा खेळ",
+                "सर्जनशील लेखन",
+                "बागकाम",
+                "योगासने",
+                "चित्रकला",
+                "हस्तकला",
+                "स्वयंपाक",
+                "घरातील कामांत सहभाग",
+              ].map((item) => {
+                const checked = (profile?.hobbies || []).some((h) => h.includes(item) || item.includes(h));
+                return (
+                  <span key={item} className="inline-flex items-center gap-1 font-bold text-slate-800">
+                    <span className="w-3.5 h-3.5 border border-black bg-white inline-flex items-center justify-center text-[9px] font-black">
+                      {checked ? "✓" : ""}
+                    </span>
+                    <span>{item}</span>
+                  </span>
+                );
+              })}
+              {profile?.otherHobby && (
+                <span className="inline-flex items-center gap-1 font-bold text-slate-800">
+                  <span className="w-3.5 h-3.5 border border-black bg-white inline-flex items-center justify-center text-[9px] font-black">✓</span>
+                  <span>इतर: {profile.otherHobby}</span>
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Footer: Cyan Rule with State Department Note and Page Number */}
         <div className="pt-1">
           <div className="w-full h-0.5 bg-[#00a0dc]" />
@@ -1096,6 +1269,8 @@ export function FoundationalHpcPdf({
         </div>
       </div>
 
+      {!onlyCoverAndPartA1 && (
+      <>
       {/* =========================================================================
           PAGE 3: ME & MY SURROUNDINGS (भाग - अ (२) : मी व माझा परिसर - 100% Exact Match)
       ========================================================================= */}
@@ -2647,6 +2822,8 @@ export function FoundationalHpcPdf({
           <span>19 of 19</span>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -38,6 +38,168 @@ const DIMENSIONS = [
   { key: "creativity" as const, field: "creativityLevel" as const, label: "सर्जनशीलता" },
 ];
 
+export function PreparatoryStandardNote({ areaId }: { areaId: string }) {
+  if (areaId !== "prep_arts" && areaId !== "prep_pe") return null;
+  return (
+    <div className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/60 text-xs text-amber-950 space-y-1">
+      <p className="font-black">
+        अध्ययन मानक १ व २ :{" "}
+        {areaId === "prep_arts"
+          ? "कला शिक्षण (AE) — दृश्यकला (VA) / रंगभूमी (T) / संगीत (MU) / नृत्य व हालचाल (DM)"
+          : "शारीरिक शिक्षण व कल्याण"}
+      </p>
+      <p className="text-[11px] font-medium text-amber-900 leading-relaxed">
+        टीप: “अध्ययन मानक १ मध्ये या अभ्यासक्रम क्षेत्रासाठीची अभ्यासक्रमाची ध्येये व क्षमता यांचा संपूर्ण परिघ दिलेला आहे. कला किंवा शारीरिक शिक्षणासाठी आवश्यक संसाधने उपलब्ध करून देणे शक्य होताच सर्व शाळांनी हे साध्य करावे. अध्ययन मानक १ मध्ये अध्ययन मानक २ हा उपसंच समाविष्ट आहे; तो या NCF च्या अंमलबजावणीच्या सुरुवातीपासूनच सर्व शाळांनी साध्य करणे शक्य आहे व केले पाहिजे.” (NCFSE, २०२३, १.५.१, परिच्छेद क)
+      </p>
+    </div>
+  );
+}
+
+export function PreparatoryTeacherMatrixAndChallenges({
+  currentArea,
+  currentAssessment,
+  updateCurrentAssessment,
+}: PreparatoryAssessmentSectionProps) {
+  const template = PREP_SUBJECT_TEMPLATES[currentArea.id] || PREP_SUBJECT_TEMPLATES.prep_r1;
+  return (
+    <div className="space-y-4">
+      {/* विद्यार्थ्याने कशी कामगिरी केली याचा विचार करा (शिक्षकांसाठी) */}
+      <div className="p-4 sm:p-5 rounded-2xl border border-amber-200 bg-amber-50/30 space-y-3">
+        <h5 className="text-xs sm:text-sm font-black text-amber-950 flex items-center gap-2">
+          <Lightbulb className="size-4 text-amber-600" />
+          <span>विद्यार्थ्याने कशी कामगिरी केली याचा विचार करा (शिक्षकांसाठी)</span>
+        </h5>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200/80 space-y-2">
+            <label className="block text-xs font-black text-rose-950">
+              विद्यार्थ्याला कोणती आव्हाने आली ?
+            </label>
+            <textarea
+              rows={3}
+              value={currentAssessment.teacherChallenges || ""}
+              onChange={(e) => updateCurrentAssessment({ teacherChallenges: e.target.value })}
+              placeholder="उदा. काही संकल्पना समजण्यात अडचण आली..."
+              className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-rose-500"
+            />
+            <div className="flex flex-wrap gap-1">
+              {template.sampleChallenges.map((ch, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => updateCurrentAssessment({ teacherChallenges: ch })}
+                  className="px-2 py-0.5 rounded-full bg-white hover:bg-rose-100 text-[10px] font-bold text-rose-800 border border-rose-200 cursor-pointer"
+                >
+                  + नमुना {i + 1}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-2">
+            <label className="block text-xs font-black text-emerald-950">
+              ती आव्हाने कशी दूर केली गेली ?
+            </label>
+            <textarea
+              rows={3}
+              value={currentAssessment.teacherChallengesResolved || ""}
+              onChange={(e) => updateCurrentAssessment({ teacherChallengesResolved: e.target.value })}
+              placeholder="उदा. वैयक्तिक मार्गदर्शन व सरावातून मदत केली..."
+              className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-500"
+            />
+            <div className="flex flex-wrap gap-1">
+              {template.sampleResolutions.map((res, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => updateCurrentAssessment({ teacherChallengesResolved: res })}
+                  className="px-2 py-0.5 rounded-full bg-white hover:bg-emerald-100 text-[10px] font-bold text-emerald-800 border border-emerald-200 cursor-pointer"
+                >
+                  + उपाय {i + 1}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PreparatorySelfAssessmentBlock({
+  currentAssessment,
+  updateCurrentAssessment,
+}: Pick<PreparatoryAssessmentSectionProps, "currentAssessment" | "updateCurrentAssessment">) {
+  const prepSelf = currentAssessment.prepSelfAssessment || {};
+  const setSelfAns = (qId: string, val: "yes" | "no" | "dont_know") => {
+    updateCurrentAssessment({
+      prepSelfAssessment: {
+        ...prepSelf,
+        [qId]: val,
+      },
+    });
+  };
+
+  return (
+    <div className="p-4 sm:p-5 rounded-[28px] border border-orange-200/90 bg-white space-y-4 shadow-xs">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
+          <span className="size-7 rounded-full bg-orange-500 text-white text-xs font-black flex items-center justify-center shadow-xs">
+            १
+          </span>
+          <div>
+            <span className="text-xs sm:text-sm font-black text-slate-800 block">
+              स्वयं-मूल्यमापन (तुम्ही नुकत्याच पूर्ण केलेल्या उपक्रमाबद्दल)
+            </span>
+            <span className="text-[11px] text-slate-500 font-semibold">
+              प्रत्येक विधानासाठी इमोजी निवडा (हो / नाही / माहीत नाही)
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="divide-y divide-orange-100 border border-orange-100 rounded-2xl overflow-hidden">
+        {PREP_SELF_ASSESSMENT_QUESTIONS.map((q, idx) => {
+          const val = prepSelf[q.id];
+          return (
+            <div
+              key={q.id}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 bg-white hover:bg-orange-50/30 transition-colors"
+            >
+              <span className="text-xs font-bold text-slate-800">
+                {idx + 1}. {q.text}
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {PREP_THREE_SCALE_OPTIONS.map((opt) => {
+                  const active = val === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setSelfAns(q.id, opt.value)}
+                      className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                        active
+                          ? opt.value === "yes"
+                            ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                            : opt.value === "no"
+                            ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                            : "bg-amber-500 text-white border-amber-500 shadow-xs"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      <span>{opt.value === "yes" ? "😊" : opt.value === "no" ? "😐" : "❓"}</span>
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function PreparatoryAssessmentSection({
   currentArea,
   currentAssessment,
@@ -292,6 +454,20 @@ export function PreparatoryAssessmentSection({
           </h4>
         </div>
 
+        {(currentArea.id === "prep_arts" || currentArea.id === "prep_pe") && (
+          <div className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/60 text-xs text-amber-950 space-y-1">
+            <p className="font-black">
+              अध्ययन मानक १ व २ :{" "}
+              {currentArea.id === "prep_arts"
+                ? "कला शिक्षण (AE) — दृश्यकला (VA) / रंगभूमी (T) / संगीत (MU) / नृत्य व हालचाल (DM)"
+                : "शारीरिक शिक्षण व कल्याण"}
+            </p>
+            <p className="text-[11px] font-medium text-amber-900 leading-relaxed">
+              टीप: “अध्ययन मानक १ मध्ये या अभ्यासक्रम क्षेत्रासाठीची अभ्यासक्रमाची ध्येये व क्षमता यांचा संपूर्ण परिघ दिलेला आहे. कला किंवा शारीरिक शिक्षणासाठी आवश्यक संसाधने उपलब्ध करून देणे शक्य होताच सर्व शाळांनी हे साध्य करावे. अध्ययन मानक १ मध्ये अध्ययन मानक २ हा उपसंच समाविष्ट आहे; तो या NCF च्या अंमलबजावणीच्या सुरुवातीपासूनच सर्व शाळांनी साध्य करणे शक्य आहे व केले पाहिजे.” (NCFSE, २०२३, १.५.१, परिच्छेद क)
+            </p>
+          </div>
+        )}
+
         {/* अध्ययन निष्पत्ती */}
         <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/40 space-y-3">
           <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
@@ -497,6 +673,57 @@ export function PreparatoryAssessmentSection({
             );
           })}
         </div>
+
+        {/* शिक्षकांचा अभिप्राय — मुख्य कामगिरी स्तर वर्णके (PDF Page 15 Matrix) */}
+        <div className="p-4 rounded-2xl border border-indigo-200 bg-indigo-50/30 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h5 className="text-xs font-black text-indigo-950">
+              शिक्षकांचा अभिप्राय — मुख्य कामगिरी स्तर वर्णके (प्रत्येक क्षमतेचा स्तर दर्शवण्यासाठी ✔ निवडा)
+            </h5>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse bg-white rounded-xl overflow-hidden border border-indigo-100">
+              <thead>
+                <tr className="bg-indigo-100/70 text-indigo-950">
+                  <th className="text-left px-3 py-2 font-black border-b border-indigo-100">क्षमता</th>
+                  {LEVELS.map((lvl) => (
+                    <th key={lvl.key} className="text-center px-3 py-2 font-black border-b border-indigo-100">
+                      {lvl.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {DIMENSIONS.map((dim) => {
+                  const selectedLevel = currentAssessment[dim.field];
+                  return (
+                    <tr key={dim.key} className="border-b last:border-b-0 border-slate-100">
+                      <td className="px-3 py-2 font-bold text-slate-800">{dim.label}</td>
+                      {LEVELS.map((lvl) => {
+                        const isSelected = selectedLevel === lvl.key;
+                        return (
+                          <td key={lvl.key} className="px-3 py-2 text-center">
+                            <button
+                              type="button"
+                              onClick={() => updateCurrentAssessment({ [dim.field]: lvl.key })}
+                              className={`inline-flex items-center justify-center size-7 rounded-lg border text-xs font-black transition-all cursor-pointer ${
+                                isSelected
+                                  ? "bg-indigo-600 border-indigo-600 text-white shadow-xs"
+                                  : "bg-slate-50 border-slate-300 text-slate-400 hover:border-indigo-400"
+                              }`}
+                            >
+                              {isSelected ? "✔" : ""}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       {/* =====================================================================
@@ -656,6 +883,57 @@ export function PreparatoryAssessmentSection({
               </div>
             );
           })}
+        </div>
+
+        {/* शिक्षकांचा अभिप्राय — मुख्य कामगिरी स्तर वर्णके (PDF Page 15 Matrix) */}
+        <div className="p-4 rounded-2xl border border-indigo-200 bg-indigo-50/30 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h5 className="text-xs font-black text-indigo-950">
+              शिक्षकांचा अभिप्राय — मुख्य कामगिरी स्तर वर्णके (प्रत्येक क्षमतेचा स्तर दर्शवण्यासाठी ✔ निवडा)
+            </h5>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse bg-white rounded-xl overflow-hidden border border-indigo-100">
+              <thead>
+                <tr className="bg-indigo-100/70 text-indigo-950">
+                  <th className="text-left px-3 py-2 font-black border-b border-indigo-100">क्षमता</th>
+                  {LEVELS.map((lvl) => (
+                    <th key={lvl.key} className="text-center px-3 py-2 font-black border-b border-indigo-100">
+                      {lvl.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {DIMENSIONS.map((dim) => {
+                  const selectedLevel = currentAssessment[dim.field];
+                  return (
+                    <tr key={dim.key} className="border-b last:border-b-0 border-slate-100">
+                      <td className="px-3 py-2 font-bold text-slate-800">{dim.label}</td>
+                      {LEVELS.map((lvl) => {
+                        const isSelected = selectedLevel === lvl.key;
+                        return (
+                          <td key={lvl.key} className="px-3 py-2 text-center">
+                            <button
+                              type="button"
+                              onClick={() => updateCurrentAssessment({ [dim.field]: lvl.key })}
+                              className={`inline-flex items-center justify-center size-7 rounded-lg border text-xs font-black transition-all cursor-pointer ${
+                                isSelected
+                                  ? "bg-indigo-600 border-indigo-600 text-white shadow-xs"
+                                  : "bg-slate-50 border-slate-300 text-slate-400 hover:border-indigo-400"
+                              }`}
+                            >
+                              {isSelected ? "✔" : ""}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

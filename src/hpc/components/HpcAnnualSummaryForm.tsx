@@ -33,6 +33,7 @@ import {
   getHpcDynamicActivities,
   getHpcDynamicRemarks,
   getHpcAreasForStage,
+  matchHpcAreaSubject,
 } from "../services/hpcService";
 import {
   HPC_FINAL_COMPREHENSIVE_REMARKS,
@@ -141,6 +142,9 @@ export function HpcAnnualSummaryForm({
         areaOrSubjectId: string;
         areaOrSubjectNameMarathi: string;
         finalLevel: "beginner" | "proficient" | "advanced" | "";
+        awarenessLevel?: "beginner" | "proficient" | "advanced" | "";
+        sensitivityLevel?: "beginner" | "proficient" | "advanced" | "";
+        creativityLevel?: "beginner" | "proficient" | "advanced" | "";
         awarenessSummary?: string;
         sensitivitySummary?: string;
         creativitySummary?: string;
@@ -334,7 +338,15 @@ export function HpcAnnualSummaryForm({
 
   const updateAreaSummary = (
     areaId: string,
-    field: "finalLevel" | "qualitativeRemarks" | "awarenessSummary" | "sensitivitySummary" | "creativitySummary",
+    field:
+      | "finalLevel"
+      | "awarenessLevel"
+      | "sensitivityLevel"
+      | "creativityLevel"
+      | "qualitativeRemarks"
+      | "awarenessSummary"
+      | "sensitivitySummary"
+      | "creativitySummary",
     val: any
   ) => {
     setAreaSummaries((prev) => ({
@@ -493,23 +505,7 @@ export function HpcAnnualSummaryForm({
         </div>
       )}
 
-      {/* Area / Subject-wise Annual Evaluation Table */}
-      {isPreparatory ? (
-        <PreparatoryAnnualSummarySection
-          studentId={studentId}
-          academicYear={academicYear}
-          classId={classId}
-          areas={areas}
-          areaSummaries={areaSummaries}
-          setAreaSummaries={setAreaSummaries}
-          overallCompetencyLevels={overallCompetencyLevels}
-          setOverallCompetencyLevels={setOverallCompetencyLevels}
-          overallObservationNote={overallObservationNote}
-          setOverallObservationNote={setOverallObservationNote}
-          earnedCredits={earnedCredits}
-          setEarnedCredits={setEarnedCredits}
-        />
-      ) : (
+      {/* Area / Subject-wise Annual Evaluation Table (Unified Foundational Structure) */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
         <h3 className="text-base font-black text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
           <BookOpen className="size-5 text-indigo-600" />
@@ -530,21 +526,16 @@ export function HpcAnnualSummaryForm({
             };
 
             const activeLevelKey = (current.finalLevel || "proficient") as "beginner" | "proficient" | "advanced";
-            const selectedLevelLabel = isFoundational
-              ? activeLevelKey === "beginner"
+            const selectedLevelLabel =
+              activeLevelKey === "beginner"
                 ? "प्रवाह (निर्झर)"
                 : activeLevelKey === "proficient"
                 ? "पर्वत"
-                : "आकाश"
-              : activeLevelKey === "beginner"
-              ? "प्रारंभिक"
-              : activeLevelKey === "proficient"
-              ? "प्रवीण"
-              : "प्रगत";
+                : "आकाश";
 
             const matchingRemarks = dynamicRemarks.filter(
               (rem) =>
-                matchAreaName(area.nameMarathi, rem.subjectOrArea) &&
+                matchHpcAreaSubject(area, rem.subjectOrArea) &&
                 matchLevel(activeLevelKey, rem.level)
             );
 
@@ -565,17 +556,12 @@ export function HpcAnnualSummaryForm({
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {(["beginner", "proficient", "advanced"] as const).map((lvl) => {
                       const isSelected = current.finalLevel === lvl;
-                      const label = isFoundational
-                        ? lvl === "beginner"
+                      const label =
+                        lvl === "beginner"
                           ? "प्रवाह (निर्झर)"
                           : lvl === "proficient"
                           ? "पर्वत"
-                          : "आकाश"
-                        : lvl === "beginner"
-                        ? "प्रारंभिक"
-                        : lvl === "proficient"
-                        ? "प्रवीण"
-                        : "प्रगत";
+                          : "आकाश";
 
                       return (
                         <button
@@ -594,6 +580,56 @@ export function HpcAnnualSummaryForm({
                     })}
                   </div>
                 </div>
+
+                {/* Preparatory Stage: 3-Dimension Level Matrix (PDF Pages 32-33) */}
+                {isPreparatory && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs border-collapse bg-white rounded-xl overflow-hidden border border-slate-200">
+                      <thead>
+                        <tr className="bg-amber-50 text-slate-800">
+                          <th className="text-left px-3 py-2 font-black border-b border-slate-200">क्षमता</th>
+                          <th className="text-center px-3 py-2 font-black border-b border-slate-200">प्रारंभिक</th>
+                          <th className="text-center px-3 py-2 font-black border-b border-slate-200">प्रवीण</th>
+                          <th className="text-center px-3 py-2 font-black border-b border-slate-200">प्रगत</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(
+                          [
+                            { field: "awarenessLevel", label: "जाणीवजागृती" },
+                            { field: "sensitivityLevel", label: "संवेदनशीलता" },
+                            { field: "creativityLevel", label: "सर्जनशीलता" },
+                          ] as const
+                        ).map((dim) => {
+                          const selected = current[dim.field] || "";
+                          return (
+                            <tr key={dim.field} className="border-b last:border-b-0 border-slate-100">
+                              <td className="px-3 py-2 font-bold text-slate-800">{dim.label}</td>
+                              {(["beginner", "proficient", "advanced"] as const).map((lvl) => {
+                                const isChecked = selected === lvl;
+                                return (
+                                  <td key={lvl} className="px-3 py-1.5 text-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => updateAreaSummary(area.id, dim.field, lvl)}
+                                      className={`inline-flex items-center justify-center size-6 rounded-md border text-xs font-black transition-all cursor-pointer ${
+                                        isChecked
+                                          ? "bg-amber-600 border-amber-600 text-white"
+                                          : "bg-slate-50 border-slate-300 text-slate-400 hover:border-amber-400"
+                                      }`}
+                                    >
+                                      {isChecked ? "✓" : ""}
+                                    </button>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
 
                 {/* Remarks Dropdown & Textarea for selected level */}
                 <div className="space-y-2 pt-1">
@@ -645,8 +681,162 @@ export function HpcAnnualSummaryForm({
             );
           })}
         </div>
+
+        {/* Preparatory Stage: एकूण (Overall) + HPC द्वारे मिळवलेले श्रेयांक (PDF Pages 34-36) */}
+        {isPreparatory && (() => {
+          const ncrfLevel = classId === "3rd" ? 0.6 : classId === "4th" ? 0.8 : 1.0;
+          const classLabel = classId === "3rd" ? "इयत्ता ३ वी" : classId === "4th" ? "इयत्ता ४ वी" : "इयत्ता ५ वी";
+          const CREDIT_ROWS = [
+            { id: "prep_r1", name: "भाषा शिक्षण (R1)", col2: 4.2 },
+            { id: "prep_r2", name: "भाषा शिक्षण (R2)", col2: 4.4 },
+            { id: "prep_math", name: "गणित शिक्षण", col2: 4.3 },
+            { id: "prep_evs", name: "आपल्या भोवतालचे जग", col2: 4.6 },
+            { id: "prep_arts", name: "कला शिक्षण", col2: 2.3 },
+            { id: "prep_pe", name: "शारीरिक शिक्षण व कल्याण", col2: 2.3 },
+          ];
+          const totalMaxPoints = CREDIT_ROWS.reduce((acc, r) => acc + +(r.col2 * ncrfLevel).toFixed(2), 0);
+          const totalEarnedPoints = CREDIT_ROWS.reduce((acc, r) => acc + (Number(earnedCredits[r.id]) || 0), 0);
+
+          return (
+            <div className="space-y-6 pt-4 border-t border-slate-200">
+              {/* एकूण (Overall Summary - PDF Page 34) */}
+              <div className="p-4 sm:p-5 rounded-2xl border border-amber-200 bg-amber-50/30 space-y-4">
+                <h4 className="text-sm font-black text-slate-900">
+                  एकूण वार्षिक कामगिरी स्तर व निरीक्षण नोंद (Overall Summary)
+                </h4>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs border-collapse bg-white rounded-xl overflow-hidden border border-amber-200">
+                    <thead>
+                      <tr className="bg-amber-100/70 text-amber-950">
+                        <th className="text-left px-3 py-2 font-black border-b border-amber-200">एकूण क्षमता</th>
+                        <th className="text-center px-3 py-2 font-black border-b border-amber-200">प्रारंभिक</th>
+                        <th className="text-center px-3 py-2 font-black border-b border-amber-200">प्रवीण</th>
+                        <th className="text-center px-3 py-2 font-black border-b border-amber-200">प्रगत</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(
+                        [
+                          { key: "awareness", label: "जाणीवजागृती" },
+                          { key: "sensitivity", label: "संवेदनशीलता" },
+                          { key: "creativity", label: "सर्जनशीलता" },
+                        ] as const
+                      ).map((dim) => {
+                        const selected = overallCompetencyLevels[dim.key] || "";
+                        return (
+                          <tr key={dim.key} className="border-b last:border-b-0 border-slate-100">
+                            <td className="px-3 py-2 font-bold text-slate-800">{dim.label}</td>
+                            {(["beginner", "proficient", "advanced"] as const).map((lvl) => {
+                              const isChecked = selected === lvl;
+                              return (
+                                <td key={lvl} className="px-3 py-2 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOverallCompetencyLevels((prev) => ({ ...prev, [dim.key]: lvl }))
+                                    }
+                                    className={`inline-flex items-center justify-center size-6 rounded-md border text-xs font-black transition-all cursor-pointer ${
+                                      isChecked
+                                        ? "bg-amber-600 border-amber-600 text-white"
+                                        : "bg-slate-50 border-slate-300 text-slate-400 hover:border-amber-400"
+                                    }`}
+                                  >
+                                    {isChecked ? "✓" : ""}
+                                  </button>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    संपूर्ण शैक्षणिक वर्षातील एकूण निरीक्षण नोंद:
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={overallObservationNote}
+                    onChange={(e) => setOverallObservationNote(e.target.value)}
+                    placeholder="संपूर्ण शैक्षणिक वर्षातील विद्यार्थ्यांच्या एकूण कामगिरीबाबत निरीक्षण नोंद लिहा..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100 transition-all leading-relaxed"
+                  />
+                </div>
+              </div>
+
+              {/* HPC द्वारे मिळवलेले श्रेयांक (PDF Pages 35-36) */}
+              <div className="p-4 sm:p-5 rounded-2xl border border-emerald-200 bg-emerald-50/30 space-y-4">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h4 className="text-sm font-black text-slate-900">
+                    HPC द्वारे मिळवलेले श्रेयांक — {classLabel} (NCrF स्तर: {ncrfLevel.toFixed(1)})
+                  </h4>
+                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900">
+                    इयत्ता ३, ४ व ५ • १००० तास/वर्ष • HPC (७०%) = २३.१ श्रेयांक • NSQF स्तर १/२
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs border-collapse bg-white rounded-xl overflow-hidden border border-emerald-200">
+                    <thead>
+                      <tr className="bg-emerald-700 text-white">
+                        <th className="px-3 py-2 text-center font-black">क्र.</th>
+                        <th className="px-3 py-2 text-left font-black">अध्ययन मानक (स्तंभ १)</th>
+                        <th className="px-3 py-2 text-center font-black">HPC श्रेयांक ७०% (स्तंभ २)</th>
+                        <th className="px-3 py-2 text-center font-black">राष्ट्रीय श्रेयांक स्तर (स्तंभ ३)</th>
+                        <th className="px-3 py-2 text-center font-black">श्रेयांक-गुण (स्तंभ ४)</th>
+                        <th className="px-3 py-2 text-center font-black">विद्यार्थ्याने मिळवलेले श्रेयांक-गुण (स्तंभ ५)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {CREDIT_ROWS.map((row, idx) => {
+                        const col4 = +(row.col2 * ncrfLevel).toFixed(2);
+                        const val = earnedCredits[row.id] ?? "";
+                        return (
+                          <tr key={row.id} className="border-b border-slate-100">
+                            <td className="px-3 py-2 text-center font-bold text-slate-600">{idx + 1}.</td>
+                            <td className="px-3 py-2 font-bold text-slate-800">{row.name}</td>
+                            <td className="px-3 py-2 text-center font-semibold text-slate-700">{row.col2}</td>
+                            <td className="px-3 py-2 text-center font-semibold text-slate-700">{ncrfLevel.toFixed(1)}</td>
+                            <td className="px-3 py-2 text-center font-black text-emerald-800">{col4}</td>
+                            <td className="px-3 py-1.5 text-center">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min={0}
+                                max={col4}
+                                value={val}
+                                onChange={(e) => {
+                                  const num = e.target.value === "" ? 0 : parseFloat(e.target.value);
+                                  setEarnedCredits((prev) => ({
+                                    ...prev,
+                                    [row.id]: isNaN(num) ? 0 : num,
+                                  }));
+                                }}
+                                placeholder={`0 - ${col4}`}
+                                className="w-24 px-2.5 py-1 rounded-lg border border-slate-300 text-center text-xs font-bold text-slate-900 bg-slate-50 focus:outline-none focus:border-emerald-600"
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      <tr className="bg-emerald-50 font-black text-emerald-950">
+                        <td colSpan={4} className="px-3 py-2 text-right">
+                          एकूण ({classLabel}):
+                        </td>
+                        <td className="px-3 py-2 text-center">{totalMaxPoints.toFixed(2)}</td>
+                        <td className="px-3 py-2 text-center">{totalEarnedPoints.toFixed(2)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
-      )}
 
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
         {/* Final Comprehensive Teacher Remarks (Sheet 4) & Next Class Recommendation (Sheet 5) */}

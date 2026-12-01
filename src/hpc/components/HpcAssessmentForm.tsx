@@ -71,8 +71,14 @@ import {
   getHpcDynamicActivities,
   getHpcDynamicRubrics,
   getHpcAreasForStage,
+  matchHpcAreaSubject,
 } from "../services/hpcService";
-import { PreparatoryAssessmentSection } from "./PreparatoryAssessmentSection";
+import {
+  PreparatoryAssessmentSection,
+  PreparatoryStandardNote,
+  PreparatoryTeacherMatrixAndChallenges,
+  PreparatorySelfAssessmentBlock,
+} from "./PreparatoryAssessmentSection";
 
 const HELP_NEEDED_OPTIONS = [
   { id: "peer", labelMarathi: "वर्गमित्र", icon: Users },
@@ -199,21 +205,14 @@ export function HpcAssessmentForm({
 
   const isFoundational = stageId === "foundational";
 
-  // Level labels based on stage
+  // Level labels based on stage (Uniform Foundational Structure)
   const levelLabels = useMemo(() => {
-    if (isFoundational) {
-      return {
-        beginner: "प्रवाह / निर्झर (Stream / Emerging)",
-        proficient: "पर्वत (Mountain / Developing)",
-        advanced: "आकाश (Sky / Advanced)",
-      };
-    }
     return {
-      beginner: "प्रारंभिक (Beginner)",
-      proficient: "प्रवीण (Proficient)",
-      advanced: "प्रगत (Advanced)",
+      beginner: "प्रवाह / निर्झर (Stream / Emerging)",
+      proficient: "पर्वत (Mountain / Developing)",
+      advanced: "आकाश (Sky / Advanced)",
     };
-  }, [isFoundational]);
+  }, []);
 
   // Load student & existing assessment for selected session
   useEffect(() => {
@@ -338,32 +337,14 @@ export function HpcAssessmentForm({
   // Available goals and competencies for current area (Dynamic Excel > Default)
   const availableGoals = useMemo(() => {
     if (!currentArea) return [];
-    if (isFoundational) {
-      const allowedCodes = FOUNDATIONAL_AREA_GOALS[currentArea.id] || [];
-      const defaultGoals = getGoalsForArea(currentArea.id, stageId);
-      if (customGoals && customGoals.length > 0) {
-        const matched = customGoals.filter((g) => allowedCodes.includes(g.code));
-        if (matched.length > 0) return matched;
-      }
-      return defaultGoals;
-    }
-
     if (customGoals && customGoals.length > 0) {
-      const areaGoals = customGoals.filter((g) => {
-        if (!g.areaOrSubjectId || g.areaOrSubjectId === "general") return false;
-        const cleanSub = g.areaOrSubjectId.trim().toLowerCase();
-        const cleanAreaId = (currentArea.id || "").trim().toLowerCase();
-        const cleanAreaMarathi = (currentArea.nameMarathi || "").trim().toLowerCase();
-        return (
-          cleanSub === cleanAreaId ||
-          cleanAreaMarathi.includes(cleanSub) ||
-          cleanSub.includes(cleanAreaMarathi)
-        );
-      });
-      if (areaGoals.length > 0) return areaGoals;
+      const matched = customGoals.filter((g) =>
+        matchHpcAreaSubject(currentArea, g.areaOrSubjectId, g.code)
+      );
+      if (matched.length > 0) return matched;
     }
     return getGoalsForArea(currentArea.id, stageId);
-  }, [currentArea, stageId, isFoundational, customGoals, FOUNDATIONAL_AREA_GOALS]);
+  }, [currentArea, stageId, customGoals]);
 
   const availableCompetencies = useMemo(() => {
     const selectedGoals = currentAssessment.selectedGoalIds || [];
@@ -1305,15 +1286,7 @@ export function HpcAssessmentForm({
           </div>
         </div>
 
-        {/* Preparatory Stage (पूर्वतयारी स्तर) Dedicated PDF-Aligned Form */}
-        {stageId === "preparatory" && currentArea ? (
-          <PreparatoryAssessmentSection
-            currentArea={currentArea}
-            currentAssessment={currentAssessment}
-            updateCurrentAssessment={updateCurrentAssessment}
-          />
-        ) : (
-          <>
+        {/* Unified Standard Form (Structure Identical to Foundational Stage) */}
         {/* ---------------- 1. Curricular Goals (CG) Checkboxes ---------------- */}
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -2405,17 +2378,38 @@ export function HpcAssessmentForm({
               </div>
             </div>
           </div>
+
+          {stageId === "preparatory" && currentArea && (
+            <div className="mt-4 space-y-4">
+              <PreparatoryStandardNote areaId={currentArea.id} />
+              <PreparatoryTeacherMatrixAndChallenges
+                currentArea={currentArea}
+                currentAssessment={currentAssessment}
+                updateCurrentAssessment={updateCurrentAssessment}
+              />
+            </div>
+          )}
         </div>
 
         {/* ---------------- 7. 360-Degree Assessment: Student & Peer (Image 3) ---------------- */}
         <div>
           <h4 className="text-sm font-black text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
             <Heart className="size-4 text-pink-600" />
-            <span>३६० अंश बहुआयामी मूल्यमापन (360-Degree Feedback Sources)</span>
+            <span>
+              {stageId === "preparatory"
+                ? "स्वयं-मूल्यमापन (Student Self-Assessment)"
+                : "३६० अंश बहुआयामी मूल्यमापन (360-Degree Feedback Sources)"}
+            </span>
           </h4>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
+          <div className={`grid gap-5 mt-5 ${stageId === "preparatory" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"}`}>
             {/* 1. Student Self-Assessment (स्वयं मूल्यमापन) */}
+            {stageId === "preparatory" ? (
+              <PreparatorySelfAssessmentBlock
+                currentAssessment={currentAssessment}
+                updateCurrentAssessment={updateCurrentAssessment}
+              />
+            ) : (
             <div className="p-4 sm:p-5 rounded-[28px] border border-orange-200/90 bg-white space-y-4 shadow-xs">
               <div className="flex items-center gap-2">
                 <span className="size-7 rounded-full bg-orange-500 text-white text-xs font-black flex items-center justify-center shadow-xs">
@@ -2502,8 +2496,10 @@ export function HpcAssessmentForm({
                 </div>
               </div>
             </div>
+            )}
 
-            {/* 2. Peer Assessment (सहकारी मूल्यमापन) */}
+            {/* 2. Peer Assessment (सहकारी मूल्यमापन) — Foundational/Middle only */}
+            {stageId !== "preparatory" && (
             <div className="p-4 sm:p-5 rounded-[28px] border border-teal-200/90 bg-white space-y-4 shadow-xs">
               <div className="flex items-center gap-2">
                 <span className="size-7 rounded-full bg-teal-600 text-white text-xs font-black flex items-center justify-center shadow-xs">
@@ -2590,10 +2586,12 @@ export function HpcAssessmentForm({
                 </div>
               </div>
             </div>
+            )}
           </div>
         </div>
 
-        {/* ---------------- 8. Parent Feedback (पालक मूल्यमापन) ---------------- */}
+        {/* ---------------- 8. Parent Feedback (पालक मूल्यमापन) — Foundational/Middle only ---------------- */}
+        {stageId !== "preparatory" && (
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
@@ -2738,7 +2736,6 @@ export function HpcAssessmentForm({
             </div>
           </div>
         </div>
-          </>
         )}
 
         {/* ---------------- 7. Save Actions ---------------- */}

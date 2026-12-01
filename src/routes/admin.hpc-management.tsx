@@ -188,7 +188,7 @@ function AdminHpcManagementPage() {
     return counts;
   }, [activitiesList]);
 
-  // Count by Class for instant class-wise indicators & clearing
+  // Count by Class for instant class-wise indicators & clearing (matches classSubjectMatrix logic)
   const countByClass = useMemo(() => {
     const counts: Record<string, number> = {
       "1st": 0, "2nd": 0, "3rd": 0, "4th": 0, "5th": 0, "6th": 0, "7th": 0, "8th": 0
@@ -205,9 +205,20 @@ function AdminHpcManagementPage() {
         else if (a.id.startsWith("act_7th_")) cid = "7th";
         else if (a.id.startsWith("act_8th_")) cid = "8th";
       }
-      if (cid && counts[cid] !== undefined) {
-        counts[cid]++;
-      }
+      const targetClasses: string[] =
+        cid && cid !== "all"
+          ? [cid]
+          : a.stageId === "foundational"
+          ? ["1st", "2nd"]
+          : a.stageId === "preparatory"
+          ? ["3rd", "4th", "5th"]
+          : ["6th", "7th", "8th"];
+
+      targetClasses.forEach((c) => {
+        if (counts[c] !== undefined) {
+          counts[c]++;
+        }
+      });
     });
     return counts;
   }, [activitiesList]);
@@ -327,10 +338,9 @@ function AdminHpcManagementPage() {
   const [parsedCompetencies, setParsedCompetencies] = useState<HpcCompetency[]>([]);
   const [isParsing, setIsParsing] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncProgress, setSyncProgress] = useState<{ current: number; total: number } | null>(null);
+  const [syncProgress, setSyncProgress] = useState<{ current: number; total: number; label?: string } | null>(null);
 
-  // Preview filtering & view limit
-  const [previewLimit, setPreviewLimit] = useState<number | "all">(50);
+  // Preview filtering
   const [previewSearch, setPreviewSearch] = useState<string>("");
   const [previewSheetFilter, setPreviewSheetFilter] = useState<string>("all");
 
@@ -356,10 +366,7 @@ function AdminHpcManagementPage() {
     });
   }, [parsedActivities, previewSheetFilter, previewSearch]);
 
-  const displayedParsedActivities = useMemo(() => {
-    if (previewLimit === "all") return filteredParsedActivities;
-    return filteredParsedActivities.slice(0, previewLimit);
-  }, [filteredParsedActivities, previewLimit]);
+  const displayedParsedActivities = filteredParsedActivities;
 
   // Filter parsed remarks by selected sheet filter & search query
   const filteredParsedRemarks = useMemo(() => {
@@ -379,10 +386,7 @@ function AdminHpcManagementPage() {
     });
   }, [parsedRemarks, previewSheetFilter, previewSearch]);
 
-  const displayedParsedRemarks = useMemo(() => {
-    if (previewLimit === "all") return filteredParsedRemarks;
-    return filteredParsedRemarks.slice(0, previewLimit);
-  }, [filteredParsedRemarks, previewLimit]);
+  const displayedParsedRemarks = filteredParsedRemarks;
 
   // Filter parsed rubrics by selected sheet filter & search query
   const filteredParsedRubrics = useMemo(() => {
@@ -403,10 +407,7 @@ function AdminHpcManagementPage() {
     });
   }, [parsedRubrics, previewSheetFilter, previewSearch]);
 
-  const displayedParsedRubrics = useMemo(() => {
-    if (previewLimit === "all") return filteredParsedRubrics;
-    return filteredParsedRubrics.slice(0, previewLimit);
-  }, [filteredParsedRubrics, previewLimit]);
+  const displayedParsedRubrics = filteredParsedRubrics;
 
   // New/Edit Goal Modal
   const [showAddGoal, setShowAddGoal] = useState(false);
@@ -1203,11 +1204,40 @@ function AdminHpcManagementPage() {
     const goalsMap = new Map<string, HpcCurricularGoal>();
     const compsMap = new Map<string, HpcCompetency>();
 
+    // ─────────────────────────────────────────────────────────────────
+    // SHEET 1 (ध्येय-क्षमता सूची): Activities parser
+    // Layout: Col1=Sr, Col2=Area/Subject, Col3=Goal code+text,
+    //         Col4=Competency code+text, Col5=LearningOutcomes,
+    //         Col6=Activity(title + कृती: desc on same cell),
+    //         Col7=Questions (numbered list), Col8=TeacherFeedback, Col9=ParentFeedback
+    //
+    // Key pattern: Row with Sr.No has ALL columns filled.
+    //              Subsequent rows (empty Sr.No) have ONLY Col6 filled for
+    //              activities 2-5 of the same competency + Col7 for questions.
+    //              Every 2nd blank row is totally empty (spacer).
+    //
+    // SHEET 2 (मूल्यांकन रुब्रिक): Rubrics parser
+    // Layout: Col1=Activity title (or blank for sub-rows), Col2=Dimension,
+    //         Col3=Beginner, Col4=Proficient, Col5=Advanced
+    //         Preceded by: "ध्येय: L1CG1 ..." header rows and
+    //                      "क्षमता: L1C1.1 ..." header rows
+    //
+    // SHEET 3 (भाग क - वार्षिक सारांश): Developmental Remarks
+    // Layout: Col1=Sr.No or "विषय: <name>", Col2=Subject, Col3=Level, Col4=Remark
+    //         Section breaks look like: "विषय: भाषा R1" in col1 (merged)
+    //
+    // SHEET 4 (शिक्षक अंतिम सर्वंकष अभिप्राय): Final Comprehensive Remarks
+    // Layout: Header row in row 1; Data rows: Col1=Sr, Col2=Level, Col3=RemarkText
+    //
+    // SHEET 5 (पुढील इयत्ता मार्गदर्शन-शिफारस): Next-class Recommendations
+    // Layout: Same as Sheet 4 – Col1=Sr, Col2=Level, Col3=RecommendationText
+    // ─────────────────────────────────────────────────────────────────
+
     wb.SheetNames.forEach((sheetName) => {
       const sheet = wb.Sheets[sheetName];
       if (!sheet) return;
 
-      // Fill merged cells down and across so no sub-rows lose their goal, competency, or area
+      // Fill merged cells so sub-rows inherit their parent's goal/competency/area
       propagateMergedCells(sheet);
 
       const headerRows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
@@ -1215,7 +1245,7 @@ function AdminHpcManagementPage() {
 
       const lowerName = sheetName.toLowerCase();
 
-      // Determine initial section guess from sheet name if specific
+      // ── Determine section from sheet name ──────────────────────────
       let currentSection:
         | "activities"
         | "rubrics"
@@ -1225,20 +1255,11 @@ function AdminHpcManagementPage() {
 
       if (
         lowerName.includes("रुब्रिक") ||
-        lowerName.includes("निकष") ||
-        lowerName.includes("rubric") ||
         lowerName.includes("मूल्यांकन") ||
-        lowerName.includes("sheet2") ||
-        lowerName.includes("sheet 2") ||
-        lowerName.includes("शीट 2") ||
-        lowerName.includes("शीट2")
+        lowerName.includes("rubric")
       ) {
         currentSection = "rubrics";
       } else if (
-        lowerName.includes("शीट 4") ||
-        lowerName.includes("sheet 4") ||
-        lowerName.includes("sheet4") ||
-        lowerName.includes("शीट4") ||
         lowerName.includes("अंतिम") ||
         lowerName.includes("सर्वंकष") ||
         lowerName.includes("final") ||
@@ -1246,30 +1267,22 @@ function AdminHpcManagementPage() {
       ) {
         currentSection = "final_comprehensive";
       } else if (
-        lowerName.includes("शीट 5") ||
-        lowerName.includes("sheet 5") ||
-        lowerName.includes("sheet5") ||
-        lowerName.includes("शीट5") ||
         lowerName.includes("शिफारस") ||
         lowerName.includes("मार्गदर्शन") ||
-        lowerName.includes("recommendation")
+        lowerName.includes("recommendation") ||
+        lowerName.includes("पुढील")
       ) {
         currentSection = "next_class_recommendation";
       } else if (
-        lowerName.includes("शीट 3") ||
-        lowerName.includes("sheet 3") ||
-        lowerName.includes("sheet3") ||
-        lowerName.includes("शीट3") ||
         lowerName.includes("वार्षिक") ||
         lowerName.includes("सारांश") ||
-        lowerName.includes("शेरे") ||
-        lowerName.includes("विकासक्षेत्र") ||
-        lowerName.includes("development")
+        lowerName.includes("भाग क") ||
+        lowerName.includes("part c")
       ) {
         currentSection = "developmental_remarks";
       }
 
-      // State variables across rows in this sheet
+      // ── Per-sheet state ─────────────────────────────────────────────
       let currSub = "";
       let currGoalCode = "";
       let currGoalTitle = "";
@@ -1279,7 +1292,7 @@ function AdminHpcManagementPage() {
       let currLoText = "";
       let lastAct: HpcDynamicActivity | null = null;
 
-      // Rubric section state
+      // Rubric state
       let currRubAct = "";
       let currRubGoal = "";
       let currRubComp = "";
@@ -1287,27 +1300,54 @@ function AdminHpcManagementPage() {
       // Developmental remarks state
       let currDevArea = "";
 
-      // Column mapping for activities table
-      let colSubIdx = -1;
-      let colGoalIdx = -1;
-      let colCompIdx = -1;
-      let colLoIdx = -1;
-      let colActIdx = -1;
-      let colQIdx = -1;
-      let colQIndices: number[] = [];
-      let colTeacherIdx = -1;
-      let colParentIdx = -1;
+      // ── Column indices for Sheet 1 (detected from header row) ───────
+      // Defaults match the SCERT पूर्वतयारी स्तर Excel layout exactly:
+      //   Col0=अ.क्र., Col1=विकास क्षेत्र/विषय, Col2=ध्येय, Col3=क्षमता,
+      //   Col4=अध्ययन निष्पत्ती, Col5=उपक्रम, Col6=प्रश्न, Col7=शिक्षकांचा अभिप्राय, Col8=पालकांचा अभिप्राय
+      let colSubIdx = 1;
+      let colGoalIdx = 2;
+      let colCompIdx = 3;
+      let colLoIdx = 4;
+      let colActIdx = 5;
+      let colQIdx = 6;
+      let colQIndices: number[] = [6];
+      let colTeacherIdx = 7;
+      let colParentIdx = 8;
+      let headerDetected = false;
 
-      // Column mapping for rubrics table
-      let colRubActIdx = -1;
-      let colRubDimIdx = -1;
-      let colRubBegIdx = -1;
-      let colRubProIdx = -1;
-      let colRubAdvIdx = -1;
+      // ── Column indices for Sheet 2 (detected from header row) ───────
+      // Defaults: Col0=उपक्रम, Col1=क्षमता(dimension), Col2=प्रारंभिक, Col3=प्रवीण, Col4=प्रगत
+      let colRubActIdx = 0;
+      let colRubDimIdx = 1;
+      let colRubBegIdx = 2;
+      let colRubProIdx = 3;
+      let colRubAdvIdx = 4;
 
+      // ── Helpers ─────────────────────────────────────────────────────
+      const knownLevels = ["प्रारंभिक", "प्रवीण", "प्रगत", "निर्झर", "पर्वत", "आकाश"];
+
+      const resolveStage = (): HpcStageId => {
+        if (selectedUploadClass === "1st" || selectedUploadClass === "2nd") return "foundational";
+        if (selectedUploadClass === "3rd" || selectedUploadClass === "4th" || selectedUploadClass === "5th") return "preparatory";
+        if (selectedUploadClass === "6th" || selectedUploadClass === "7th" || selectedUploadClass === "8th") return "middle";
+        // Infer from goal/competency code prefix
+        if (currGoalCode.startsWith("CG-") || currCompCode.startsWith("C-")) return selectedUploadStage || "foundational";
+        if (
+          currCompCode.startsWith("L1") || currCompCode.startsWith("L2") ||
+          currCompCode.startsWith("MC") || currCompCode.startsWith("TWC") ||
+          currCompCode.startsWith("VA") || currGoalCode.startsWith("L1")
+        ) return selectedUploadStage || "preparatory";
+        return selectedUploadStage || selectedStage;
+      };
+
+      // ── Row loop ────────────────────────────────────────────────────
       for (let rIdx = 0; rIdx < headerRows.length; rIdx++) {
         const rowArr = headerRows[rIdx];
         if (!rowArr || rowArr.length === 0) continue;
+
+        // Check if the entire row is blank (spacer row)
+        const isAllBlank = rowArr.every((c) => !c || String(c).trim() === "");
+        if (isAllBlank) continue;
 
         const rowStr = rowArr.map((c) => String(c || "").trim()).join(" , ");
         const c0 = String(rowArr[0] || "").trim();
@@ -1317,194 +1357,116 @@ function AdminHpcManagementPage() {
         const c4 = String(rowArr[4] || "").trim();
         const c5 = String(rowArr[5] || "").trim();
 
-        // ----------------- SECTION TRANSITION DETECTORS -----------------
-        // 1. Rubrics Table Header Detection
-        if (
-          (rowStr.includes("निर्झर") && rowStr.includes("पर्वत") && rowStr.includes("आकाश")) ||
-          (rowStr.includes("प्रारंभिक") && rowStr.includes("प्रवीण") && rowStr.includes("प्रगत")) ||
-          (rowArr.some((c) => String(c).includes("उपक्रम") || String(c).includes("कृती")) &&
-            rowArr.some((c) => String(c).includes("क्षमता") || String(c).includes("पैलू") || String(c).includes("जाणीव")) &&
-            rowArr.some((c) => String(c).includes("निर्झर") || String(c).includes("प्रारंभिक")))
-        ) {
-          currentSection = "rubrics";
-          rowArr.forEach((cVal, cIdx) => {
-            const s = String(cVal || "").trim().toLowerCase();
-            if (s.includes("उपक्रम") || s.includes("activity") || s.includes("कृती")) colRubActIdx = cIdx;
-            else if (s.includes("परिमाण") || s.includes("पैलू") || s.includes("जाणीव") || s.includes("dimension")) colRubDimIdx = cIdx;
-            else if (s.includes("प्रारंभिक") || s.includes("निर्झर") || s.includes("beginner") || s.includes("स्तर १") || s.includes("स्तर 1")) colRubBegIdx = cIdx;
-            else if (s.includes("प्रवीण") || s.includes("पर्वत") || s.includes("proficient") || s.includes("स्तर २") || s.includes("स्तर 2")) colRubProIdx = cIdx;
-            else if (s.includes("प्रगत") || s.includes("आकाश") || s.includes("advanced") || s.includes("स्तर ३") || s.includes("स्तर 3")) colRubAdvIdx = cIdx;
-          });
-          continue;
-        }
-
-        // 2. Final Comprehensive Remarks Table Header Detection (Sheet 4)
-        if (
-          rowStr.includes("शीट 4") ||
-          rowStr.includes("शिक्षकांचा अंतिम सर्वंकष वार्षिक अभिप्राय") ||
-          (rowStr.includes("अंतिम") && rowStr.includes("सर्वंकष") && rowStr.includes("अभिप्राय"))
-        ) {
-          currentSection = "final_comprehensive";
-          continue;
-        }
-
-        // 3. Next Class Recommendation Table Header Detection (Sheet 5)
-        if (
-          rowStr.includes("शीट 5") ||
-          rowStr.includes("पुढील इयत्तेसाठी मार्गदर्शन व शिफारस") ||
-          rowStr.includes("पुढील इयत्तेसाठी विद्यार्थ्यास मार्गदर्शन") ||
-          rowStr.includes("सुधारावयाच्या बाबी")
-        ) {
-          currentSection = "next_class_recommendation";
-          continue;
-        }
-
-        // 4. Developmental Area Remarks Table Header Detection (Sheet 3)
-        if (
-          rowStr.includes("शिक्षकांचा अभिप्राय (वर्षाच्या शेवटी सारांश)") ||
-          (rowStr.includes("विकास क्षेत्र") &&
-            rowStr.includes("कामगिरी स्तर") &&
-            rowStr.includes("शिक्षकांचा अभिप्राय")) ||
-          c0.startsWith("विकास क्षेत्र:") ||
-          c0.startsWith("विकास क्षेत्र :")
-        ) {
-          currentSection = "developmental_remarks";
-          if (c0.startsWith("विकास क्षेत्र:") || c0.startsWith("विकास क्षेत्र :")) {
-            currDevArea = c0.replace(/^विकास\s*क्षेत्र\s*:\s*/, "").trim();
-            continue;
-          }
-        }
-
-        // 5. Activities Table Header Detection (Sheet 1)
-        if (
-          rowStr.includes("उपक्रम (थोडक्यात कृतीसह)") ||
-          rowStr.includes("उपक्रम") ||
-          rowStr.includes("कृती") ||
-          ((rowStr.includes("विकास क्षेत्र") || rowStr.includes("ध्येय क्रमांक") || rowStr.includes("विषय")) &&
-            (rowStr.includes("उपक्रम") || rowStr.includes("कृती")) &&
-            !rowStr.includes("निर्झर"))
-        ) {
-          // If this row is a header row
-          if (
-            rowArr.some((c) => String(c).includes("उपक्रम") || String(c).includes("कृती") || String(c).toLowerCase().includes("activity")) &&
-            rowArr.some((c) => String(c).includes("क्षमता") || String(c).includes("ध्येय") || String(c).includes("प्रश्न") || String(c).includes("विकास"))
-          ) {
-            currentSection = "activities";
-            colQIndices = [];
-            rowArr.forEach((colVal, cIdx) => {
-              const s = String(colVal || "").trim().toLowerCase();
-              if (s.includes("विकास क्षेत्र") || s.includes("विषय") || s.includes("क्षेत्र") || s.includes("subject") || s.includes("area")) {
-                colSubIdx = cIdx;
-              } else if (s.includes("ध्येय") || s.includes("goal") || s.startsWith("cg")) {
-                colGoalIdx = cIdx;
-              } else if (s.includes("क्षमता") || s.includes("competency") || s.includes("कौशल्य")) {
-                colCompIdx = cIdx;
-              } else if (s.includes("निष्पत्ती") || s.includes("learning") || s.includes("lo")) {
-                colLoIdx = cIdx;
-              } else if (s.includes("उपक्रम") || s.includes("कृती") || s.includes("activity")) {
-                colActIdx = cIdx;
-              } else if (s.includes("प्रश्न") || /^(q[0-9]|quest)/i.test(s)) {
-                colQIndices.push(cIdx);
-                if (colQIdx < 0) colQIdx = cIdx;
-              } else if (s.includes("शिक्षक") || s.includes("teacher")) {
-                colTeacherIdx = cIdx;
-              } else if (s.includes("पालक") || s.includes("parent")) {
-                colParentIdx = cIdx;
-              }
-            });
-            continue;
-          }
-        }
-
-        // ----------------- PARSE ACCORDING TO CURRENT SECTION -----------------
-
-        // SECTION A: ACTIVITIES TABLE
+        // ════════════════════════════════════════════════════════════
+        // SECTION A – ACTIVITIES  (Sheet 1: ध्येय-क्षमता सूची)
+        // ════════════════════════════════════════════════════════════
         if (currentSection === "activities") {
-          const subCol = colSubIdx >= 0 ? colSubIdx : 1;
-          const goalCol = colGoalIdx >= 0 ? colGoalIdx : 2;
-          const compCol = colCompIdx >= 0 ? colCompIdx : 3;
-          const loCol = colLoIdx >= 0 ? colLoIdx : 4;
-          const actCol = colActIdx >= 0 ? colActIdx : 5;
-          const teacherCol = colTeacherIdx >= 0 ? colTeacherIdx : (colQIndices.length > 1 ? colQIndices[colQIndices.length - 1] + 1 : 7);
-          const parentCol = colParentIdx >= 0 ? colParentIdx : teacherCol + 1;
 
-          const rowSub = String(rowArr[subCol] || "").trim();
-          const rowGoal = String(rowArr[goalCol] || "").trim();
-          const rowComp = String(rowArr[compCol] || "").trim();
-          const rowLo = String(rowArr[loCol] || "").trim();
-          const rowAct = String(rowArr[actCol] || "").trim();
-          const rowTeacher = String(rowArr[teacherCol] || "").trim();
-          const rowParent = String(rowArr[parentCol] || "").trim();
-
-          // Skip header row if re-encountered
-          if (
-            rowAct === "उपक्रम" ||
-            rowAct.includes("उपक्रम (थोडक्यात") ||
-            rowComp.includes("क्षमता क्रमांक") ||
-            rowSub.includes("विकास क्षेत्र")
-          ) {
-            continue;
+          // ── Detect header row (once per sheet) ──────────────────
+          if (!headerDetected) {
+            const isHeader =
+              rowArr.some((c) => String(c).includes("उपक्रम") || String(c).toLowerCase().includes("activity")) &&
+              rowArr.some((c) => String(c).includes("क्षमता") || String(c).includes("ध्येय") || String(c).includes("विकास"));
+            if (isHeader) {
+              headerDetected = true;
+              // Reset to -1 so we only use detected columns
+              colSubIdx = -1; colGoalIdx = -1; colCompIdx = -1; colLoIdx = -1;
+              colActIdx = -1; colQIdx = -1; colQIndices = [];
+              colTeacherIdx = -1; colParentIdx = -1;
+              rowArr.forEach((colVal, cIdx) => {
+                const s = String(colVal || "").trim().toLowerCase();
+                if (s.includes("विकास क्षेत्र") || s.includes("विषय") || (s.includes("क्षेत्र") && !s.includes("अध्ययन"))) {
+                  colSubIdx = cIdx;
+                } else if (s.includes("ध्येय") || s.includes("goal") || s.startsWith("cg")) {
+                  colGoalIdx = cIdx;
+                } else if (s.includes("क्षमता") || s.includes("competency") || s.includes("कौशल्य")) {
+                  colCompIdx = cIdx;
+                } else if (s.includes("निष्पत्ती") || s.includes("learning outcome")) {
+                  colLoIdx = cIdx;
+                } else if ((s.includes("उपक्रम") || s.includes("कृती") || s.includes("activity")) && !s.includes("आधारित")) {
+                  colActIdx = cIdx;
+                } else if (s.includes("प्रश्न") || s.includes("question")) {
+                  colQIndices.push(cIdx);
+                  if (colQIdx < 0) colQIdx = cIdx;
+                } else if (s.includes("शिक्षक") || s.includes("teacher")) {
+                  colTeacherIdx = cIdx;
+                } else if (s.includes("पालक") || s.includes("parent")) {
+                  colParentIdx = cIdx;
+                }
+              });
+              // Apply defaults if not found in header
+              if (colSubIdx < 0) colSubIdx = 1;
+              if (colGoalIdx < 0) colGoalIdx = 2;
+              if (colCompIdx < 0) colCompIdx = 3;
+              if (colLoIdx < 0) colLoIdx = 4;
+              if (colActIdx < 0) colActIdx = 5;
+              if (colQIndices.length === 0) { colQIndices = [6]; colQIdx = 6; }
+              if (colTeacherIdx < 0) colTeacherIdx = 7;
+              if (colParentIdx < 0) colParentIdx = 8;
+              continue;
+            }
+            // Before header found, use defaults (indexes 1-8) and try to parse
           }
 
+          // ── Read columns using resolved indices ─────────────────
+          const rowSub = String(rowArr[colSubIdx] || "").trim();
+          const rowGoal = String(rowArr[colGoalIdx] || "").trim();
+          const rowComp = String(rowArr[colCompIdx] || "").trim();
+          const rowLo = String(rowArr[colLoIdx] || "").trim();
+          const rowAct = String(rowArr[colActIdx] || "").trim();
+          const rowTeacher = String(rowArr[colTeacherIdx] || "").trim();
+          const rowParent = String(rowArr[colParentIdx] || "").trim();
+
+          // ── Skip pure header/title rows ─────────────────────────
+          if (
+            rowAct === "उपक्रम" || rowAct.includes("उपक्रम (थोडक्यात") ||
+            rowComp.includes("क्षमता क्रमांक") || rowSub.includes("विकास क्षेत्र") ||
+            c0 === "अ.क्र." || c0 === "अ.क्र"
+          ) continue;
+
+          // ── Update carrying state from non-blank columns ────────
           if (rowSub && !rowSub.startsWith("अ.क्र") && !rowSub.startsWith("विकास क्षेत्र")) {
             currSub = rowSub;
           }
 
-          if (rowGoal && !rowGoal.startsWith("ध्येय")) {
-            const gm = rowGoal.match(/^([A-Za-z0-9\-\.]+)\s*(.*)/);
-            currGoalCode = gm ? gm[1].trim() : rowGoal.slice(0, 10).trim();
-            currGoalTitle = gm && gm[2] ? gm[2].trim() : rowGoal;
+          if (rowGoal && !rowGoal.startsWith("ध्येय क्रमांक")) {
+            // Goal cell: "L1CG1 सुसंगतपणे कल्पना..."  or  "CG-1 ..."
+            const gm = rowGoal.match(/^([A-Za-z0-9]+(?:[A-Za-z][0-9]+)?(?:CG[0-9]+|CG-[0-9]+|-[0-9]+)?)\s+(.*)/s);
+            if (gm) {
+              currGoalCode = gm[1].trim();
+              currGoalTitle = gm[2].trim();
+            } else {
+              // Fallback: take first word-token as code
+              const parts = rowGoal.split(/\s+/);
+              currGoalCode = parts[0].trim();
+              currGoalTitle = parts.slice(1).join(" ").trim();
+            }
             if (!currSub && GOAL_TO_AREA_MAP[currGoalCode]) {
               currSub = GOAL_TO_AREA_MAP[currGoalCode];
             }
           }
 
-          if (rowComp && !rowComp.startsWith("क्षमता")) {
-            const cm = rowComp.match(/^([A-Za-z0-9\-\.]+)\s*(.*)/);
-            currCompCode = cm ? cm[1].trim() : rowComp.slice(0, 10).trim();
-            currCompTitle = cm && cm[2] ? cm[2].trim() : rowComp;
+          if (rowComp && !rowComp.startsWith("क्षमता क्रमांक")) {
+            // Competency cell: "L1C1.1 विविध संदर्भांत..."
+            const cm = rowComp.match(/^([A-Za-z0-9]+(?:\.[0-9]+)+)\s+(.*)/s);
+            if (cm) {
+              currCompCode = cm[1].trim();
+              currCompTitle = cm[2].trim();
+            } else {
+              const parts = rowComp.split(/\s+/);
+              currCompCode = parts[0].trim();
+              currCompTitle = parts.slice(1).join(" ").trim();
+            }
           }
 
           if (rowLo && !rowLo.startsWith("अध्ययन निष्पत्ती")) {
             currLoText = rowLo;
-            currLoList = rowLo
-              .split("\n")
-              .map((l) => l.trim())
-              .filter(Boolean);
+            currLoList = rowLo.split("\n").map((l) => l.trim()).filter(Boolean);
           }
 
-          // Detect stage
-          let stage: HpcStageId = selectedUploadStage || selectedStage;
-          if (selectedUploadClass === "1st" || selectedUploadClass === "2nd") {
-            stage = "foundational";
-          } else if (
-            selectedUploadClass === "3rd" ||
-            selectedUploadClass === "4th" ||
-            selectedUploadClass === "5th"
-          ) {
-            stage = "preparatory";
-          } else if (
-            selectedUploadClass === "6th" ||
-            selectedUploadClass === "7th" ||
-            selectedUploadClass === "8th"
-          ) {
-            stage = "middle";
-          } else if (currCompCode.startsWith("CG-") || currCompCode.startsWith("C-")) {
-            stage = selectedUploadStage || "foundational";
-          } else if (
-            currCompCode.startsWith("L1") ||
-            currCompCode.startsWith("MC") ||
-            currCompCode.startsWith("TWC") ||
-            currCompCode.startsWith("VA")
-          ) {
-            stage = selectedUploadStage || "preparatory";
-          }
+          const stage = resolveStage();
 
-          if (!currSub && currGoalCode && GOAL_TO_AREA_MAP[currGoalCode]) {
-            currSub = GOAL_TO_AREA_MAP[currGoalCode];
-          }
-
-          // Register Goal
+          // ── Register Goal & Competency ──────────────────────────
           if (currGoalCode) {
             const gId = `CUSTOM-${currGoalCode}`;
             if (!goalsMap.has(gId)) {
@@ -1518,7 +1480,6 @@ function AdminHpcManagementPage() {
             }
           }
 
-          // Register Competency
           if (currCompCode) {
             const cId = `CUSTOM-${currCompCode}`;
             if (!compsMap.has(cId)) {
@@ -1547,74 +1508,60 @@ function AdminHpcManagementPage() {
             }
           }
 
-          // Extract all questions for this row (supporting multi-column question banks Q1..Q5 or single column with newlines)
+          // ── Collect questions from column(s) ────────────────────
+          // The Excel stores ALL 5 questions in a single cell with numbered lines
           const rowQuestions: string[] = [];
-          if (colQIndices.length > 0) {
-            colQIndices.forEach((qColIdx) => {
-              const val = String(rowArr[qColIdx] || "").trim();
-              if (
-                val &&
-                !val.includes("प्रश्न क्र") &&
-                !val.startsWith("अ.क्र") &&
-                val !== "प्रश्न" &&
-                !val.toLowerCase().startsWith("question")
-              ) {
-                const qLines = val.split(/[\r\n]+/).map(cleanQuestionText).filter(Boolean);
-                rowQuestions.push(...qLines);
-              }
-            });
-          }
+          const collectQFromCell = (val: string) => {
+            if (!val || val === "प्रश्न" || val.startsWith("उपक्रमावर")) return;
+            val.split(/[\r\n]+/)
+              .map(cleanQuestionText)
+              .filter(Boolean)
+              .forEach((q) => { if (!rowQuestions.includes(q)) rowQuestions.push(q); });
+          };
+          colQIndices.forEach((qIdx) => collectQFromCell(String(rowArr[qIdx] || "").trim()));
           if (rowQuestions.length === 0 && colQIdx >= 0) {
-            const val = String(rowArr[colQIdx] || "").trim();
-            if (
-              val &&
-              !val.includes("प्रश्न क्र") &&
-              !val.startsWith("अ.क्र") &&
-              val !== "प्रश्न" &&
-              !val.toLowerCase().startsWith("question")
-            ) {
-              const qLines = val.split(/[\r\n]+/).map(cleanQuestionText).filter(Boolean);
-              rowQuestions.push(...qLines);
-            }
+            collectQFromCell(String(rowArr[colQIdx] || "").trim());
           }
 
+          // ── Parse Activity ──────────────────────────────────────
           if (rowAct) {
             let activityTitle = rowAct;
             let activityDesc = "";
             let activityNum = 1;
 
-            if (rowAct.includes("\n\nकृती:")) {
-              const parts = rowAct.split("\n\nकृती:");
+            // Split title from description ("कृती:" separator)
+            const kruti = rowAct.includes("\n\nकृती:") ? "\n\nकृती:" : (rowAct.includes("\nकृती:") ? "\nकृती:" : (rowAct.includes("कृती:") ? "कृती:" : null));
+            if (kruti) {
+              const parts = rowAct.split(kruti);
               activityTitle = parts[0].trim();
-              activityDesc = parts.slice(1).join("\n\nकृती:").trim();
-            } else if (rowAct.includes("कृती:")) {
-              const parts = rowAct.split("कृती:");
-              activityTitle = parts[0].trim();
-              activityDesc = parts.slice(1).join("कृती:").trim();
+              activityDesc = "कृती: " + parts.slice(1).join(kruti).trim();
             } else {
               const lines = rowAct.split("\n");
               activityTitle = lines[0].trim();
               activityDesc = lines.slice(1).join("\n").trim();
             }
 
+            // Extract number prefix (1. / २. etc.)
             const numMatch = activityTitle.match(/^([0-9\u0966-\u096F]+)[\.\)\-\s]\s*(.*)/);
             if (numMatch) {
               const rawNum = numMatch[1];
               const marathiMap: Record<string, number> = {
-                "०": 0, "१": 1, "२": 2, "३": 3, "४": 4, "५": 5, "६": 6, "७": 7, "८": 8, "९": 9
+                "०": 0, "१": 1, "२": 2, "३": 3, "४": 4,
+                "५": 5, "६": 6, "७": 7, "८": 8, "९": 9,
               };
-              activityNum = marathiMap[rawNum] !== undefined ? marathiMap[rawNum] : parseInt(rawNum, 10) || 1;
+              activityNum = marathiMap[rawNum] !== undefined ? marathiMap[rawNum] : (parseInt(rawNum, 10) || 1);
               activityTitle = numMatch[2].trim();
             }
 
             const classPrefix = selectedUploadClass !== "all" ? selectedUploadClass : stage;
-            const docId = `act_${classPrefix}_${currCompCode || "comp"}_${activityNum}_${rIdx}`;
+            // Unique doc ID: class + competency code + activity number + row index
+            const docId = `act_${classPrefix}_${(currCompCode || "comp").replace(/\./g, "_")}_${activityNum}_${rIdx}`;
 
             lastAct = {
               id: docId,
               classId: selectedUploadClass !== "all" ? selectedUploadClass : undefined,
               stageId: stage,
-              subjectOrArea: currSub || (currGoalCode ? GOAL_TO_AREA_MAP[currGoalCode] : "") || "शारीरिक विकास",
+              subjectOrArea: currSub || (currGoalCode ? GOAL_TO_AREA_MAP[currGoalCode] : "") || "",
               goalCode: currGoalCode,
               goalTitle: currGoalTitle,
               competencyCode: currCompCode,
@@ -1628,106 +1575,91 @@ function AdminHpcManagementPage() {
               questions: rowQuestions,
               teacherFeedbackSample: rowTeacher,
               parentFeedbackSample: rowParent,
-              teacherFeedbackBank: rowTeacher ? [rowTeacher] : [],
-              parentFeedbackBank: rowParent ? [rowParent] : [],
+              teacherFeedbackBank: rowTeacher
+                ? rowTeacher.split(/\s*\n\s*[0-9]+[.]\s*/).map((s) => s.trim()).filter(Boolean)
+                : [],
+              parentFeedbackBank: rowParent
+                ? rowParent.split(/\s*\n\s*[0-9]+[.]\s*/).map((s) => s.trim()).filter(Boolean)
+                : [],
               sheetSource: sheetName,
               createdAt: new Date().toISOString(),
             };
-
             allActivities.push(lastAct);
+
           } else if (lastAct) {
-            // Continuation row: collect questions or feedback under the current activity
+            // ── Continuation row: activities 2-5 share the same competency ──
+            // Only Col6 (questions) may have data; teacher/parent feedback remains
             if (rowQuestions.length > 0) {
-              const existingQ = new Set(lastAct.questions || []);
+              const existingQ = new Set(lastAct.questions);
               rowQuestions.forEach((q) => {
-                if (!existingQ.has(q)) {
-                  lastAct!.questions.push(q);
-                  existingQ.add(q);
-                }
+                if (!existingQ.has(q)) { lastAct!.questions.push(q); existingQ.add(q); }
               });
             }
-            if (!lastAct.teacherFeedbackBank) {
-              lastAct.teacherFeedbackBank = lastAct.teacherFeedbackSample
-                ? lastAct.teacherFeedbackSample.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean)
-                : [];
+            if (rowTeacher) {
+              lastAct.teacherFeedbackBank = lastAct.teacherFeedbackBank || [];
+              if (!lastAct.teacherFeedbackBank.includes(rowTeacher))
+                lastAct.teacherFeedbackBank.push(rowTeacher);
             }
-            if (rowTeacher && !lastAct.teacherFeedbackBank.includes(rowTeacher)) {
-              lastAct.teacherFeedbackBank.push(rowTeacher);
-            }
-            if (rowTeacher && !lastAct.teacherFeedbackSample?.includes(rowTeacher)) {
-              lastAct.teacherFeedbackSample = lastAct.teacherFeedbackSample
-                ? `${lastAct.teacherFeedbackSample} | ${rowTeacher}`
-                : rowTeacher;
-            }
-            if (!lastAct.parentFeedbackBank) {
-              lastAct.parentFeedbackBank = lastAct.parentFeedbackSample
-                ? lastAct.parentFeedbackSample.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean)
-                : [];
-            }
-            if (rowParent && !lastAct.parentFeedbackBank.includes(rowParent)) {
-              lastAct.parentFeedbackBank.push(rowParent);
-            }
-            if (rowParent && !lastAct.parentFeedbackSample?.includes(rowParent)) {
-              lastAct.parentFeedbackSample = lastAct.parentFeedbackSample
-                ? `${lastAct.parentFeedbackSample} | ${rowParent}`
-                : rowParent;
+            if (rowParent) {
+              lastAct.parentFeedbackBank = lastAct.parentFeedbackBank || [];
+              if (!lastAct.parentFeedbackBank.includes(rowParent))
+                lastAct.parentFeedbackBank.push(rowParent);
             }
           }
         }
 
-        // SECTION B: RUBRICS TABLE
+        // ════════════════════════════════════════════════════════════
+        // SECTION B – RUBRICS  (Sheet 2: मूल्यांकन रुब्रिक)
+        // ════════════════════════════════════════════════════════════
         else if (currentSection === "rubrics") {
-          // Check for Goal Header: "ध्येय: CG-1 ..."
-          if (c0.startsWith("ध्येय:") || c0.startsWith("ध्येय :") || /^(CG-[0-9]+|ध्येय)/.test(c0)) {
-            const gMatch = c0.match(/CG-[0-9]+/);
-            if (gMatch) currRubGoal = gMatch[0];
-            continue;
-          }
 
-          // Check for Competency Header: "क्षमता: C-1.1 ..."
-          if (c0.startsWith("क्षमता:") || c0.startsWith("क्षमता :") || /^(C-[0-9]+(\.[0-9]+)?|क्षमता)/.test(c0)) {
-            const cMatch = c0.match(/C-[0-9]+(\.[0-9]+)?/);
-            if (cMatch) currRubComp = cMatch[0];
-            continue;
-          }
-
-          // Skip header row
+          // Header row: "उपक्रम , क्षमता , प्रारंभिक , प्रवीण , प्रगत"
           if (
             (c0 === "उपक्रम" || c0 === "अ.क्र.") &&
-            (c1 === "क्षमता" || c1 === "पैलू" || c1 === "जाणीवजागृती" || c1 === "उपक्रम" || c1 === "ध्येय")
+            (c1 === "क्षमता" || c1 === "पैलू" || c1 === "जाणीवजागृती")
           ) {
+            // Detect column positions from this header
+            rowArr.forEach((cVal, cIdx) => {
+              const s = String(cVal || "").trim().toLowerCase();
+              if (s.includes("उपक्रम") || s.includes("activity")) colRubActIdx = cIdx;
+              else if (s.includes("क्षमता") || s.includes("पैलू") || s.includes("जाणीव") || s.includes("dimension")) colRubDimIdx = cIdx;
+              else if (s.includes("प्रारंभिक") || s.includes("निर्झर") || s.includes("beginner")) colRubBegIdx = cIdx;
+              else if (s.includes("प्रवीण") || s.includes("पर्वत") || s.includes("proficient")) colRubProIdx = cIdx;
+              else if (s.includes("प्रगत") || s.includes("आकाश") || s.includes("advanced")) colRubAdvIdx = cIdx;
+            });
             continue;
           }
 
-          let actVal = colRubActIdx >= 0 ? String(rowArr[colRubActIdx] || "").trim() : "";
-          let dimVal = colRubDimIdx >= 0 ? String(rowArr[colRubDimIdx] || "").trim() : "";
-          let begVal = colRubBegIdx >= 0 ? String(rowArr[colRubBegIdx] || "").trim() : "";
-          let proVal = colRubProIdx >= 0 ? String(rowArr[colRubProIdx] || "").trim() : "";
-          let advVal = colRubAdvIdx >= 0 ? String(rowArr[colRubAdvIdx] || "").trim() : "";
-
-          // Fallback if column indices were not detected
-          if (!dimVal && !begVal) {
-            if (/^[०-९0-9]+$/.test(c0)) {
-              // Row starts with Sr No (1, 2, 3...)
-              actVal = c1;
-              dimVal = c2;
-              begVal = c3;
-              proVal = c4;
-              advVal = c5;
-            } else {
-              // Row starts directly with activity
-              actVal = c0;
-              dimVal = c1;
-              begVal = c2;
-              proVal = c3;
-              advVal = c4;
-            }
+          // Goal header: "ध्येय: L1CG1 ..." – update currRubGoal
+          if (c0.startsWith("ध्येय:") || c0.startsWith("ध्येय :")) {
+            // Extract code like L1CG1, CG-1, etc.
+            const gMatch = c0.match(/([A-Za-z0-9]+CG[0-9]+|CG-[0-9]+)/);
+            if (gMatch) currRubGoal = gMatch[1];
+            else currRubGoal = c0.replace(/^ध्येय\s*:\s*/, "").split(/\s+/)[0].trim();
+            continue;
           }
 
+          // Competency header: "क्षमता: L1C1.1 ..."
+          if (c0.startsWith("क्षमता:") || c0.startsWith("क्षमता :")) {
+            const cMatch = c0.match(/([A-Za-z0-9]+(?:\.[0-9]+)+)/);
+            if (cMatch) currRubComp = cMatch[1];
+            else currRubComp = c0.replace(/^क्षमता\s*:\s*/, "").split(/\s+/)[0].trim();
+            continue;
+          }
+
+          // ── Read columns ────────────────────────────────────────
+          let actVal = String(rowArr[colRubActIdx] ?? "").trim();
+          let dimVal = String(rowArr[colRubDimIdx] ?? "").trim();
+          let begVal = String(rowArr[colRubBegIdx] ?? "").trim();
+          let proVal = String(rowArr[colRubProIdx] ?? "").trim();
+          let advVal = String(rowArr[colRubAdvIdx] ?? "").trim();
+
+          // Track current activity (carry forward when blank)
           if (actVal && actVal !== "उपक्रम") {
             currRubAct = actVal;
           }
 
+          // Emit rubric only when dimension + at least one level description present
           if (
             dimVal &&
             !["क्षमता", "पैलू", "निकष", "परिमाण", "अ.क्र.", "अ.क्र"].includes(dimVal) &&
@@ -1745,10 +1677,12 @@ function AdminHpcManagementPage() {
               .slice(0, 30)
               .replace(/[^a-zA-Z0-9\u0900-\u097F]+/g, "_");
 
-            const rubId = `rub_${currRubComp || "comp"}_${cleanDimKey}_${cleanActSlug}_${rIdx}`;
+            const classPrefix = selectedUploadClass !== "all" ? selectedUploadClass : (selectedUploadStage || selectedStage);
+            const rubId = `rub_${classPrefix}_${(currRubComp || "comp").replace(/\./g, "_")}_${cleanDimKey}_${cleanActSlug}_${rIdx}`;
 
             allRubrics.push({
               id: rubId,
+              classId: selectedUploadClass !== "all" ? selectedUploadClass : undefined,
               stageId: selectedUploadStage || selectedStage,
               goalCode: currRubGoal,
               competencyCode: currRubComp,
@@ -1763,44 +1697,47 @@ function AdminHpcManagementPage() {
           }
         }
 
-        // SECTION C: DEVELOPMENTAL AREA REMARKS TABLE (Sheet 3)
+        // ════════════════════════════════════════════════════════════
+        // SECTION C – DEVELOPMENTAL AREA REMARKS  (Sheet 3)
+        // Layout: col0=Sr/SubjectSection, col1=Subject, col2=Level, col3=Remark
+        //   Section header rows look like: "विषय: भाषा R1" in col0
+        // ════════════════════════════════════════════════════════════
         else if (currentSection === "developmental_remarks") {
-          if (c0.startsWith("विकास क्षेत्र:") || c0.startsWith("विकास क्षेत्र :")) {
-            currDevArea = c0.replace(/^विकास\s*क्षेत्र\s*:\s*/, "").trim();
+
+          // Skip column header row
+          if (c0 === "क्र." || c0 === "अ.क्र." || c2 === "कामगिरी स्तर" || c3.includes("अभिप्राय")) continue;
+
+          // Section break row: "विषय: भाषा R1" (col0 is merged, rest blank)
+          if ((c0.startsWith("विषय:") || c0.startsWith("विषय :")) && !c1 && !c2) {
+            currDevArea = c0.replace(/^विषय\s*:\s*/, "").trim();
             continue;
           }
 
-          if (
-            c0 === "क्र." ||
-            c0 === "अ.क्र." ||
-            c1 === "विकास क्षेत्र" ||
-            c2 === "कामगिरी स्तर" ||
-            rowStr.includes("शिक्षकांचा अभिप्राय (वर्षाच्या शेवटी सारांश)")
-          ) {
-            continue;
-          }
-
-          const knownLevels = ["प्रारंभिक", "प्रवीण", "प्रगत", "निर्झर", "पर्वत", "आकाश"];
+          // Normal data row: col0=Sr, col1=Subject(area), col2=Level, col3=Remark
           let area = c1 || currDevArea;
           let level = c2;
           let remarkText = c3;
 
-          // If table has no Sr. No column: c0 is area, c1 is level, c2 is remark
-          if (knownLevels.some((kl) => c1.includes(kl))) {
+          // If col0 is not numeric (no Sr column) – shift left
+          if (!c1 && !c2 && !c3) continue;
+          if (c1 && knownLevels.some((kl) => c1.includes(kl))) {
+            // c0=area, c1=level, c2=remark
             area = c0 || currDevArea;
             level = c1;
             remarkText = c2;
           }
 
-          if (area && !area.startsWith("क्र.") && !area.startsWith("विकास क्षेत्र") && !knownLevels.some((kl) => area.includes(kl))) {
+          if (area && !area.startsWith("क्र.") && !area.startsWith("विषय:") && !knownLevels.some((kl) => area.includes(kl))) {
             currDevArea = area;
           }
 
-          if (currDevArea && level && remarkText && remarkText !== level) {
-            const cleanAreaId = (currDevArea || "area").replace(/[^a-zA-Z0-9\u0900-\u097F]+/g, "_");
+          if (currDevArea && level && knownLevels.some((kl) => level.includes(kl)) && remarkText && remarkText !== level) {
+            const classPrefix = selectedUploadClass !== "all" ? selectedUploadClass : (selectedUploadStage || selectedStage);
+            const cleanAreaId = (currDevArea || "area").replace(/[^a-zA-Z0-9\u0900-\u097F]+/g, "_").slice(0, 20);
             const cleanLvl = (level || "lvl").replace(/[^a-zA-Z0-9\u0900-\u097F]+/g, "_");
             allRemarks.push({
-              id: `rem_${cleanAreaId}_${cleanLvl}_${rIdx}`,
+              id: `rem_${classPrefix}_${cleanAreaId}_${cleanLvl}_${rIdx}`,
+              classId: selectedUploadClass !== "all" ? selectedUploadClass : undefined,
               stageId: selectedUploadStage || selectedStage,
               subjectOrArea: currDevArea,
               level,
@@ -1812,32 +1749,34 @@ function AdminHpcManagementPage() {
           }
         }
 
-        // SECTION D: FINAL COMPREHENSIVE REMARKS TABLE (Sheet 4)
+        // ════════════════════════════════════════════════════════════
+        // SECTION D – FINAL COMPREHENSIVE REMARKS  (Sheet 4)
+        // Layout: col0=Sr, col1=Level, col2=RemarkText
+        //   Row 1 is title row; Row 2 is header row (अ.क्र. / स्तर / अभिप्राय)
+        // ════════════════════════════════════════════════════════════
         else if (currentSection === "final_comprehensive") {
+
+          // Skip title rows, header rows
           if (
-            c0.includes("शीट 4") ||
-            c0 === "क्र." ||
-            c0 === "अ.क्र." ||
-            c1 === "कामगिरी स्तर" ||
+            c0.includes("शीट 4") || c0.includes("Teacher") || c0.includes("Final") ||
+            c0 === "अ.क्र." || c0 === "क्र." ||
+            c1 === "स्तर" || c1 === "कामगिरी स्तर" ||
             c2 === "शिक्षकांचा अंतिम सर्वंकष वार्षिक अभिप्राय"
-          ) {
-            continue;
-          }
+          ) continue;
 
-          const level = c1 || c0;
-          const remarkText = c2 || c1;
+          // Data row: c0=Sr, c1=Level, c2=RemarkText
+          const level = c1;
+          const remarkText = c2;
 
           if (
-            level &&
-            remarkText &&
-            remarkText !== level &&
-            level !== "कामगिरी स्तर" &&
-            level !== "क्र." &&
-            level !== "अ.क्र."
+            level && knownLevels.some((kl) => level.includes(kl)) &&
+            remarkText && remarkText !== level
           ) {
+            const classPrefix = selectedUploadClass !== "all" ? selectedUploadClass : (selectedUploadStage || selectedStage);
             const cleanLvl = (level || "lvl").replace(/[^a-zA-Z0-9\u0900-\u097F]+/g, "_");
             allRemarks.push({
-              id: `final_rem_${cleanLvl}_${rIdx}`,
+              id: `final_rem_${classPrefix}_${cleanLvl}_${rIdx}`,
+              classId: selectedUploadClass !== "all" ? selectedUploadClass : undefined,
               stageId: selectedUploadStage || selectedStage,
               subjectOrArea: "अंतिम सर्वंकष वार्षिक अभिप्राय",
               level,
@@ -1849,32 +1788,34 @@ function AdminHpcManagementPage() {
           }
         }
 
-        // SECTION E: NEXT CLASS RECOMMENDATIONS TABLE (Sheet 5)
+        // ════════════════════════════════════════════════════════════
+        // SECTION E – NEXT CLASS RECOMMENDATIONS  (Sheet 5)
+        // Layout: col0=Sr, col1=Level, col2=RecommendationText
+        //   Same structure as Sheet 4
+        // ════════════════════════════════════════════════════════════
         else if (currentSection === "next_class_recommendation") {
-          if (
-            c0.includes("शीट 5") ||
-            c0 === "क्र." ||
-            c0 === "अ.क्र." ||
-            c1 === "कामगिरी स्तर" ||
-            c2.includes("पुढील इयत्तेसाठी")
-          ) {
-            continue;
-          }
 
-          const level = c1 || c0;
-          const remarkText = c2 || c1;
+          // Skip title/header rows
+          if (
+            c0.includes("शीट 5") || c0.includes("पुढे सुधारण्याच्या बाबी") ||
+            c0 === "अ.क्र." || c0 === "क्र." ||
+            c1 === "स्तर" || c1 === "कामगिरी स्तर" ||
+            c2.includes("पुढील इयत्तेसाठी") || c2.includes("मार्गदर्शन")
+          ) continue;
+
+          // Data row: c0=Sr, c1=Level, c2=RecommendationText
+          const level = c1;
+          const remarkText = c2;
 
           if (
-            level &&
-            remarkText &&
-            remarkText !== level &&
-            level !== "कामगिरी स्तर" &&
-            level !== "क्र." &&
-            level !== "अ.क्र."
+            level && knownLevels.some((kl) => level.includes(kl)) &&
+            remarkText && remarkText !== level
           ) {
+            const classPrefix = selectedUploadClass !== "all" ? selectedUploadClass : (selectedUploadStage || selectedStage);
             const cleanLvl = (level || "lvl").replace(/[^a-zA-Z0-9\u0900-\u097F]+/g, "_");
             allRemarks.push({
-              id: `next_rec_${cleanLvl}_${rIdx}`,
+              id: `next_rec_${classPrefix}_${cleanLvl}_${rIdx}`,
+              classId: selectedUploadClass !== "all" ? selectedUploadClass : undefined,
               stageId: selectedUploadStage || selectedStage,
               subjectOrArea: "पुढील इयत्तेसाठी मार्गदर्शन व शिफारस",
               level,
@@ -1886,9 +1827,10 @@ function AdminHpcManagementPage() {
             });
           }
         }
-      }
-    });
+      } // end row loop
+    }); // end sheet loop
 
+    // ── Commit parsed results to state ─────────────────────────────
     setParsedActivities(allActivities);
     setParsedRemarks(allRemarks);
     setParsedRubrics(allRubrics);
@@ -1906,7 +1848,7 @@ function AdminHpcManagementPage() {
     const nextRecCount = allRemarks.filter((r) => r.type === "next_class_recommendation").length;
 
     toast.success(
-      `एक्सेल फाईलमधून सर्व डेटा (${allActivities.length} उपक्रम, ${parsedG.length} ध्येये, ${parsedC.length} क्षमता, ${allRubrics.length} रुब्रिक्स, ${allRemarks.length} शेरे) यशस्वीरीत्या वाचला गेला!`
+      `एक्सेल फाईलमधून सर्व डेटा यशस्वीरीत्या वाचला! उपक्रम: ${allActivities.length} | ध्येये: ${parsedG.length} | क्षमता: ${parsedC.length} | रुब्रिक्स: ${allRubrics.length} | विकास शेरे: ${devRemarksCount} | अंतिम शेरे: ${finalRemarksCount} | शिफारस: ${nextRecCount}`
     );
   };
 
@@ -2170,43 +2112,72 @@ function AdminHpcManagementPage() {
     setIsSyncing(true);
     setSyncProgress(null);
     try {
-      let savedCount = 0;
+      const totalAll =
+        parsedActivities.length +
+        parsedRemarks.length +
+        parsedRubrics.length +
+        parsedGoals.length +
+        parsedCompetencies.length;
 
-      if (parsedActivities.length > 0) {
-        savedCount = await bulkUploadHpcActivities(parsedActivities, (current, total) => {
-          setSyncProgress({ current, total });
+      if (totalAll === 0) {
+        toast.error("सिंक करण्यासाठी कोणताही डेटा सापडला नाही.");
+        setIsSyncing(false);
+        return;
+      }
+
+      let actDone = 0;
+      let remDone = 0;
+      let rubDone = 0;
+      let gcDone = 0;
+
+      const updateProgress = () => {
+        const current = actDone + remDone + rubDone + gcDone;
+        setSyncProgress({
+          current,
+          total: totalAll,
+          label: `डेटाबेसमध्ये सेव्ह होत आहे: ${current} / ${totalAll}`,
         });
-        toast.success(`${savedCount} उपक्रम व प्रश्न बँक डेटाबेसमध्ये यशस्वीरीत्या सिंक झाले!`);
-        fetchActivities();
+      };
+
+      updateProgress();
+
+      // Upload collections sequentially so Firestore WebChannel is never saturated;
+      // each collection internally uses controlled 2-worker parallel batches of 150-250 docs.
+      if (parsedGoals.length > 0 || parsedCompetencies.length > 0) {
+        await bulkUploadHpcGoalsAndCompetencies(parsedGoals, parsedCompetencies, (curr) => {
+          gcDone = curr;
+          updateProgress();
+        });
       }
 
       if (parsedRemarks.length > 0) {
-        const rCount = await bulkUploadHpcRemarks(parsedRemarks);
-        toast.success(`${rCount} शेरे डेटाबेसमध्ये सिंक झाले!`);
-        fetchRemarks();
+        await bulkUploadHpcRemarks(parsedRemarks, (curr) => {
+          remDone = curr;
+          updateProgress();
+        });
+      }
+
+      if (parsedActivities.length > 0) {
+        await bulkUploadHpcActivities(parsedActivities, (curr) => {
+          actDone = curr;
+          updateProgress();
+        });
       }
 
       if (parsedRubrics.length > 0) {
-        const rubCount = await bulkUploadHpcRubrics(parsedRubrics);
-        toast.success(`${rubCount} रुब्रिक्स डेटाबेसमध्ये सिंक झाले!`);
-        fetchRubrics();
+        await bulkUploadHpcRubrics(parsedRubrics, (curr) => {
+          rubDone = curr;
+          updateProgress();
+        });
       }
 
-      if (parsedGoals.length > 0 || parsedCompetencies.length > 0) {
-        const res = await bulkUploadHpcGoalsAndCompetencies(parsedGoals, parsedCompetencies);
-        toast.success(`${res.goalsCount} ध्येये व ${res.compsCount} क्षमता डेटाबेसमध्ये सिंक झाल्या!`);
-        fetchGoalsAndCompetencies();
-      }
+      toast.success(`सर्व ${totalAll} रेकॉर्ड्स डेटाबेसमध्ये यशस्वीरीत्या सिंक झाले!`);
 
-      if (
-        parsedActivities.length === 0 &&
-        parsedRemarks.length === 0 &&
-        parsedRubrics.length === 0 &&
-        parsedGoals.length === 0 &&
-        parsedCompetencies.length === 0
-      ) {
-        toast.error("सिंक करण्यासाठी कोणताही डेटा सापडला नाही.");
-      }
+      // Refresh in background without freezing UI
+      fetchActivities();
+      fetchRemarks();
+      fetchRubrics();
+      fetchGoalsAndCompetencies();
     } catch (err: any) {
       toast.error("डेटाबेसमध्ये सेव्ह करताना त्रुटी: " + err.message);
     } finally {
@@ -4215,15 +4186,15 @@ function AdminHpcManagementPage() {
                 {syncProgress && (
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs font-bold text-slate-600">
-                      <span>अपलोड प्रगती:</span>
+                      <span>{syncProgress.label || "अपलोड प्रगती:"}</span>
                       <span>
-                        {syncProgress.current} / {syncProgress.total} ({Math.round((syncProgress.current / syncProgress.total) * 100)}%)
+                        {syncProgress.current} / {syncProgress.total} ({Math.min(100, Math.round((syncProgress.current / syncProgress.total) * 100))}%)
                       </span>
                     </div>
                     <div className="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-emerald-600 transition-all duration-300"
-                        style={{ width: `${(syncProgress.current / syncProgress.total) * 100}%` }}
+                        className="h-full bg-emerald-600 transition-all duration-150"
+                        style={{ width: `${Math.min(100, (syncProgress.current / syncProgress.total) * 100)}%` }}
                       />
                     </div>
                   </div>
@@ -4258,26 +4229,6 @@ function AdminHpcManagementPage() {
                     एकूण डेटा: {parsedActivities.length} उपक्रम | {parsedRemarks.length} शेरे | {parsedRubrics.length} रुब्रिक्स
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2 self-end md:self-auto">
-                  <span className="text-xs font-bold text-slate-600">नोंदी मर्यादा (Limit):</span>
-                  <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-                    {[15, 50, 100, "all" as const].map((limitOption) => (
-                      <button
-                        key={limitOption}
-                        type="button"
-                        onClick={() => setPreviewLimit(limitOption)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                          previewLimit === limitOption
-                            ? "bg-indigo-600 text-white font-black shadow-2xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        {limitOption === "all" ? "सर्व (All)" : limitOption}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
             )}
 
@@ -4290,7 +4241,7 @@ function AdminHpcManagementPage() {
                     <span>वाचलेले उपक्रम व ५ प्रश्न बँक (Activities & 5 Questions)</span>
                   </h4>
                   <span className="text-xs text-slate-500 font-bold">
-                    दाखवत आहे: {displayedParsedActivities.length} / {filteredParsedActivities.length} (एकूण: {parsedActivities.length})
+                    दाखवत आहे: {displayedParsedActivities.length} (एकूण: {parsedActivities.length})
                   </span>
                 </div>
 
@@ -4406,7 +4357,7 @@ function AdminHpcManagementPage() {
                     <span>वाचलेले वार्षिक शेरे (Annual Summary Remarks)</span>
                   </h4>
                   <span className="text-xs text-slate-500 font-bold">
-                    दाखवत आहे: {displayedParsedRemarks.length} / {filteredParsedRemarks.length} (एकूण: {parsedRemarks.length})
+                    दाखवत आहे: {displayedParsedRemarks.length} (एकूण: {parsedRemarks.length})
                   </span>
                 </div>
 
@@ -4474,7 +4425,7 @@ function AdminHpcManagementPage() {
                     <span>वाचलेले ३ स्तर मूल्यांकन रुब्रिक्स (Assessment Rubrics)</span>
                   </h4>
                   <span className="text-xs text-slate-500 font-bold">
-                    दाखवत आहे: {displayedParsedRubrics.length} / {filteredParsedRubrics.length} (एकूण: {parsedRubrics.length})
+                    दाखवत आहे: {displayedParsedRubrics.length} (एकूण: {parsedRubrics.length})
                   </span>
                 </div>
 
@@ -4548,7 +4499,7 @@ function AdminHpcManagementPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {parsedCompetencies.slice(0, previewLimit === "all" ? undefined : previewLimit).map((comp, i) => (
+                        {parsedCompetencies.map((comp, i) => (
                           <tr key={i} className="hover:bg-slate-50">
                             <td className="p-3 text-center font-bold text-slate-500">{i + 1}</td>
                             <td className="p-3 font-mono font-bold text-purple-900">{comp.code}</td>

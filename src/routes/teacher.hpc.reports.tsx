@@ -655,6 +655,8 @@ function TeacherHpcReportsPage() {
                     attendance={activePreviewStudent.attendance}
                     schoolSettings={activePreviewStudent.schoolSettings}
                     academicYear={academicYear}
+                    stageRubrics={activePreviewStudent.stageRubrics || []}
+                    stageActivities={activePreviewStudent.stageActivities || []}
                   />
                 ) : (
                   <MiddleHpcPdf
@@ -666,6 +668,8 @@ function TeacherHpcReportsPage() {
                     attendance={activePreviewStudent.attendance}
                     schoolSettings={activePreviewStudent.schoolSettings}
                     academicYear={academicYear}
+                    stageRubrics={activePreviewStudent.stageRubrics || []}
+                    stageActivities={activePreviewStudent.stageActivities || []}
                   />
                 )}
               </div>

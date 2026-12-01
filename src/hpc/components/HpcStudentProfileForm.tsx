@@ -1176,33 +1176,7 @@ export function HpcStudentProfileForm({
 
       {/* ================= TAB SWITCHER ================= */}
       <div className="flex items-center justify-center sm:justify-start">
-        {isPreparatory ? (
-          <div className="inline-flex flex-wrap items-center p-1.5 bg-white sm:bg-slate-100 rounded-2xl sm:rounded-full border border-slate-200/90 shadow-xs gap-1 sm:gap-2">
-            {[
-              { id: "a1" as const, label: "भाग अ(१) - शाळा व विद्यार्थी", icon: Building2 },
-              { id: "a2" as const, label: "भाग अ(२) - उपस्थिती, आवड व माझ्याबद्दल", icon: CalendarCheck },
-              { id: "prep_a3" as const, label: "भाग अ(३) - अनुभव, सहाध्यायी व पालक", icon: Users },
-            ].map((t) => {
-              const Icon = t.icon;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={`px-4 sm:px-5 py-2.5 rounded-xl sm:rounded-full text-xs sm:text-sm font-bold sm:font-black transition-all flex items-center gap-2 cursor-pointer ${
-                    activeTab === t.id
-                      ? "bg-[#0f6b4d] text-white shadow-md shadow-emerald-950/20"
-                      : "text-slate-700 hover:text-slate-900 hover:bg-slate-200/70"
-                  }`}
-                >
-                  <Icon className="size-4" />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="inline-flex items-center p-1.5 bg-white sm:bg-slate-100 rounded-full border border-slate-200/90 shadow-xs gap-1 sm:gap-2">
+        <div className="inline-flex items-center p-1.5 bg-white sm:bg-slate-100 rounded-full border border-slate-200/90 shadow-xs gap-1 sm:gap-2">
             {/* Tab 1: भाग A(1) - शाळा व शिक्षक / मूलभूत माहिती */}
             <button
               type="button"
@@ -1231,7 +1205,6 @@ export function HpcStudentProfileForm({
               <span>भाग A(2) - उपस्थिती व आवड</span>
             </button>
           </div>
-        )}
       </div>
 
       {/* =========================================================================
