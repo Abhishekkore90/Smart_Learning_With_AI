@@ -1,7 +1,7 @@
 import { FirebaseApp, initializeApp, getApps, getApp } from "firebase/app";
 import { Analytics, getAnalytics } from "firebase/analytics";
 import { Auth, getAuth } from "firebase/auth";
-import { Firestore, getFirestore } from "firebase/firestore";
+import { Firestore, getFirestore, initializeFirestore } from "firebase/firestore";
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "firebase/functions";
 import { getStorage } from "firebase/storage";
 
@@ -28,7 +28,13 @@ export let functions: any = null;
 if (app) {
   try {
     auth = getAuth(app);
-    db = getFirestore(app);
+    try {
+      db = initializeFirestore(app, {
+        ignoreUndefinedProperties: true,
+      });
+    } catch {
+      db = getFirestore(app);
+    }
     storage = getStorage(app);
     // Use explicit region us-central1
     functions = getFunctions(app, "us-central1");

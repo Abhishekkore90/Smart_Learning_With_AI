@@ -288,6 +288,53 @@ export function HpcAssessmentForm({
     };
   }, [studentId, academicYear, session, stageId, areas]);
 
+  // Auto-persist local draft whenever form fields change so PDF preview always sees filled data
+  useEffect(() => {
+    if (loading || !studentId || !academicYear || !session) return;
+    const hasAnyContent = Object.values(areaAssessments || {}).some(
+      (a) =>
+        Boolean(a?.activity1Title) ||
+        Boolean(a?.activity1Description) ||
+        Boolean(a?.selectedLearningOutcomes?.length) ||
+        Boolean(a?.assessmentQuestions?.some(Boolean)) ||
+        Boolean(a?.awarenessLevel) ||
+        Boolean(a?.sensitivityLevel) ||
+        Boolean(a?.creativityLevel)
+    );
+    if (!hasAnyContent && !teacherGeneralRemarks) return;
+
+    const timer = setTimeout(() => {
+      try {
+        const docId = `${studentId}_${academicYear}_${session}`;
+        const payload: HpcSessionAssessment = {
+          studentId,
+          academicYear,
+          stageId,
+          classId,
+          session,
+          status: assessmentStatus,
+          areaAssessments,
+          teacherGeneralRemarks,
+          updatedAt: new Date().toISOString(),
+        };
+        localStorage.setItem(`hpc_assessment_${docId}`, JSON.stringify(payload));
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [
+    loading,
+    studentId,
+    academicYear,
+    session,
+    stageId,
+    classId,
+    assessmentStatus,
+    areaAssessments,
+    teacherGeneralRemarks,
+  ]);
+
   // Active Area Data Helper
   const currentArea = useMemo(() => {
     return areas.find((a) => a.id === activeAreaId) || areas[0];
@@ -534,6 +581,22 @@ export function HpcAssessmentForm({
       isMounted = false;
     };
   }, [activeBankCompCode, stageId, currentClass]);
+
+  // Auto-sync the visually pre-selected first bank activity & its 5 questions into state
+  useEffect(() => {
+    const firstAct = bankData?.activities?.[0];
+    if (loading || !firstAct || !currentArea) return;
+    if (!currentAssessment.activity1Title) {
+      updateCurrentAssessment({
+        activity1Title: firstAct.title,
+        activity1Description: firstAct.description,
+        assessmentQuestions:
+          currentAssessment.assessmentQuestions && currentAssessment.assessmentQuestions.length > 0
+            ? currentAssessment.assessmentQuestions
+            : [...firstAct.questions],
+      });
+    }
+  }, [loading, bankData, currentArea?.id, currentAssessment.activity1Title]);
 
   // Specific class learning outcomes for active competency (Deduplicated)
   const learningOutcomes = useMemo(() => {
@@ -997,6 +1060,16 @@ export function HpcAssessmentForm({
     if (activeAreaId && next[activeAreaId]) {
       const cur: any = { ...next[activeAreaId] };
       if (activeBankCompCode) cur.competencyCode = activeBankCompCode;
+      if (!cur.activity1Title && bankData?.activities?.[0]) {
+        cur.activity1Title = bankData.activities[0].title;
+        cur.activity1Description = cur.activity1Description || bankData.activities[0].description;
+      }
+      if (
+        (!cur.assessmentQuestions || cur.assessmentQuestions.length === 0) &&
+        bankData?.activities?.[0]?.questions?.length
+      ) {
+        cur.assessmentQuestions = [...bankData.activities[0].questions];
+      }
       const selGoalIds = cur.selectedGoalIds || [];
       if (selGoalIds.length > 0 && availableGoals.length > 0) {
         const matchedGoals = availableGoals

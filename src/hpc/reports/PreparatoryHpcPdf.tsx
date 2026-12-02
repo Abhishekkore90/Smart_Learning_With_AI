@@ -67,7 +67,7 @@ function PrepPageShell({
 }) {
   return (
     <div
-      className={`pdf-page w-[794px] h-[1123px] max-h-[1123px] overflow-hidden px-10 pt-8 pb-6 mx-auto bg-gradient-to-b from-[#fffaf5] via-white to-[#fff8f2] border border-orange-200/80 shadow-md flex flex-col justify-between relative box-border text-xs font-sans text-slate-900 ${className}`}
+      className={`pdf-page w-[794px] h-[1123px] max-h-[1123px] overflow-hidden px-8 pt-6 pb-5 mx-auto bg-gradient-to-b from-[#fffaf5] via-white to-[#fff8f2] border border-orange-200/80 shadow-md flex flex-col justify-between relative box-border text-[13px] font-sans text-slate-900 ${className}`}
     >
       {/* Top-left subtle accent strip */}
       <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#d9651a] via-[#f08c3a] to-[#d9651a] pointer-events-none" />
@@ -154,7 +154,7 @@ function FourScaleCells({ selected }: { selected?: string }) {
                 </span>
               )}
             </div>
-            <span className={`text-[8.5px] mt-0.5 leading-none ${isSel ? "font-black text-[#b54809]" : "font-bold text-slate-700"}`}>
+            <span className={`text-[10px] mt-0.5 leading-tight ${isSel ? "font-black text-[#b54809]" : "font-bold text-slate-700"}`}>
               {c.label}
             </span>
           </div>
@@ -193,7 +193,7 @@ function ThreeScaleCells({ selected }: { selected?: string }) {
                 </span>
               )}
             </div>
-            <span className={`text-[9px] mt-0.5 ${isSel ? "font-black text-[#b54809]" : "font-semibold text-slate-700"}`}>
+            <span className={`text-[10.5px] mt-0.5 ${isSel ? "font-black text-[#b54809]" : "font-semibold text-slate-700"}`}>
               {o.label}
             </span>
           </div>
@@ -267,8 +267,20 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
     if (!s1) return s2;
     if (!s2) return s1;
 
-    const hasS1 = Boolean(s1.activity1Title || s1.selectedGoalIds?.length || s1.awarenessLevel);
-    const hasS2 = Boolean(s2.activity1Title || s2.selectedGoalIds?.length || s2.awarenessLevel);
+    const hasS1 = Boolean(
+      s1.activity1Title ||
+        s1.selectedGoalIds?.length ||
+        s1.selectedLearningOutcomes?.length ||
+        s1.assessmentQuestions?.some(Boolean) ||
+        s1.awarenessLevel
+    );
+    const hasS2 = Boolean(
+      s2.activity1Title ||
+        s2.selectedGoalIds?.length ||
+        s2.selectedLearningOutcomes?.length ||
+        s2.assessmentQuestions?.some(Boolean) ||
+        s2.awarenessLevel
+    );
     if (!hasS1) return s2;
     if (!hasS2) return s1;
 
@@ -278,6 +290,9 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       selectedGoalIds: Array.from(new Set([...(s1.selectedGoalIds || []), ...(s2.selectedGoalIds || [])])),
       selectedCompetencyIds: Array.from(
         new Set([...(s1.selectedCompetencyIds || []), ...(s2.selectedCompetencyIds || [])])
+      ),
+      selectedLearningOutcomes: Array.from(
+        new Set([...(s1.selectedLearningOutcomes || []), ...(s2.selectedLearningOutcomes || [])])
       ),
       activity1Title: s1.activity1Title || s2.activity1Title,
       activity1Description: s1.activity1Description || s2.activity1Description,
@@ -703,84 +718,31 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       </PrepPageShell>
 
       {/* =========================================================================
-          PAGE 4 (PDF Page 9 / पृष्ठ ५): भाग अ (३) — मला शाळेत कसे वाटते ?
+          PAGE 5: भाग अ (३) — मला शाळेत कसे वाटते ? + सहाध्यायी १
       ========================================================================= */}
       <PrepPageShell pageNo={5}>
         <div className="space-y-4">
-          <div className="text-center space-y-1.5">
-            <span className="inline-flex items-center gap-2 bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white px-7 py-1 rounded-full text-xs font-black shadow-xs">
-              भाग अ (३)
-            </span>
-            <h2 className="text-xl font-black text-[#c5530e]">मला शाळेत कसे वाटते ?</h2>
-          </div>
-          <div className="text-xs font-black text-[#d9651a]">
-            प्रत्येक वाक्यासाठी सर्वाधिक योग्य पर्यायाला गोल करा.
-          </div>
-
-          <table className="w-full border-collapse border border-[#d9651a] text-xs">
-            <tbody>
-              {PREP_SCHOOL_FEELINGS_QUESTIONS.map((q) => {
-                const selected = profile?.schoolFeelings?.[q.id] || "";
-                return (
-                  <tr key={q.id} className="border-b border-[#d9651a]">
-                    <td className="w-[54%] bg-[#fdece0] p-3 font-bold text-slate-900 border-r border-[#d9651a] leading-snug">
-                      {q.text}
-                    </td>
-                    <td className="w-[46%] bg-white p-1.5">
-                      <FourScaleCells selected={selected} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </PrepPageShell>
-
-      {/* =========================================================================
-          PAGES 5 & 6 (PDF Pages 10-11 / पृष्ठ ६-७): सहाध्यायी अभिप्राय (१ व २)
-      ========================================================================= */}
-      {[
-        { title: "सहाध्यायी १", data: profile?.peerFeedback1, pageNo: 6 },
-        { title: "सहाध्यायी २", data: profile?.peerFeedback2, pageNo: 7 },
-      ].map((peer) => (
-        <PrepPageShell key={peer.title} pageNo={peer.pageNo}>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b-2 border-[#d9651a]/30 pb-2">
-              <h2 className="text-xl font-black text-[#c5530e]">सहाध्यायी अभिप्राय</h2>
-              <span className="px-4 py-1 rounded-full bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white text-xs font-black shadow-xs">
-                {peer.title}
+          <div className="space-y-2.5">
+            <div className="text-center space-y-1">
+              <span className="inline-flex items-center gap-2 bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white px-7 py-1 rounded-full text-xs font-black shadow-xs">
+                भाग अ (३)
               </span>
+              <h2 className="text-lg font-black text-[#c5530e]">मला शाळेत कसे वाटते ?</h2>
             </div>
             <div className="text-xs font-black text-[#d9651a]">
               प्रत्येक वाक्यासाठी सर्वाधिक योग्य पर्यायाला गोल करा.
             </div>
 
-            <div className="flex items-center justify-between gap-6 text-xs font-bold text-slate-900">
-              <div className="flex items-center gap-2 flex-1">
-                <span className="whitespace-nowrap">माझे नाव :</span>
-                <span className="border-b border-black flex-1 min-h-[18px] px-1">
-                  {peer.data?.myName || ""}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 flex-1">
-                <span className="whitespace-nowrap">माझ्या मित्र/मैत्रिणीचे नाव :</span>
-                <span className="border-b border-black flex-1 min-h-[18px] px-1">
-                  {peer.data?.friendName || studentName}
-                </span>
-              </div>
-            </div>
-
             <table className="w-full border-collapse border border-[#d9651a] text-xs">
               <tbody>
-                {PREP_PEER_FEEDBACK_QUESTIONS.map((q) => {
-                  const selected = peer.data?.answers?.[q.id] || "";
+                {PREP_SCHOOL_FEELINGS_QUESTIONS.map((q) => {
+                  const selected = profile?.schoolFeelings?.[q.id] || "";
                   return (
                     <tr key={q.id} className="border-b border-[#d9651a]">
-                      <td className="w-[54%] bg-[#fdece0] p-3 font-bold text-slate-900 border-r border-[#d9651a] leading-snug">
+                      <td className="w-[54%] bg-[#fdece0] p-1.5 font-bold text-slate-900 border-r border-[#d9651a] leading-snug">
                         {q.text}
                       </td>
-                      <td className="w-[46%] bg-white p-1.5">
+                      <td className="w-[46%] bg-white p-1">
                         <FourScaleCells selected={selected} />
                       </td>
                     </tr>
@@ -789,87 +751,41 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
               </tbody>
             </table>
           </div>
-        </PrepPageShell>
-      ))}
 
-      {/* =========================================================================
-          PAGE 7 (PDF Page 12 / पृष्ठ ८): तुमचे मूल महत्त्वाचे आहे ! (Resources + Q1-Q5)
-      ========================================================================= */}
-      <PrepPageShell pageNo={8}>
-        <div className="space-y-4">
-          <div className="text-center">
-            <span className="inline-flex items-center gap-2 bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white px-7 py-1.5 rounded-full text-lg font-black shadow-xs">
-              तुमचे मूल महत्त्वाचे आहे !
-            </span>
-          </div>
-
-          <div className="space-y-2">
-            <div className="text-xs font-black text-[#d9651a]">
-              तुमच्या मुलासाठी घरी उपलब्ध असलेल्या साधनांवर खूण (✓) करा.
-            </div>
-            <div className="grid grid-cols-9 gap-1.5">
-              {PREP_HOME_RESOURCES.map((res) => {
-                const checked = (profile?.homeResources || []).includes(res.id);
-                const iconMap: Record<string, string> = {
-                  books: "📚",
-                  newspaper: "📰",
-                  toys_sports: "⚽",
-                  phone_computer: "💻",
-                  internet: "🌐",
-                  radio: "📻",
-                  broadcast: "📣",
-                  tv: "📺",
-                  cwsn_tools: "🖐️",
-                };
-                return (
-                  <div key={res.id} className="flex flex-col items-center text-center gap-1">
-                    <div
-                      className={`w-full h-12 rounded-xl border flex items-center justify-center text-xl shadow-2xs ${
-                        checked
-                          ? "border-[#d9651a] bg-gradient-to-b from-[#fff3e6] to-[#fde4cc]"
-                          : "border-[#d9651a]/60 bg-[#fffaf5]"
-                      }`}
-                    >
-                      {iconMap[res.id] || "📦"}
-                    </div>
-                    <span className="text-[8px] font-bold text-slate-800 leading-tight min-h-[22px] flex items-center">
-                      {res.label}
-                    </span>
-                    <span
-                      className={`size-4 rounded border inline-flex items-center justify-center text-[10px] font-black ${
-                        checked
-                          ? "border-[#d9651a] bg-[#d9651a] text-white"
-                          : "border-slate-600 bg-white text-transparent"
-                      }`}
-                    >
-                      {checked ? "✓" : ""}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-800 pt-1">
-              <span>इतर काही (कृपया नमूद करा) :</span>
-              <span className="border-b border-black flex-1 min-h-[18px] px-1">
-                {profile?.homeResourcesOther || ""}
+          {/* सहाध्यायी अभिप्राय — सहाध्यायी १ */}
+          <div className="space-y-2 pt-2 border-t-2 border-dashed border-[#d9651a]/30">
+            <div className="flex items-center justify-between border-b border-[#d9651a]/30 pb-1.5">
+              <h2 className="text-lg font-black text-[#c5530e]">सहाध्यायी अभिप्राय</h2>
+              <span className="px-4 py-0.5 rounded-full bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white text-xs font-black shadow-xs">
+                सहाध्यायी १
               </span>
             </div>
-          </div>
-
-          <div className="space-y-2 pt-1">
-            <h3 className="text-center text-base font-black text-[#d9651a]">
-              मला तुमच्या मुलाला अधिक चांगले कसे जाणून घेता येईल ?
-            </h3>
             <div className="text-xs font-black text-[#d9651a]">
-              प्रत्येक विधानासाठी सर्वाधिक योग्य पर्यायाला गोल करा.
+              प्रत्येक वाक्यासाठी सर्वाधिक योग्य पर्यायाला गोल करा.
             </div>
+
+            <div className="flex items-center justify-between gap-5 text-xs font-bold text-slate-900">
+              <div className="flex items-center gap-2 flex-1">
+                <span className="whitespace-nowrap">माझे नाव :</span>
+                <span className="border-b border-black flex-1 min-h-[16px] px-1">
+                  {profile?.peerFeedback1?.myName || ""}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-1">
+                <span className="whitespace-nowrap">माझ्या मित्र/मैत्रिणीचे नाव :</span>
+                <span className="border-b border-black flex-1 min-h-[16px] px-1">
+                  {profile?.peerFeedback1?.friendName || studentName}
+                </span>
+              </div>
+            </div>
+
             <table className="w-full border-collapse border border-[#d9651a] text-xs">
               <tbody>
-                {PREP_PARENT_CHILD_QUESTIONS.slice(0, 5).map((q) => {
-                  const selected = profile?.parentChildQuestions?.[q.id] || "";
+                {PREP_PEER_FEEDBACK_QUESTIONS.map((q) => {
+                  const selected = profile?.peerFeedback1?.answers?.[q.id] || "";
                   return (
                     <tr key={q.id} className="border-b border-[#d9651a]">
-                      <td className="w-[54%] bg-[#fdece0] p-2.5 font-bold text-slate-900 border-r border-[#d9651a] leading-snug">
+                      <td className="w-[54%] bg-[#fdece0] p-1.5 font-bold text-slate-900 border-r border-[#d9651a] leading-snug">
                         {q.text}
                       </td>
                       <td className="w-[46%] bg-white p-1">
@@ -885,17 +801,155 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       </PrepPageShell>
 
       {/* =========================================================================
-          PAGE 8 (PDF Page 13 / पृष्ठ ९): पालक अभिप्राय Q6-Q11 + साहाय्याची गरज
+          PAGE 6: सहाध्यायी २ + तुमचे मूल महत्त्वाचे आहे ! (Resources + Q1-Q3)
       ========================================================================= */}
-      <PrepPageShell pageNo={9}>
-        <div className="space-y-5">
+      <PrepPageShell pageNo={6}>
+        <div className="space-y-3">
+          {/* सहाध्यायी अभिप्राय — सहाध्यायी २ */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between border-b border-[#d9651a]/30 pb-1.5">
+              <h2 className="text-lg font-black text-[#c5530e]">सहाध्यायी अभिप्राय</h2>
+              <span className="px-4 py-0.5 rounded-full bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white text-xs font-black shadow-xs">
+                सहाध्यायी २
+              </span>
+            </div>
+            <div className="text-xs font-black text-[#d9651a]">
+              प्रत्येक वाक्यासाठी सर्वाधिक योग्य पर्यायाला गोल करा.
+            </div>
+
+            <div className="flex items-center justify-between gap-5 text-xs font-bold text-slate-900">
+              <div className="flex items-center gap-2 flex-1">
+                <span className="whitespace-nowrap">माझे नाव :</span>
+                <span className="border-b border-black flex-1 min-h-[16px] px-1">
+                  {profile?.peerFeedback2?.myName || ""}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-1">
+                <span className="whitespace-nowrap">माझ्या मित्र/मैत्रिणीचे नाव :</span>
+                <span className="border-b border-black flex-1 min-h-[16px] px-1">
+                  {profile?.peerFeedback2?.friendName || studentName}
+                </span>
+              </div>
+            </div>
+
+            <table className="w-full border-collapse border border-[#d9651a] text-xs">
+              <tbody>
+                {PREP_PEER_FEEDBACK_QUESTIONS.map((q) => {
+                  const selected = profile?.peerFeedback2?.answers?.[q.id] || "";
+                  return (
+                    <tr key={q.id} className="border-b border-[#d9651a]">
+                      <td className="w-[54%] bg-[#fdece0] p-1.5 font-bold text-slate-900 border-r border-[#d9651a] leading-snug">
+                        {q.text}
+                      </td>
+                      <td className="w-[46%] bg-white p-1">
+                        <FourScaleCells selected={selected} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* तुमचे मूल महत्त्वाचे आहे ! */}
+          <div className="space-y-2 pt-2 border-t-2 border-dashed border-[#d9651a]/30">
+            <div className="text-center">
+              <span className="inline-flex items-center gap-2 bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white px-6 py-1 rounded-full text-sm font-black shadow-xs">
+                तुमचे मूल महत्त्वाचे आहे !
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-xs font-black text-[#d9651a]">
+                तुमच्या मुलासाठी घरी उपलब्ध असलेल्या साधनांवर खूण (✓) करा.
+              </div>
+              <div className="grid grid-cols-9 gap-1.5">
+                {PREP_HOME_RESOURCES.map((res) => {
+                  const checked = (profile?.homeResources || []).includes(res.id);
+                  const iconMap: Record<string, string> = {
+                    books: "📚",
+                    newspaper: "📰",
+                    toys_sports: "⚽",
+                    phone_computer: "💻",
+                    internet: "🌐",
+                    radio: "📻",
+                    broadcast: "📣",
+                    tv: "📺",
+                    cwsn_tools: "🖐️",
+                  };
+                  return (
+                    <div key={res.id} className="flex flex-col items-center text-center gap-0.5">
+                      <div
+                        className={`w-full h-9 rounded-lg border flex items-center justify-center text-lg shadow-2xs ${
+                          checked
+                            ? "border-[#d9651a] bg-gradient-to-b from-[#fff3e6] to-[#fde4cc]"
+                            : "border-[#d9651a]/60 bg-[#fffaf5]"
+                        }`}
+                      >
+                        {iconMap[res.id] || "📦"}
+                      </div>
+                      <span className="text-[9px] font-bold text-slate-800 leading-tight min-h-[20px] flex items-center">
+                        {res.label}
+                      </span>
+                      <span
+                        className={`size-3.5 rounded border inline-flex items-center justify-center text-[9px] font-black ${
+                          checked
+                            ? "border-[#d9651a] bg-[#d9651a] text-white"
+                            : "border-slate-600 bg-white text-transparent"
+                        }`}
+                      >
+                        {checked ? "✓" : ""}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-800 pt-0.5">
+                <span>इतर काही (कृपया नमूद करा) :</span>
+                <span className="border-b border-black flex-1 min-h-[16px] px-1">
+                  {profile?.homeResourcesOther || ""}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-1">
+              <h3 className="text-center text-sm font-black text-[#d9651a]">
+                मला तुमच्या मुलाला अधिक चांगले कसे जाणून घेता येईल ?
+              </h3>
+              <table className="w-full border-collapse border border-[#d9651a] text-xs">
+                <tbody>
+                  {PREP_PARENT_CHILD_QUESTIONS.slice(0, 3).map((q) => {
+                    const selected = profile?.parentChildQuestions?.[q.id] || "";
+                    return (
+                      <tr key={q.id} className="border-b border-[#d9651a]">
+                        <td className="w-[54%] bg-[#fdece0] p-1.5 font-bold text-slate-900 border-r border-[#d9651a] leading-snug">
+                          {q.text}
+                        </td>
+                        <td className="w-[46%] bg-white p-1">
+                          <FourScaleCells selected={selected} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </PrepPageShell>
+
+      {/* =========================================================================
+          PAGE 7: पालक अभिप्राय Q4-Q11 + साहाय्याची गरज
+      ========================================================================= */}
+      <PrepPageShell pageNo={7}>
+        <div className="space-y-3.5">
           <table className="w-full border-collapse border border-[#d9651a] text-xs">
             <tbody>
-              {PREP_PARENT_CHILD_QUESTIONS.slice(5).map((q) => {
+              {PREP_PARENT_CHILD_QUESTIONS.slice(3).map((q) => {
                 const selected = profile?.parentChildQuestions?.[q.id] || "";
                 return (
                   <tr key={q.id} className="border-b border-[#d9651a]">
-                    <td className="w-[54%] bg-[#fdece0] p-2.5 font-bold text-slate-900 border-r border-[#d9651a] leading-snug">
+                    <td className="w-[54%] bg-[#fdece0] p-1.5 font-bold text-slate-900 border-r border-[#d9651a] leading-snug">
                       {q.text}
                     </td>
                     <td className="w-[46%] bg-white p-1">
@@ -912,7 +966,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
             <div className="bg-[#d9651a] text-white font-black text-center py-2 text-sm">
               माझ्या मुलाला यामध्ये साहाय्याची गरज आहे…
             </div>
-            <div className="bg-[#fffaf5] p-4 grid grid-cols-2 gap-x-6 gap-y-3 text-xs font-bold text-slate-900">
+            <div className="bg-[#fffaf5] p-3.5 grid grid-cols-2 gap-x-6 gap-y-2.5 text-xs font-bold text-slate-900">
               {PREP_CHILD_HELP_AREAS.map((area) => {
                 const checked = (profile?.childNeedsHelpIn || []).includes(area.id);
                 return (
@@ -942,7 +996,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
           PAGES 9–26 (PDF Pages 14–31 / पृष्ठ १०–२७): भाग ब — 6 Subjects × 3 Pages
       ========================================================================= */}
       {PREPARATORY_AREAS.map((area, areaIdx) => {
-        const basePage = 10 + areaIdx * 3;
+        const basePage = 8 + areaIdx * 2;
         const data = getAreaData(area.id);
         const tpl = PREP_SUBJECT_TEMPLATES[area.id] || PREP_SUBJECT_TEMPLATES.prep_r1;
         const isArtsOrPe = area.id === "prep_arts" || area.id === "prep_pe";
@@ -957,10 +1011,36 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
           (data?.selectedGoalIds || []).map(resolveGoalLabel).filter(Boolean).join("\n") || "-";
         const compsText =
           (data?.selectedCompetencyIds || []).map(resolveCompLabel).filter(Boolean).join("\n") || "-";
-        const loText = data?.activity1Outcome || "-";
-        const activityText = [data?.activity1Title, data?.activity1Description].filter(Boolean).join("\n") || "-";
+        const fallbackAct =
+          (!data?.activity1Title || !(data?.assessmentQuestions || []).some(Boolean)) &&
+          (data?.selectedCompetencyIds || []).length > 0
+            ? stageActivities.find((a) => {
+                const aComp = (a.competencyCode || "").replace(/^CUSTOM[-_]/i, "").trim().toLowerCase();
+                const matchesComp = (data?.selectedCompetencyIds || []).some(
+                  (cid) => cid.replace(/^CUSTOM[-_]/i, "").replace(/^(1st|2nd|3rd|4th|5th|6th|7th|8th)[-_]/i, "").trim().toLowerCase() === aComp
+                );
+                const matchesClass = !a.classId || a.classId === "all" || a.classId === student?.class;
+                return matchesComp && matchesClass;
+              })
+            : undefined;
+
+        const loText =
+          [...(data?.selectedLearningOutcomes || []), data?.activity1Outcome]
+            .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+            .join("\n") || "-";
+        const activityText =
+          [
+            data?.activity1Title || fallbackAct?.activityTitle,
+            data?.activity1Description || fallbackAct?.activityDescription,
+          ]
+            .filter(Boolean)
+            .join("\n") || "-";
+        const effectiveQuestions =
+          (data?.assessmentQuestions || []).filter(Boolean).length > 0
+            ? (data?.assessmentQuestions || []).filter(Boolean)
+            : (fallbackAct?.questions || []).filter(Boolean);
         const assessmentText =
-          [...(data?.assessmentQuestions || []).filter(Boolean), data?.assessmentEvidence].filter(Boolean).join("\n") || "-";
+          [...effectiveQuestions, data?.assessmentEvidence].filter(Boolean).join("\n") || "-";
 
         const findRubricDesc = (dimKey: "awareness" | "sensitivity" | "creativity", lvl: "beginner" | "proficient" | "advanced") => {
           const customDesc = data?.rubricDescriptions?.[dimKey]?.[lvl];
@@ -1001,7 +1081,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                 )}
 
                 <div>
-                  <table className="w-full border-collapse border border-[#d9651a] text-[11px]">
+                  <table className="w-full border-collapse border border-[#d9651a] text-xs">
                     <thead>
                       <tr>
                         <th
@@ -1015,56 +1095,56 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                     </thead>
                     <tbody>
                       <tr>
-                        <td className="w-[28%] bg-[#fdece0] border border-[#d9651a] p-2 font-black align-top">विषय</td>
-                        <td className="bg-[#fdece0] border border-[#d9651a] p-2 font-black whitespace-pre-line">
+                        <td className="w-[28%] bg-[#fdece0] border border-[#d9651a] p-1.5 font-black align-top">विषय</td>
+                        <td className="bg-[#fdece0] border border-[#d9651a] p-1.5 font-black whitespace-pre-line">
                           {subjectTitle}
                         </td>
                       </tr>
                       <tr>
-                        <td className="bg-[#fdece0] border border-[#d9651a] p-2 font-black align-top">
+                        <td className="bg-[#fdece0] border border-[#d9651a] p-1.5 font-black align-top">
                           <div>अभ्यासक्रमाची ध्येये</div>
-                          <div className="text-[9.5px] font-semibold italic">(एक किंवा अधिक निवडता येतील)</div>
+                          <div className="text-[10.5px] font-semibold italic">(एक किंवा अधिक निवडता येतील)</div>
                         </td>
-                        <td className="bg-white border border-[#d9651a] p-2 min-h-[38px] font-semibold whitespace-pre-line">
+                        <td className="bg-white border border-[#d9651a] p-1.5 min-h-[34px] font-semibold whitespace-pre-line leading-snug">
                           {goalsText}
                         </td>
                       </tr>
                       <tr>
-                        <td className="bg-[#fdece0] border border-[#d9651a] p-2 font-black align-top">
+                        <td className="bg-[#fdece0] border border-[#d9651a] p-1.5 font-black align-top">
                           <div>क्षमता</div>
-                          <div className="text-[9.5px] font-semibold italic">(एक किंवा अधिक निवडता येतील)</div>
+                          <div className="text-[10.5px] font-semibold italic">(एक किंवा अधिक निवडता येतील)</div>
                         </td>
-                        <td className="bg-white border border-[#d9651a] p-2 min-h-[38px] font-semibold whitespace-pre-line">
+                        <td className="bg-white border border-[#d9651a] p-1.5 min-h-[34px] font-semibold whitespace-pre-line leading-snug">
                           {compsText}
                         </td>
                       </tr>
                       <tr>
-                        <td className="bg-[#fdece0] border border-[#d9651a] p-2 font-black align-top">अध्ययन निष्पत्ती</td>
-                        <td className="bg-white border border-[#d9651a] p-2 min-h-[42px] font-semibold whitespace-pre-line">
+                        <td className="bg-[#fdece0] border border-[#d9651a] p-1.5 font-black align-top">अध्ययन निष्पत्ती</td>
+                        <td className="bg-white border border-[#d9651a] p-1.5 min-h-[38px] font-semibold whitespace-pre-line leading-snug">
                           {loText}
                         </td>
                       </tr>
                       <tr>
-                        <td className="bg-[#fdece0] border border-[#d9651a] p-2 font-black align-top">उपक्रम</td>
-                        <td className="bg-white border border-[#d9651a] p-2 h-28 align-top font-semibold whitespace-pre-line overflow-hidden">
+                        <td className="bg-[#fdece0] border border-[#d9651a] p-1.5 font-black align-top">उपक्रम</td>
+                        <td className="bg-white border border-[#d9651a] p-1.5 min-h-[76px] align-top font-semibold whitespace-pre-line leading-snug">
                           {activityText}
                         </td>
                       </tr>
                       <tr>
-                        <td className="bg-[#fdece0] border border-[#d9651a] p-2 font-black align-top">मूल्यमापन</td>
-                        <td className="bg-white border border-[#d9651a] p-2 h-28 align-top font-semibold whitespace-pre-line overflow-hidden">
+                        <td className="bg-[#fdece0] border border-[#d9651a] p-1.5 font-black align-top">मूल्यमापन</td>
+                        <td className="bg-white border border-[#d9651a] p-1.5 min-h-[76px] align-top font-semibold whitespace-pre-line leading-snug">
                           {assessmentText}
                         </td>
                       </tr>
                     </tbody>
                   </table>
-                  <p className="text-[9.5px] font-bold text-slate-800 mt-1">
+                  <p className="text-[10.5px] font-bold text-slate-800 mt-1">
                     टीप : शिक्षकाने संबंधित स्तरासाठी नमूद केलेली अभ्यासक्रमाची क्षेत्रे, अभ्यासक्रमाची ध्येये, क्षमता व अध्ययन निष्पत्ती यांची दखल घेणे आवश्यक आहे.
                   </p>
                 </div>
 
                 <div>
-                  <table className="w-full border-collapse border border-[#d9651a] text-[10.5px]">
+                  <table className="w-full border-collapse border border-[#d9651a] text-[11.5px]">
                     <thead>
                       <tr>
                         <th
@@ -1094,7 +1174,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                               return (
                                 <td
                                   key={lvl}
-                                  className={`border border-[#d9651a] p-2 align-top text-[10px] leading-snug ${
+                                  className={`border border-[#d9651a] p-1.5 align-top text-[11px] leading-snug ${
                                     active ? "bg-amber-50 font-bold text-slate-900" : "bg-white text-slate-700"
                                   }`}
                                 >
@@ -1120,9 +1200,9 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
               </div>
             </PrepPageShell>
 
-            {/* Subject Page 2: शिक्षकांचा अभिप्राय + निरीक्षण नोंदी + आव्हाने व उपाय */}
+            {/* Subject Page 2: शिक्षकांचा अभिप्राय + निरीक्षण नोंदी + आव्हाने व उपाय + स्वयं-मूल्यमापन */}
             <PrepPageShell pageNo={basePage + 1}>
-              <div className="space-y-5">
+              <div className="space-y-3">
                 <div>
                   <table className="w-full border-collapse border border-[#d9651a] text-xs">
                     <thead>
@@ -1130,13 +1210,13 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                         <th
                           colSpan={4}
                           style={{ backgroundColor: "#d9651a", color: "#ffffff" }}
-                          className="bg-[#d9651a] text-white font-black text-center py-1.5 text-sm"
+                          className="bg-[#d9651a] text-white font-black text-center py-1 text-sm"
                         >
                           शिक्षकांचा अभिप्राय
                         </th>
                       </tr>
                       <tr className="bg-[#f3a86b] text-slate-900 font-black text-center">
-                        <th rowSpan={2} style={{ backgroundColor: "#f3a86b", color: "#0f172a" }} className="border border-[#d9651a] py-1.5 px-2 w-[25%]">क्षमता</th>
+                        <th rowSpan={2} style={{ backgroundColor: "#f3a86b", color: "#0f172a" }} className="border border-[#d9651a] py-1 px-2 w-[25%]">क्षमता</th>
                         <th colSpan={3} style={{ backgroundColor: "#f3a86b", color: "#0f172a" }} className="border border-[#d9651a] py-1 px-2">मुख्य कामगिरी स्तर वर्णके</th>
                       </tr>
                       <tr className="bg-[#fdece0] text-slate-900 font-black text-center">
@@ -1150,9 +1230,9 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                         const sel = data?.[d.field] || "";
                         return (
                           <tr key={d.key}>
-                            <td className="bg-[#fdece0] border border-[#d9651a] p-2.5 font-black">{d.label}</td>
+                            <td className="bg-[#fdece0] border border-[#d9651a] p-1.5 font-black">{d.label}</td>
                             {(["beginner", "proficient", "advanced"] as const).map((lvl) => (
-                              <td key={lvl} className="bg-white border border-[#d9651a] p-2.5 text-center font-black text-sm text-[#d9651a]">
+                              <td key={lvl} className="bg-white border border-[#d9651a] p-1.5 text-center font-black text-sm text-[#d9651a]">
                                 {sel === lvl ? "✔" : ""}
                               </td>
                             ))}
@@ -1161,16 +1241,16 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                       })}
                     </tbody>
                   </table>
-                  <p className="text-[9.5px] font-bold text-slate-800 mt-1">
+                  <p className="text-[10px] font-bold text-slate-800 mt-0.5">
                     *प्रत्येक क्षमतेचा कामगिरी स्तर दर्शवण्यासाठी (✔) खूण करा.
                   </p>
                 </div>
 
                 {/* निरीक्षण नोंदी */}
                 <div className="border border-[#d9651a]">
-                  <div className="bg-[#d9651a] text-white font-black px-3 py-1.5 text-xs">निरीक्षण नोंदी</div>
-                  <div className="bg-white p-3 h-72 text-xs font-medium text-slate-800 whitespace-pre-line overflow-hidden">
-                    {data?.threeSixty?.teacherRemarks?.observation || ""}
+                  <div className="bg-[#d9651a] text-white font-black px-3 py-1 text-xs">निरीक्षण नोंदी</div>
+                  <div className="bg-white p-2 min-h-[54px] text-xs font-medium text-slate-800 whitespace-pre-line leading-snug">
+                    {data?.threeSixty?.teacherRemarks?.observation || "-"}
                   </div>
                 </div>
 
@@ -1181,53 +1261,48 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                       <th
                         colSpan={2}
                         style={{ backgroundColor: "#d9651a", color: "#ffffff" }}
-                        className="bg-[#d9651a] text-white font-black text-left px-3 py-1.5 text-xs"
+                        className="bg-[#d9651a] text-white font-black text-left px-3 py-1 text-xs"
                       >
                         विद्यार्थ्याने कशी कामगिरी केली याचा विचार करा (शिक्षकांसाठी)
                       </th>
                     </tr>
                     <tr className="bg-[#fff7f0] text-slate-900 font-black">
-                      <th style={{ backgroundColor: "#fff7f0", color: "#0f172a" }} className="border border-[#d9651a] px-3 py-1.5 text-left w-1/2">
+                      <th style={{ backgroundColor: "#fff7f0", color: "#0f172a" }} className="border border-[#d9651a] px-2.5 py-1 text-left w-1/2">
                         विद्यार्थ्याला कोणती आव्हाने आली ?
                       </th>
-                      <th style={{ backgroundColor: "#fff7f0", color: "#0f172a" }} className="border border-[#d9651a] px-3 py-1.5 text-left w-1/2">
+                      <th style={{ backgroundColor: "#fff7f0", color: "#0f172a" }} className="border border-[#d9651a] px-2.5 py-1 text-left w-1/2">
                         ती आव्हाने कशी दूर केली गेली ?
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td className="border border-[#d9651a] p-3 h-48 align-top bg-white text-xs font-medium text-slate-800 whitespace-pre-line">
-                        {data?.teacherChallenges || ""}
+                      <td className="border border-[#d9651a] p-2 min-h-[50px] align-top bg-white text-xs font-medium text-slate-800 whitespace-pre-line leading-snug">
+                        {data?.teacherChallenges || "-"}
                       </td>
-                      <td className="border border-[#d9651a] p-3 h-48 align-top bg-white text-xs font-medium text-slate-800 whitespace-pre-line">
-                        {data?.teacherChallengesResolved || ""}
+                      <td className="border border-[#d9651a] p-2 min-h-[50px] align-top bg-white text-xs font-medium text-slate-800 whitespace-pre-line leading-snug">
+                        {data?.teacherChallengesResolved || "-"}
                       </td>
                     </tr>
                   </tbody>
                 </table>
-              </div>
-            </PrepPageShell>
 
-            {/* Subject Page 3: स्वयं-मूल्यमापन (8 विधाने) */}
-            <PrepPageShell pageNo={basePage + 2}>
-              <div className="border border-[#d9651a]">
-                <div className="bg-[#d9651a] text-white font-black px-3 py-2 text-sm">स्वयं-मूल्यमापन</div>
-                <div className="p-3 bg-white space-y-1 border-b border-[#d9651a]">
-                  <div className="text-xs font-semibold text-slate-800">
-                    तुम्ही नुकत्याच पूर्ण केलेल्या उपक्रमाबद्दल पुढील प्रश्नांची उत्तरे द्या.
+                {/* स्वयं-मूल्यमापन (8 विधाने) */}
+                <div className="border border-[#d9651a]">
+                  <div className="bg-[#d9651a] text-white font-black px-3 py-1 text-xs flex items-center justify-between">
+                    <span>स्वयं-मूल्यमापन</span>
+                    <span className="text-[10px] font-semibold">प्रत्येक विधानासाठी इमोजीला रंग भरा</span>
                   </div>
-                  <div className="text-xs font-black text-slate-900">प्रत्येक विधानासाठी इमोजीला रंग भरा.</div>
-                </div>
-                <div className="divide-y divide-[#d9651a]">
-                  {PREP_SELF_ASSESSMENT_QUESTIONS.map((q) => (
-                    <div key={q.id} className="grid grid-cols-12 items-center bg-white py-3.5 px-3">
-                      <div className="col-span-7 text-xs font-semibold text-slate-900 pr-3">{q.text}</div>
-                      <div className="col-span-5">
-                        <ThreeScaleCells selected={data?.prepSelfAssessment?.[q.id]} />
+                  <div className="divide-y divide-[#d9651a]">
+                    {PREP_SELF_ASSESSMENT_QUESTIONS.map((q) => (
+                      <div key={q.id} className="grid grid-cols-12 items-center bg-white py-1.5 px-2.5">
+                        <div className="col-span-7 text-xs font-semibold text-slate-900 pr-2 leading-snug">{q.text}</div>
+                        <div className="col-span-5">
+                          <ThreeScaleCells selected={data?.prepSelfAssessment?.[q.id]} />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
             </PrepPageShell>
@@ -1238,7 +1313,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       {/* =========================================================================
           PAGES 27–28 (PDF Pages 32–33 / पृष्ठ २८–२९): भाग क — शैक्षणिक वर्षाचा सारांश
       ========================================================================= */}
-      <PrepPageShell pageNo={28}>
+      <PrepPageShell pageNo={20}>
         <div className="space-y-4">
           <div className="text-center space-y-1.5">
             <span className="inline-flex items-center gap-2 bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white px-7 py-1 rounded-full text-sm font-black shadow-xs">
@@ -1256,7 +1331,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
         </div>
       </PrepPageShell>
 
-      <PrepPageShell pageNo={29}>
+      <PrepPageShell pageNo={21}>
         <div className="space-y-5">
           {renderPartKSubjectBlock("prep_evs", "आपल्या भोवतालचे जग", annualSummary?.areaSummaries?.prep_evs)}
           {renderPartKSubjectBlock("prep_arts", "कला शिक्षण", annualSummary?.areaSummaries?.prep_arts)}
@@ -1267,9 +1342,9 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       {/* =========================================================================
           PAGE 29 (PDF Page 34 / पृष्ठ ३०): एकूण
       ========================================================================= */}
-      <PrepPageShell pageNo={30}>
+      <PrepPageShell pageNo={22}>
         <div className="space-y-5">
-          <table className="w-full border-collapse border border-[#d9651a] text-[11px]">
+          <table className="w-full border-collapse border border-[#d9651a] text-xs">
             <thead>
               <tr>
                 <th
@@ -1351,7 +1426,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       {/* =========================================================================
           PAGE 30 (PDF Page 35 / पृष्ठ ३१): HPC द्वारे मिळवलेले श्रेयांक + इयत्ता ३ वी
       ========================================================================= */}
-      <PrepPageShell pageNo={31}>
+      <PrepPageShell pageNo={23}>
         <div className="space-y-6">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -1360,7 +1435,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
               </span>
               <span className="text-[10px] font-bold text-slate-600">राष्ट्रीय श्रेयांक आराखडा (NCrF)</span>
             </div>
-            <table className="w-full border-collapse border border-[#d9651a] text-[10.5px] text-center">
+            <table className="w-full border-collapse border border-[#d9651a] text-[11.5px] text-center">
               <thead>
                 <tr className="bg-[#d9651a] text-white font-black">
                   <th style={{ backgroundColor: "#d9651a", color: "#ffffff" }} className="border border-[#d9651a] p-2">टप्पा / गट / शैक्षणिक कार्यक्रम</th>
@@ -1413,7 +1488,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       {/* =========================================================================
           PAGE 31 (PDF Page 36 / पृष्ठ ३२): इयत्ता ४ वी व इयत्ता ५ वी श्रेयांक
       ========================================================================= */}
-      <PrepPageShell pageNo={32}>
+      <PrepPageShell pageNo={24}>
         <div className="space-y-8">
           {renderCreditTable("4th", isClass4)}
           {renderCreditTable("5th", isClass5)}

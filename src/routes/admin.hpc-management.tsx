@@ -1124,24 +1124,32 @@ function AdminHpcManagementPage() {
     setParsedCompetencies([]);
 
     const reader = new FileReader();
+    reader.onerror = () => {
+      toast.error("फाईल वाचताना त्रुटी आली.");
+      setIsParsing(false);
+    };
     reader.onload = (evt) => {
-      try {
-        const arrayBuffer = evt.target?.result as ArrayBuffer;
-        // Using array buffer with cellDates & UTF-8 preservation
-        const wb = XLSX.read(arrayBuffer, { type: "array", cellDates: true });
-        setWorkbook(wb);
-        setSheetNames(wb.SheetNames);
-        setPreviewSheetFilter("all");
+      const arrayBuffer = evt.target?.result as ArrayBuffer;
+      // Yield briefly so the loading popup paints before synchronous Excel parsing
+      setTimeout(() => {
+        try {
+          // Using array buffer with cellDates & UTF-8 preservation
+          const wb = XLSX.read(arrayBuffer, { type: "array", cellDates: true });
+          setWorkbook(wb);
+          setSheetNames(wb.SheetNames);
+          setPreviewSheetFilter("all");
 
-        // Auto parse entire workbook across all sheets
-        parseEntireWorkbook(wb);
-      } catch (err: any) {
-        toast.error("एक्सेल फाईल वाचताना त्रुटी: " + err.message);
-      } finally {
-        setIsParsing(false);
-      }
+          // Auto parse entire workbook across all sheets
+          parseEntireWorkbook(wb);
+        } catch (err: any) {
+          toast.error("एक्सेल फाईल वाचताना त्रुटी: " + err.message);
+        } finally {
+          setIsParsing(false);
+        }
+      }, 50);
     };
     reader.readAsArrayBuffer(file);
+    e.target.value = "";
   };
 
   const GOAL_TO_AREA_MAP: Record<string, string> = {
@@ -1335,8 +1343,9 @@ function AdminHpcManagementPage() {
         if (
           currCompCode.startsWith("L1") || currCompCode.startsWith("L2") ||
           currCompCode.startsWith("MC") || currCompCode.startsWith("TWC") ||
-          currCompCode.startsWith("VA") || currGoalCode.startsWith("L1")
-        ) return selectedUploadStage || "preparatory";
+          currCompCode.startsWith("VA") || currGoalCode.startsWith("L1") ||
+          currGoalCode.startsWith("L2") || currGoalCode.startsWith("MCG")
+        ) return "preparatory";
         return selectedUploadStage || selectedStage;
       };
 
@@ -1481,7 +1490,10 @@ function AdminHpcManagementPage() {
           }
 
           if (currCompCode) {
-            const cId = `CUSTOM-${currCompCode}`;
+            const cId =
+              selectedUploadClass !== "all"
+                ? `CUSTOM-${selectedUploadClass}-${currCompCode}`
+                : `CUSTOM-${currCompCode}`;
             if (!compsMap.has(cId)) {
               compsMap.set(cId, {
                 id: cId,
@@ -2141,54 +2153,129 @@ function AdminHpcManagementPage() {
 
       updateProgress();
 
-      // Upload collections sequentially so Firestore WebChannel is never saturated;
-      // each collection internally uses controlled 2-worker parallel batches of 150-250 docs.
-      if (parsedGoals.length > 0 || parsedCompetencies.length > 0) {
-        await bulkUploadHpcGoalsAndCompetencies(parsedGoals, parsedCompetencies, (curr) => {
+      // Ensure records reflect the currently selected Upload Stage & Class even if changed after file parse
+      const targetStage: HpcStageId =
+        selectedUploadClass === "1st" || selectedUploadClass === "2nd"
+          ? "foundational"
+          : selectedUploadClass === "3rd" || selectedUploadClass === "4th" || selectedUploadClass === "5th"
+          ? "preparatory"
+          : selectedUploadClass === "6th" || selectedUploadClass === "7th" || selectedUploadClass === "8th"
+          ? "middle"
+          : selectedUploadStage;
+      const targetClassId = selectedUploadClass !== "all" ? selectedUploadClass : undefined;
+
+      const goalsToSave = parsedGoals.map((g) => ({
+        ...g,
+        stageId: targetClassId ? targetStage : g.stageId || targetStage,
+      }));
+      const compsToSave = parsedCompetencies.map((c) => ({
+        ...c,
+        stageId: targetClassId ? targetStage : c.stageId || targetStage,
+        applicableClassIds: targetClassId ? [targetClassId] : c.applicableClassIds,
+      }));
+      const remarksToSave = parsedRemarks.map((r) => ({
+        ...r,
+        stageId: targetClassId ? targetStage : r.stageId || targetStage,
+        ...(targetClassId ? { classId: targetClassId } : {}),
+      }));
+      const activitiesToSave = parsedActivities.map((a) => ({
+        ...a,
+        stageId: targetClassId ? targetStage : a.stageId || targetStage,
+        ...(targetClassId ? { classId: targetClassId } : {}),
+      }));
+      const rubricsToSave = parsedRubrics.map((r) => ({
+        ...r,
+        stageId: targetClassId ? targetStage : r.stageId || targetStage,
+        ...(targetClassId ? { classId: targetClassId } : {}),
+      }));
+
+      // Upload collections sequentially so Firestore WebChannel is never saturated
+      if (goalsToSave.length > 0 || compsToSave.length > 0) {
+        await bulkUploadHpcGoalsAndCompetencies(goalsToSave, compsToSave, (curr) => {
           gcDone = curr;
           updateProgress();
         });
       }
 
-      if (parsedRemarks.length > 0) {
-        await bulkUploadHpcRemarks(parsedRemarks, (curr) => {
+      if (remarksToSave.length > 0) {
+        await bulkUploadHpcRemarks(remarksToSave, (curr) => {
           remDone = curr;
           updateProgress();
         });
       }
 
-      if (parsedActivities.length > 0) {
-        await bulkUploadHpcActivities(parsedActivities, (curr) => {
+      if (activitiesToSave.length > 0) {
+        await bulkUploadHpcActivities(activitiesToSave, (curr) => {
           actDone = curr;
           updateProgress();
         });
       }
 
-      if (parsedRubrics.length > 0) {
-        await bulkUploadHpcRubrics(parsedRubrics, (curr) => {
+      if (rubricsToSave.length > 0) {
+        await bulkUploadHpcRubrics(rubricsToSave, (curr) => {
           rubDone = curr;
           updateProgress();
         });
       }
 
       toast.success(`सर्व ${totalAll} रेकॉर्ड्स डेटाबेसमध्ये यशस्वीरीत्या सिंक झाले!`);
-
-      // Refresh in background without freezing UI
-      fetchActivities();
-      fetchRemarks();
-      fetchRubrics();
-      fetchGoalsAndCompetencies();
     } catch (err: any) {
       toast.error("डेटाबेसमध्ये सेव्ह करताना त्रुटी: " + err.message);
     } finally {
       setIsSyncing(false);
       setSyncProgress(null);
+      // Always refresh matrix & lists so saved records appear immediately
+      fetchActivities();
+      fetchRemarks();
+      fetchRubrics();
+      fetchGoalsAndCompetencies();
     }
   };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       <Header />
+
+      {/* Loading / Fetching / Syncing Popup Modal */}
+      {(isParsing || isSyncing) && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 text-center space-y-4">
+            <div className="mx-auto size-14 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center">
+              <Loader2 className="size-7 text-indigo-600 animate-spin" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-black text-slate-900">
+                {isParsing
+                  ? "एक्सेल फाईल वाचली जात आहे..."
+                  : "डेटाबेसमध्ये माहिती सेव्ह होत आहे..."}
+              </h3>
+              <p className="text-xs font-medium text-slate-500">
+                {isParsing
+                  ? `कृपया प्रतीक्षा करा, "${uploadedFileName}" मधील सर्व शीट्स व रेकॉर्ड्स तपासले जात आहेत.`
+                  : "कृपया पेज बंद करू नका, सर्व रेकॉर्ड्स सुरक्षितपणे सेव्ह केले जात आहेत."}
+              </p>
+            </div>
+            {isSyncing && syncProgress && (
+              <div className="space-y-1.5 text-left pt-1">
+                <div className="flex justify-between text-xs font-bold text-slate-700">
+                  <span>{syncProgress.label}</span>
+                  <span>
+                    {Math.min(100, Math.round((syncProgress.current / syncProgress.total) * 100))}%
+                  </span>
+                </div>
+                <div className="h-2.5 w-full bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-600 transition-all duration-150"
+                    style={{
+                      width: `${Math.min(100, (syncProgress.current / syncProgress.total) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <main className="flex-1 pt-20 pb-16 px-4 sm:px-6 md:px-8 max-w-7xl mx-auto w-full space-y-8">
         {/* Top Breadcrumb & Return */}
@@ -3127,10 +3214,15 @@ function AdminHpcManagementPage() {
                                 </span>
                               </td>
                               <td className="p-3 font-bold text-slate-800">{act.subjectOrArea}</td>
-                              <td className="p-3">
-                                <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 font-mono font-bold text-[11px]">
+                              <td className="p-3 max-w-[220px]">
+                                <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 font-mono font-bold text-[11px] inline-block">
                                   {act.competencyCode}
                                 </span>
+                                {act.competencyTitle && act.competencyTitle !== act.competencyCode && (
+                                  <p className="text-[11px] text-slate-700 font-medium mt-1 leading-snug line-clamp-2" title={act.competencyTitle}>
+                                    {act.competencyTitle}
+                                  </p>
+                                )}
                               </td>
                               <td className="p-3 font-black text-slate-900 leading-snug">
                                 {act.activityTitle}
@@ -3194,6 +3286,11 @@ function AdminHpcManagementPage() {
                             <span className="text-xs font-black px-2.5 py-0.5 rounded-lg bg-indigo-100 text-indigo-900 font-mono">
                               {act.competencyCode}
                             </span>
+                            {act.competencyTitle && act.competencyTitle !== act.competencyCode && (
+                              <span className="text-xs font-semibold text-purple-900 leading-snug">
+                                {act.competencyTitle}
+                              </span>
+                            )}
                             <span className="text-xs font-bold text-slate-600">
                               विषय: <b>{act.subjectOrArea}</b>
                             </span>
@@ -4175,7 +4272,7 @@ function AdminHpcManagementPage() {
                       <>
                         <Save className="size-4" />
                         <span>
-                          डेटाबेसमध्ये सेव्ह करा (Save {parsedActivities.length + parsedRemarks.length + parsedRubrics.length + parsedGoals.length + parsedCompetencies.length} Records)
+                          डेटाबेसमध्ये सेव्ह करा (Save {parsedActivities.length + parsedRemarks.length + parsedRubrics.length} Records)
                         </span>
                       </>
                     )}
@@ -4203,7 +4300,7 @@ function AdminHpcManagementPage() {
             )}
 
             {/* Preview Controls Bar: Search & Limit selector */}
-            {(parsedActivities.length > 0 || parsedRemarks.length > 0 || parsedRubrics.length > 0) && (
+            {!isSyncing && (parsedActivities.length > 0 || parsedRemarks.length > 0 || parsedRubrics.length > 0) && (
               <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 flex-1">
                   <div className="relative flex-1 max-w-md">
@@ -4278,12 +4375,17 @@ function AdminHpcManagementPage() {
                                 </span>
                               </td>
                               <td className="p-3 font-bold text-slate-800">{act.subjectOrArea}</td>
-                              <td className="p-3">
-                                <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 font-mono font-bold text-[11px] block text-center">
+                              <td className="p-3 max-w-[220px]">
+                                <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 font-mono font-bold text-[11px] inline-block">
                                   {act.competencyCode || "-"}
                                 </span>
+                                {act.competencyTitle && act.competencyTitle !== act.competencyCode && (
+                                  <p className="text-[11px] text-slate-700 font-medium mt-1 leading-snug line-clamp-2" title={act.competencyTitle}>
+                                    {act.competencyTitle}
+                                  </p>
+                                )}
                                 {act.goalCode && (
-                                  <span className="text-[10px] text-slate-500 font-mono block text-center mt-0.5">
+                                  <span className="text-[10px] text-slate-500 font-mono block mt-0.5">
                                     {act.goalCode}
                                   </span>
                                 )}

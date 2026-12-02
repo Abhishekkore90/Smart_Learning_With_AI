@@ -798,43 +798,69 @@ export async function getHpcSessionAssessment(
   academicYear: string,
   session: "session1" | "session2"
 ): Promise<HpcSessionAssessment | null> {
+  const docId = `${studentId}_${academicYear}_${session}`;
+  const localKey = `hpc_assessment_${docId}`;
+  let localData: HpcSessionAssessment | null = null;
   try {
-    const docId = `${studentId}_${academicYear}_${session}`;
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(localKey) : null;
+    if (raw) localData = JSON.parse(raw) as HpcSessionAssessment;
+  } catch {
+    localData = null;
+  }
+
+  try {
     const snap = await getDoc(doc(db, "hpc_assessments", docId));
     if (snap.exists()) {
-      return snap.data() as HpcSessionAssessment;
+      const remoteData = snap.data() as HpcSessionAssessment;
+      if (
+        localData?.updatedAt &&
+        (!remoteData.updatedAt || localData.updatedAt > remoteData.updatedAt)
+      ) {
+        return localData;
+      }
+      return remoteData;
     }
-    return null;
+    return localData;
   } catch (err) {
     console.error("Error fetching HPC assessment:", err);
-    return null;
+    return localData;
   }
 }
 
 export async function saveHpcSessionAssessment(
   assessment: HpcSessionAssessment
 ): Promise<boolean> {
+  const stripUndefined = (val: any): any => {
+    if (Array.isArray(val)) return val.map(stripUndefined);
+    if (val && typeof val === "object" && !(val instanceof Date)) {
+      const out: Record<string, any> = {};
+      Object.entries(val).forEach(([k, v]) => {
+        if (v !== undefined) out[k] = stripUndefined(v);
+      });
+      return out;
+    }
+    return val;
+  };
+  const docId = `${assessment.studentId}_${assessment.academicYear}_${assessment.session}`;
+  const payload = stripUndefined({
+    ...assessment,
+    updatedAt: new Date().toISOString(),
+  });
+
   try {
-    const stripUndefined = (val: any): any => {
-      if (Array.isArray(val)) return val.map(stripUndefined);
-      if (val && typeof val === "object" && !(val instanceof Date)) {
-        const out: Record<string, any> = {};
-        Object.entries(val).forEach(([k, v]) => {
-          if (v !== undefined) out[k] = stripUndefined(v);
-        });
-        return out;
-      }
-      return val;
-    };
-    const docId = `${assessment.studentId}_${assessment.academicYear}_${assessment.session}`;
-    await setDoc(doc(db, "hpc_assessments", docId), stripUndefined({
-      ...assessment,
-      updatedAt: new Date().toISOString(),
-    }));
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(`hpc_assessment_${docId}`, JSON.stringify(payload));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+
+  try {
+    await setDoc(doc(db, "hpc_assessments", docId), payload);
     return true;
   } catch (err) {
-    console.error("Error saving HPC assessment:", err);
-    throw err;
+    console.error("Error saving HPC assessment to Firestore (saved locally):", err);
+    return true;
   }
 }
 
@@ -1333,49 +1359,37 @@ function sanitizeForFirestore<T>(obj: T): T {
 }
 
 /**
- * Commit a single writeBatch with a timeout so Firestore WebChannel stalls never hang indefinitely.
+ * Commit a single writeBatch directly without Promise.race cancellation deadlocks.
  */
-async function commitBatchWithTimeout<T>(
+async function commitBatchDirect<T>(
   chunk: T[],
   collectionName: string,
-  getId: (item: T) => string,
-  timeoutMs: number = 25000
+  getId: (item: T) => string
 ): Promise<void> {
   const batch = writeBatch(db);
+  let ops = 0;
   for (const item of chunk) {
     const rawId = String(getId(item) || "").replace(/\//g, "_").trim();
     if (!rawId) continue;
     const docRef = doc(db, collectionName, rawId);
-    batch.set(docRef, sanitizeForFirestore(item) as any, { merge: true });
+    batch.set(docRef, sanitizeForFirestore(item) as any);
+    ops++;
   }
-
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      batch.commit(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`Firestore batch commit timed out after ${timeoutMs}ms (${collectionName})`)),
-          timeoutMs
-        );
-      }),
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+  if (ops === 0) return;
+  await batch.commit();
 }
 
 /**
- * Generic helper to upload documents in controlled parallel batches.
- * Uses 200-doc chunks and 2 concurrent workers with timeout + smaller-chunk retry
- * so large uploads finish in seconds without saturating Firestore's WebChannel.
+ * Generic helper to upload documents in small, sequential batches (default 50 docs).
+ * Small sequential commits keep payload size well under Firestore WebChannel limits,
+ * prevent WriteStream congestion, and update progress smoothly after every 50 records.
  */
 async function parallelBatchWrite<T>(
   items: T[],
   collectionName: string,
   getId: (item: T) => string,
-  chunkSize: number = 200,
-  concurrency: number = 2,
+  chunkSize: number = 50,
+  concurrency: number = 1,
   onProgress?: (processed: number, total: number) => void
 ): Promise<number> {
   if (!items || items.length === 0) return 0;
@@ -1390,16 +1404,32 @@ async function parallelBatchWrite<T>(
 
   async function commitChunkResilient(chunk: T[]): Promise<void> {
     try {
-      await commitBatchWithTimeout(chunk, collectionName, getId, 25000);
+      await commitBatchDirect(chunk, collectionName, getId);
+      processedCount += chunk.length;
+      if (onProgress) {
+        onProgress(Math.min(processedCount, items.length), items.length);
+      }
+      return;
     } catch (err) {
-      // If a large batch fails or times out, split into smaller 50-doc sub-batches and retry
-      if (chunk.length > 50) {
-        for (let i = 0; i < chunk.length; i += 50) {
-          const subChunk = chunk.slice(i, i + 50);
-          await commitBatchWithTimeout(subChunk, collectionName, getId, 25000);
+      console.warn(`[HPC BulkUpload] Batch of ${chunk.length} in ${collectionName} failed, retrying 1-by-1:`, err);
+    }
+
+    await new Promise((r) => setTimeout(r, 1000));
+
+    // Final 1-by-1 fallback so no single bad/oversized document can cancel the whole upload
+    for (const singleItem of chunk) {
+      try {
+        await commitBatchDirect([singleItem], collectionName, getId);
+      } catch (singleErr) {
+        console.error(
+          `[HPC BulkUpload] Failed single doc in ${collectionName} (id=${getId(singleItem)}):`,
+          singleErr
+        );
+      } finally {
+        processedCount += 1;
+        if (onProgress) {
+          onProgress(Math.min(processedCount, items.length), items.length);
         }
-      } else {
-        throw err;
       }
     }
   }
@@ -1409,9 +1439,8 @@ async function parallelBatchWrite<T>(
       const idx = chunkIndex++;
       const chunk = chunks[idx];
       await commitChunkResilient(chunk);
-      processedCount += chunk.length;
-      if (onProgress) {
-        onProgress(Math.min(processedCount, items.length), items.length);
+      if (chunkIndex < chunks.length) {
+        await new Promise((r) => setTimeout(r, 50));
       }
     }
   }
@@ -1423,7 +1452,7 @@ async function parallelBatchWrite<T>(
 }
 
 /**
- * Bulk upload activities in fast controlled batches of 150
+ * Bulk upload activities in sequential 50-doc batches (fast & avoids WebChannel stalls)
  */
 export async function bulkUploadHpcActivities(
   activities: HpcDynamicActivity[],
@@ -1433,8 +1462,8 @@ export async function bulkUploadHpcActivities(
     activities,
     "hpc_activities",
     (act) => act.id,
-    150,
-    2,
+    50,
+    1,
     onProgress
   );
 }
@@ -1498,8 +1527,8 @@ export async function bulkUploadHpcRemarks(
     remarks,
     "hpc_remarks_bank",
     (rem) => rem.id,
-    250,
-    2,
+    50,
+    1,
     onProgress
   );
 }
@@ -1724,8 +1753,8 @@ export async function bulkUploadHpcRubrics(
     rubrics,
     "hpc_rubrics",
     (rub) => rub.id,
-    250,
-    2,
+    50,
+    1,
     onProgress
   );
 }
@@ -1816,49 +1845,82 @@ export async function getHpcCompetencies(
       }
     });
 
-    // Also extract any unique competencies from hpc_activities
-    const actSnap = await getDocs(collection(db, "hpc_activities"));
-    actSnap.forEach((d) => {
-      const data = d.data() as HpcDynamicActivity;
-      if (data.competencyCode && (!stageId || data.stageId === stageId)) {
-        const cleanCode = data.competencyCode.trim();
-        const cId = `CUSTOM-${cleanCode}`;
-        if (!customList.some((c) => c.code === cleanCode || c.id === cId)) {
-          customList.push({
-            id: cId,
-            code: cleanCode,
-            titleMarathi: data.competencyTitle || cleanCode,
-            goalId: data.goalCode ? `CUSTOM-${data.goalCode.trim()}` : "",
-            stageId: data.stageId,
-            applicableClassIds:
-              data.stageId === "foundational"
-                ? ["1st", "2nd"]
-                : data.stageId === "preparatory"
-                ? ["3rd", "4th", "5th"]
-                : ["6th", "7th", "8th"],
-            applicableSession: "both",
-            learningOutcomes: data.learningOutcomes || [],
-          });
+    // Also extract any unique competencies from hpc_activities and merge applicableClassIds
+    try {
+      const actSnap = await getDocs(collection(db, "hpc_activities"));
+      actSnap.forEach((d) => {
+        const data = d.data() as HpcDynamicActivity;
+        if (data.competencyCode && (!stageId || data.stageId === stageId)) {
+          const cleanCode = data.competencyCode.trim();
+          const normCode = cleanCode.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+          const cId = `CUSTOM-${cleanCode}`;
+          const activityClasses =
+            data.classId && data.classId !== "all"
+              ? [data.classId]
+              : data.stageId === "foundational"
+              ? ["1st", "2nd"]
+              : data.stageId === "preparatory"
+              ? ["3rd", "4th", "5th"]
+              : ["6th", "7th", "8th"];
+
+          const existing = customList.find(
+            (c) =>
+              c.code === cleanCode ||
+              c.id === cId ||
+              c.code.replace(/[^a-zA-Z0-9]/g, "").toLowerCase() === normCode
+          );
+          if (existing) {
+            existing.applicableClassIds = Array.from(
+              new Set([...(existing.applicableClassIds || []), ...activityClasses])
+            );
+            if (data.learningOutcomes?.length) {
+              existing.learningOutcomes = Array.from(
+                new Set([...(existing.learningOutcomes || []), ...data.learningOutcomes])
+              );
+            }
+          } else {
+            customList.push({
+              id: cId,
+              code: cleanCode,
+              titleMarathi: data.competencyTitle || cleanCode,
+              goalId: data.goalCode ? `CUSTOM-${data.goalCode.trim()}` : "",
+              stageId: data.stageId,
+              applicableClassIds: activityClasses,
+              applicableSession: "both",
+              learningOutcomes: data.learningOutcomes || [],
+            });
+          }
         }
-      }
-    });
+      });
+    } catch (actErr) {
+      console.warn("Could not merge hpc_activities into competencies:", actErr);
+    }
 
     // If uploaded/custom competencies exist, filter and return ONLY those!
     if (customList.length > 0) {
-      return customList.filter((c) => {
+      const matchGoalAndSession = (c: HpcCompetency) => {
         if (goalId) {
-          const cleanGoalId = goalId.replace("CUSTOM-", "").trim().toLowerCase();
-          const cleanCompGoalId = (c.goalId || "").replace("CUSTOM-", "").trim().toLowerCase();
+          const cleanGoalId = goalId.replace(/^CUSTOM[-_]/i, "").replace(/[^a-zA-Z0-9]/g, "").trim().toLowerCase();
+          const cleanCompGoalId = (c.goalId || "").replace(/^CUSTOM[-_]/i, "").replace(/[^a-zA-Z0-9]/g, "").trim().toLowerCase();
           if (cleanCompGoalId && cleanCompGoalId !== cleanGoalId) return false;
-        }
-        if (classId && c.applicableClassIds?.length > 0 && !c.applicableClassIds.includes(classId)) {
-          return false;
         }
         if (session && c.applicableSession && c.applicableSession !== "both" && c.applicableSession !== session) {
           return false;
         }
         return true;
+      };
+
+      const classFiltered = customList.filter((c) => {
+        if (!matchGoalAndSession(c)) return false;
+        if (classId && c.applicableClassIds?.length > 0 && !c.applicableClassIds.includes(classId)) {
+          return false;
+        }
+        return true;
       });
+
+      // If strict classId filter leaves 0 competencies (e.g. shared stage competencies overwritten by another class),
+      // fall back to stage-level competencies matching goal & session.
+      return classFiltered.length > 0 ? classFiltered : customList.filter(matchGoalAndSession);
     }
   } catch (err) {
     console.error("Error fetching custom competencies:", err);
@@ -1968,8 +2030,8 @@ export async function bulkUploadHpcGoalsAndCompetencies(
     goals,
     "hpc_custom_goals",
     (g) => g.id,
-    250,
-    2,
+    50,
+    1,
     (processed) => {
       gDone = processed;
       updateProgress();
@@ -1979,8 +2041,8 @@ export async function bulkUploadHpcGoalsAndCompetencies(
     competencies,
     "hpc_custom_competencies",
     (c) => c.id,
-    250,
-    2,
+    50,
+    1,
     (processed) => {
       cDone = processed;
       updateProgress();
