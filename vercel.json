@@ -7,6 +7,7 @@
   "env": {
     "DANGEROUSLY_DEPLOY_VULNERABLE_TANSTACK_START_XSS": "1"
   },
+  "cleanUrls": true,
   "rewrites": [
     {
       "source": "/api/bunny-stream/(.*)",

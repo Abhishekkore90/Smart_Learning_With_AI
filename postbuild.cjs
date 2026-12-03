@@ -114,6 +114,7 @@ if (fs.existsSync(clientPath)) {
   const writeVercelJson = (dir) => {
     const vercelJsonPath = path.join(dir, 'vercel.json');
     const vercelConfig = {
+      cleanUrls: true,
       rewrites: [
         { source: "/api/bunny-stream/(.*)", destination: "https://video.bunnycdn.com/$1" },
         { source: "/api/bunny-storage/(.*)", destination: "/api/bunny-storage?path=$1" },
@@ -152,7 +153,7 @@ if (fs.existsSync(clientPath)) {
   RewriteRule ^ - [L]
 
   # Valid SPA routes fallback to /index.html
-  RewriteRule ^(about|admin|ai-shikshak|ai-tools|cce-nikal|contact|courses|digital_school|digital-school|digital-school-software|forgot-password|gruhpath|hpc-card|login|masik-sabha|mcq|mdm-madhyanha-bhojan|mentors|paripath|path-tachan|prashnapatrika|pricing|products|profile|resources|school|shikshak-sanchika|signup|sqaaf|student|teacher|teacher-overview|templates|upload|uploader|varshik-masik-niyojan|velapatrak|vidyarthi-sanchika|webResult)(/.*)?$ /index.html [L]
+  RewriteRule ^(about|admin|ai-shikshak|ai-tools|blog|cce-nikal|contact|courses|digital_school|digital-school|digital-school-software|forgot-password|gruhpath|hpc-card|login|masik-sabha|mcq|mdm-madhyanha-bhojan|mentors|paripath|path-tachan|prashnapatrika|pricing|products|profile|resources|school|shikshak-sanchika|signup|sqaaf|student|teacher|teacher-overview|templates|upload|uploader|varshik-masik-niyojan|velapatrak|vidyarthi-sanchika|webResult)(/.*)?$ /index.html [L]
 
   # Return real HTTP 404 for unknown URLs
   RewriteRule ^ - [R=404,L]

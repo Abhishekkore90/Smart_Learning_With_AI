@@ -261,70 +261,15 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
   const studentAge = profile?.age || student?.age || "";
   const threeThings = profile?.threeThingsToLearn || [];
 
-  const getAreaData = (areaId: string): HpcAreaAssessment | undefined => {
+  const getSessionsForArea = (
+    areaId: string
+  ): { sessionLabel: string; data: HpcAreaAssessment | undefined }[] => {
     const s1 = session1?.areaAssessments?.[areaId];
     const s2 = session2?.areaAssessments?.[areaId];
-    if (!s1) return s2;
-    if (!s2) return s1;
-
-    const hasS1 = Boolean(
-      s1.activity1Title ||
-        s1.selectedGoalIds?.length ||
-        s1.selectedLearningOutcomes?.length ||
-        s1.assessmentQuestions?.some(Boolean) ||
-        s1.awarenessLevel
-    );
-    const hasS2 = Boolean(
-      s2.activity1Title ||
-        s2.selectedGoalIds?.length ||
-        s2.selectedLearningOutcomes?.length ||
-        s2.assessmentQuestions?.some(Boolean) ||
-        s2.awarenessLevel
-    );
-    if (!hasS1) return s2;
-    if (!hasS2) return s1;
-
-    // Merge both sessions so neither Term 1 nor Term 2 entries are lost
-    return {
-      ...s1,
-      selectedGoalIds: Array.from(new Set([...(s1.selectedGoalIds || []), ...(s2.selectedGoalIds || [])])),
-      selectedCompetencyIds: Array.from(
-        new Set([...(s1.selectedCompetencyIds || []), ...(s2.selectedCompetencyIds || [])])
-      ),
-      selectedLearningOutcomes: Array.from(
-        new Set([...(s1.selectedLearningOutcomes || []), ...(s2.selectedLearningOutcomes || [])])
-      ),
-      activity1Title: s1.activity1Title || s2.activity1Title,
-      activity1Description: s1.activity1Description || s2.activity1Description,
-      activity1Outcome: s1.activity1Outcome || s2.activity1Outcome,
-      assessmentQuestions:
-        (s1.assessmentQuestions || []).filter(Boolean).length > 0
-          ? s1.assessmentQuestions
-          : s2.assessmentQuestions,
-      assessmentEvidence: [s1.assessmentEvidence, s2.assessmentEvidence].filter(Boolean).join(" | "),
-      awarenessLevel: s2.awarenessLevel || s1.awarenessLevel,
-      sensitivityLevel: s2.sensitivityLevel || s1.sensitivityLevel,
-      creativityLevel: s2.creativityLevel || s1.creativityLevel,
-      teacherChallenges: [s1.teacherChallenges, s2.teacherChallenges].filter(Boolean).join("\n"),
-      teacherChallengesResolved: [s1.teacherChallengesResolved, s2.teacherChallengesResolved]
-        .filter(Boolean)
-        .join("\n"),
-      prepSelfAssessment: { ...(s1.prepSelfAssessment || {}), ...(s2.prepSelfAssessment || {}) },
-      threeSixty: {
-        ...s1.threeSixty,
-        teacherRemarks: {
-          observation: [
-            s1.threeSixty?.teacherRemarks?.observation,
-            s2.threeSixty?.teacherRemarks?.observation,
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          guidanceSuggestion:
-            s2.threeSixty?.teacherRemarks?.guidanceSuggestion ||
-            s1.threeSixty?.teacherRemarks?.guidanceSuggestion,
-        },
-      },
-    };
+    return [
+      { sessionLabel: "सत्र १", data: s1 },
+      { sessionLabel: "सत्र २", data: s2 },
+    ];
   };
 
   const resolveGoalLabel = (goalId: string): string => {
@@ -504,6 +449,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
   const isClass3 = studentClassStr.includes("3") || studentClassStr.includes("३");
   const isClass4 = studentClassStr.includes("4") || studentClassStr.includes("४");
   const isClass5 = studentClassStr.includes("5") || studentClassStr.includes("५");
+  let nextPageNo = 8;
 
   return (
     <div
@@ -993,11 +939,10 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       </PrepPageShell>
 
       {/* =========================================================================
-          PAGES 9–26 (PDF Pages 14–31 / पृष्ठ १०–२७): भाग ब — 6 Subjects × 3 Pages
+          भाग ब — 6 Subjects (renders सत्र १ and/or सत्र २ separately)
       ========================================================================= */}
       {PREPARATORY_AREAS.map((area, areaIdx) => {
-        const basePage = 8 + areaIdx * 2;
-        const data = getAreaData(area.id);
+        const sessionEntries = getSessionsForArea(area.id);
         const tpl = PREP_SUBJECT_TEMPLATES[area.id] || PREP_SUBJECT_TEMPLATES.prep_r1;
         const isArtsOrPe = area.id === "prep_arts" || area.id === "prep_pe";
         const subjectTitle =
@@ -1006,6 +951,10 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
             : area.id === "prep_pe"
             ? "अध्ययन मानक १ व २ : शारीरिक शिक्षण व कल्याण"
             : area.nameMarathi;
+
+        return sessionEntries.map(({ sessionLabel, data }, sessIdx) => {
+          const basePage = nextPageNo;
+          nextPageNo += 2;
 
         const goalsText =
           (data?.selectedGoalIds || []).map(resolveGoalLabel).filter(Boolean).join("\n") || "-";
@@ -1066,11 +1015,11 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
         ] as const;
 
         return (
-          <React.Fragment key={area.id}>
+          <React.Fragment key={`${area.id}-${sessionLabel}`}>
             {/* Subject Page 1: रचनात्मक मूल्यमापन आराखडा + मूल्यमापन रुब्रिक */}
             <PrepPageShell pageNo={basePage}>
               <div className="space-y-3">
-                {areaIdx === 0 && (
+                {areaIdx === 0 && sessIdx === 0 && (
                   <div className="text-center">
                     <span className="inline-flex items-center gap-2 bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white px-7 py-1 rounded-full text-sm font-black shadow-xs">
                       <span>★</span>
@@ -1079,6 +1028,13 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                     </span>
                   </div>
                 )}
+
+                <div className="flex items-center justify-between gap-2 bg-[#fdece0] border border-[#d9651a] rounded-xl px-3.5 py-1.5">
+                  <span className="text-sm font-black text-[#b54809]">{area.nameMarathi}</span>
+                  <span className="inline-block bg-[#d9651a] text-white text-[11px] font-black px-3 py-0.5 rounded-full">
+                    {sessionLabel}
+                  </span>
+                </div>
 
                 <div>
                   <table className="w-full border-collapse border border-[#d9651a] text-xs">
@@ -1089,14 +1045,14 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                           style={{ backgroundColor: "#d9651a", color: "#ffffff" }}
                           className="bg-[#d9651a] text-white font-black text-center py-1.5 text-sm"
                         >
-                          रचनात्मक मूल्यमापन आराखडा
+                          रचनात्मक मूल्यमापन आराखडा ({sessionLabel})
                         </th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
                         <td className="w-[28%] bg-[#fdece0] border border-[#d9651a] p-1.5 font-black align-top">विषय</td>
-                        <td className="bg-[#fdece0] border border-[#d9651a] p-1.5 font-black whitespace-pre-line">
+                        <td className="bg-[#fdece0] border border-[#d9651a] p-1.5 font-black text-sm text-[#b54809] whitespace-pre-line">
                           {subjectTitle}
                         </td>
                       </tr>
@@ -1203,6 +1159,12 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
             {/* Subject Page 2: शिक्षकांचा अभिप्राय + निरीक्षण नोंदी + आव्हाने व उपाय + स्वयं-मूल्यमापन */}
             <PrepPageShell pageNo={basePage + 1}>
               <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 bg-[#fdece0] border border-[#d9651a] rounded-xl px-3.5 py-1.5">
+                  <span className="text-sm font-black text-[#b54809]">{area.nameMarathi}</span>
+                  <span className="inline-block bg-[#d9651a] text-white text-[11px] font-black px-3 py-0.5 rounded-full">
+                    {sessionLabel}
+                  </span>
+                </div>
                 <div>
                   <table className="w-full border-collapse border border-[#d9651a] text-xs">
                     <thead>
@@ -1212,7 +1174,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
                           style={{ backgroundColor: "#d9651a", color: "#ffffff" }}
                           className="bg-[#d9651a] text-white font-black text-center py-1 text-sm"
                         >
-                          शिक्षकांचा अभिप्राय
+                          शिक्षकांचा अभिप्राय — {area.nameMarathi} ({sessionLabel})
                         </th>
                       </tr>
                       <tr className="bg-[#f3a86b] text-slate-900 font-black text-center">
@@ -1308,12 +1270,13 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
             </PrepPageShell>
           </React.Fragment>
         );
+        });
       })}
 
       {/* =========================================================================
-          PAGES 27–28 (PDF Pages 32–33 / पृष्ठ २८–२९): भाग क — शैक्षणिक वर्षाचा सारांश
+          भाग क — शैक्षणिक वर्षाचा सारांश
       ========================================================================= */}
-      <PrepPageShell pageNo={20}>
+      <PrepPageShell pageNo={nextPageNo++}>
         <div className="space-y-4">
           <div className="text-center space-y-1.5">
             <span className="inline-flex items-center gap-2 bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white px-7 py-1 rounded-full text-sm font-black shadow-xs">
@@ -1331,7 +1294,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
         </div>
       </PrepPageShell>
 
-      <PrepPageShell pageNo={21}>
+      <PrepPageShell pageNo={nextPageNo++}>
         <div className="space-y-5">
           {renderPartKSubjectBlock("prep_evs", "आपल्या भोवतालचे जग", annualSummary?.areaSummaries?.prep_evs)}
           {renderPartKSubjectBlock("prep_arts", "कला शिक्षण", annualSummary?.areaSummaries?.prep_arts)}
@@ -1342,7 +1305,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       {/* =========================================================================
           PAGE 29 (PDF Page 34 / पृष्ठ ३०): एकूण
       ========================================================================= */}
-      <PrepPageShell pageNo={22}>
+      <PrepPageShell pageNo={nextPageNo++}>
         <div className="space-y-5">
           <table className="w-full border-collapse border border-[#d9651a] text-xs">
             <thead>
@@ -1426,7 +1389,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       {/* =========================================================================
           PAGE 30 (PDF Page 35 / पृष्ठ ३१): HPC द्वारे मिळवलेले श्रेयांक + इयत्ता ३ वी
       ========================================================================= */}
-      <PrepPageShell pageNo={23}>
+      <PrepPageShell pageNo={nextPageNo++}>
         <div className="space-y-6">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -1488,7 +1451,7 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
       {/* =========================================================================
           PAGE 31 (PDF Page 36 / पृष्ठ ३२): इयत्ता ४ वी व इयत्ता ५ वी श्रेयांक
       ========================================================================= */}
-      <PrepPageShell pageNo={24}>
+      <PrepPageShell pageNo={nextPageNo++}>
         <div className="space-y-8">
           {renderCreditTable("4th", isClass4)}
           {renderCreditTable("5th", isClass5)}

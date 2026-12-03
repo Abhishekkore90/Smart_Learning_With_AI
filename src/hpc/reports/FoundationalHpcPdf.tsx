@@ -205,10 +205,11 @@ export function FoundationalHpcPdf({
   );
 
   const isPreparatory = effectiveStage === "preparatory";
+  const isPrepOrMiddle = isPreparatory || effectiveStage === "middle";
   const stageTitle = isPreparatory
     ? "पूर्वतयारी स्तर"
     : effectiveStage === "middle"
-    ? "माध्यमिक स्तर"
+    ? "पूर्व-माध्यमिक स्तर"
     : "पायाभूत स्तर";
   const schoolName =
     schoolSettings?.schoolName ||
@@ -609,8 +610,8 @@ export function FoundationalHpcPdf({
             </span>
           </div>
 
-          {/* Row 2: Preparatory (गाव/वॉर्ड, BRC, CRC, जिल्हा, राज्य, पिन) vs Foundational */}
-          {isPreparatory ? (
+          {/* Row 2: Preparatory & Middle (गाव/वॉर्ड, BRC, CRC, जिल्हा, राज्य, पिन) vs Foundational */}
+          {isPrepOrMiddle ? (
             <>
               <div className="grid grid-cols-3 gap-3 text-[11px]">
                 <div className="flex items-center gap-1.5">
@@ -694,7 +695,7 @@ export function FoundationalHpcPdf({
           <div className="flex items-center justify-between gap-4 pt-0.5">
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-900 whitespace-nowrap">
-                {isPreparatory ? "युडायस+ संकेतांक :" : "युडायस नंबर :"}
+                {isPrepOrMiddle ? "युडायस+ संकेतांक :" : "युडायस नंबर :"}
               </span>
               <div className="flex items-center">
                 {Array.from({ length: 11 }).map((_, i) => {
@@ -715,7 +716,7 @@ export function FoundationalHpcPdf({
 
             <div className="flex items-center gap-2">
               <div className="text-right leading-tight">
-                {isPreparatory ? (
+                {isPrepOrMiddle ? (
                   <span className="font-bold text-slate-900 text-[10px] block whitespace-nowrap">शिक्षक संकेतांक :</span>
                 ) : (
                   <>
@@ -1222,8 +1223,8 @@ export function FoundationalHpcPdf({
           </table>
         </div>
 
-        {/* Preparatory Stage: आवड (मला यात रस आहे) */}
-        {isPreparatory && (
+        {/* Preparatory & Middle Stage: आवड (मला यात रस आहे) */}
+        {isPrepOrMiddle && (
           <div className="bg-[#fff7f0] border border-[#ea580c]/40 rounded-xl px-3 py-2 space-y-1 text-[10.5px]">
             <div className="font-black text-[#c85a28]">आवड (मला यात रस आहे) :</div>
             <div className="flex flex-wrap gap-x-3 gap-y-1">

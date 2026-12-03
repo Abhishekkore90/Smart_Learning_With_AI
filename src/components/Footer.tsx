@@ -18,6 +18,19 @@ function WhatsAppIcon({ className = "size-5" }: { className?: string }) {
   );
 }
 
+function YouTubeIcon({ className = "size-5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+    </svg>
+  );
+}
+
 export function Footer() {
   const { lang } = useLanguage();
   const t = DICTIONARY[lang] as any;
@@ -59,15 +72,26 @@ export function Footer() {
               >
                 <WhatsAppIcon className="size-5 fill-current group-hover:scale-110 transition-transform" />
               </a>
-              {[Globe, Globe, Globe].map((Icon, i) => (
-                <a
-                  key={i}
-                  href="#"
-                  className="size-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary-light hover:border-primary-light hover:text-white transition-all text-footer-text"
-                >
-                  <Icon className="size-4" />
-                </a>
-              ))}
+              <a
+                href="https://www.youtube.com/@SGKBrainova"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="SGK Brainova YouTube Channel"
+                aria-label="SGK Brainova YouTube Channel"
+                className="size-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-[#FF0000] hover:border-[#FF0000] hover:text-white transition-all text-[#FF0000] group shadow-sm"
+              >
+                <YouTubeIcon className="size-5 group-hover:scale-110 transition-transform" />
+              </a>
+              <a
+                href="https://sgkbrainova.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="SGK Brainova Website"
+                aria-label="SGK Brainova Website"
+                className="size-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary-light hover:border-primary-light hover:text-white transition-all text-footer-text"
+              >
+                <Globe className="size-4" />
+              </a>
             </div>
           </div>
 
@@ -81,6 +105,7 @@ export function Footer() {
                 { label: t.footer_home, to: "/" },
                 { label: t.footer_about, to: "/about" },
                 { label: t.footer_courses, to: "/courses" },
+                { label: "ब्लॉग व लेख (Blog)", to: "/blog" },
                 { label: t.footer_contact, to: "/contact" },
               ].map((link, i) => (
                 <li key={i}>

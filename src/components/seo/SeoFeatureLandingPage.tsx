@@ -7,6 +7,10 @@ import {
   ArrowRight,
   Sparkles,
   Home,
+  PlayCircle,
+  Image as ImageIcon,
+  Award,
+  BookOpen,
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import {
@@ -45,6 +49,28 @@ export function buildSeoHead(slug: string) {
     description: page.description,
   };
 
+  const scripts: { type: string; children: string }[] = [
+    { type: "application/ld+json", children: JSON.stringify(faqSchema) },
+    { type: "application/ld+json", children: JSON.stringify(softwareSchema) },
+  ];
+
+  if (page.youtubeId) {
+    const videoSchema = {
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: page.h1,
+      description: page.description,
+      thumbnailUrl: `https://img.youtube.com/vi/${page.youtubeId}/hqdefault.jpg`,
+      embedUrl: `https://www.youtube.com/embed/${page.youtubeId}`,
+      contentUrl: `https://www.youtube.com/watch?v=${page.youtubeId}`,
+      inLanguage: "mr",
+    };
+    scripts.push({
+      type: "application/ld+json",
+      children: JSON.stringify(videoSchema),
+    });
+  }
+
   return {
     meta: [
       { title: page.title },
@@ -55,10 +81,7 @@ export function buildSeoHead(slug: string) {
       { property: "og:type", content: "website" },
     ],
     links: [{ rel: "canonical", href: canonicalUrl }],
-    scripts: [
-      { type: "application/ld+json", children: JSON.stringify(faqSchema) },
-      { type: "application/ld+json", children: JSON.stringify(softwareSchema) },
-    ],
+    scripts,
   };
 }
 
@@ -117,6 +140,21 @@ export function SeoFeatureLandingPage({ slug }: { slug: string }) {
           </div>
         </section>
 
+        {/* Detailed Overview */}
+        {page.detailedOverview && (
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+            <div className="flex items-center gap-2">
+              <BookOpen className="size-5 text-orange-600" />
+              <h2 className="text-xl font-black text-slate-900 dark:text-white">
+                सविस्तर माहिती — {page.label}
+              </h2>
+            </div>
+            <div className="space-y-3 text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+              {page.detailedOverview}
+            </div>
+          </section>
+        )}
+
         {/* What You Get */}
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
           <h2 className="text-xl font-black text-slate-900 dark:text-white">
@@ -131,6 +169,101 @@ export function SeoFeatureLandingPage({ slug }: { slug: string }) {
             ))}
           </ul>
         </section>
+
+        {/* Benefits */}
+        {page.benefits && page.benefits.length > 0 && (
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+            <div className="flex items-center gap-2">
+              <Award className="size-5 text-emerald-600" />
+              <h2 className="text-xl font-black text-slate-900 dark:text-white">
+                शिक्षक व शाळेसाठी फायदे
+              </h2>
+            </div>
+            <ul className="space-y-3">
+              {page.benefits.map((benefit, idx) => (
+                <li key={idx} className="flex items-start gap-3 text-sm sm:text-base text-slate-700 dark:text-slate-300">
+                  <CheckCircle2 className="size-5 text-orange-500 shrink-0 mt-0.5" />
+                  <span>{benefit}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* App Screenshot */}
+        {page.screenshotUrl && (
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+            <div className="flex items-center gap-2">
+              <ImageIcon className="size-5 text-orange-600" />
+              <h2 className="text-xl font-black text-slate-900 dark:text-white">
+                ॲपमधील दृश्य (Screenshot)
+              </h2>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+              <img
+                src={page.screenshotUrl}
+                alt={page.screenshotAlt}
+                loading="lazy"
+                className="w-full h-auto max-h-[520px] object-contain mx-auto"
+              />
+            </div>
+          </section>
+        )}
+
+        {/* YouTube Video Demo or Channel Link */}
+        {page.youtubeId ? (
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <PlayCircle className="size-5 text-red-600" />
+                <h2 className="text-xl font-black text-slate-900 dark:text-white">
+                  व्हिडिओ मार्गदर्शन (YouTube Demo)
+                </h2>
+              </div>
+              <a
+                href="https://www.youtube.com/@SGKBrainova"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-extrabold text-red-600 hover:underline"
+              >
+                @SGKBrainova YouTube चॅनेल पहा →
+              </a>
+            </div>
+            <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black">
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${page.youtubeId}`}
+                title={`${page.label} - SGK Brainova Video Guide`}
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="absolute inset-0 w-full h-full"
+              />
+            </div>
+          </section>
+        ) : (
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <PlayCircle className="size-5 text-red-600" />
+                <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                  व्हिडिओ मार्गदर्शन पहा (YouTube)
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                {page.label} आणि SGK Brainova ॲपच्या सर्व टॅब्सचे डेमो व्हिडिओ आमच्या YouTube चॅनेलवर पहा.
+              </p>
+            </div>
+            <a
+              href="https://www.youtube.com/@SGKBrainova"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-black shadow-sm shrink-0 transition-colors"
+            >
+              <PlayCircle className="size-4" />
+              <span>@SGKBrainova पहा</span>
+            </a>
+          </section>
+        )}
 
         {/* How to Use */}
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
@@ -171,11 +304,41 @@ export function SeoFeatureLandingPage({ slug }: { slug: string }) {
           </div>
         </section>
 
+        {/* Bottom Play Store CTA */}
+        <section className="bg-gradient-to-r from-emerald-600 to-green-700 text-white rounded-3xl p-6 sm:p-8 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-lg sm:text-xl font-black">
+              आजच SGK Brainova ॲप वापरून पहा!
+            </h2>
+            <p className="text-xs sm:text-sm text-emerald-50">
+              Google Play Store वरून मोफत डाउनलोड करा आणि {page.label} टॅबचा वापर सुरू करा.
+            </p>
+          </div>
+          <a
+            href={PLAY_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-emerald-700 hover:bg-emerald-50 text-sm font-black shadow-sm shrink-0 transition-all active:scale-95"
+          >
+            <Download className="size-4" />
+            <span>Play Store वरून डाउनलोड करा</span>
+          </a>
+        </section>
+
         {/* Internal Links to Other Features */}
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
-          <h2 className="text-lg font-black text-slate-900 dark:text-white">
-            SGK Brainova मधील इतर शिक्षक विभाग पहा
-          </h2>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h2 className="text-lg font-black text-slate-900 dark:text-white">
+              SGK Brainova मधील इतर शिक्षक विभाग पहा
+            </h2>
+            <Link
+              to={"/blog" as any}
+              className="text-xs font-extrabold text-orange-600 hover:underline inline-flex items-center gap-1"
+            >
+              <span>शिक्षकांसाठी उपयुक्त लेख (Blog)</span>
+              <ArrowRight className="size-3" />
+            </Link>
+          </div>
           <div className="flex flex-wrap gap-2">
             {otherPages.map((p) => (
               <Link

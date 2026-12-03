@@ -200,6 +200,49 @@ export interface HpcStudentProfile {
   parentChildQuestions?: Record<string, "yes" | "sometimes" | "no" | "not_sure" | "">; // ११ विधाने
   childNeedsHelpIn?: string[]; // माझ्या मुलाला यामध्ये साहाय्याची गरज आहे...
   childNeedsHelpOther?: string; // इतर विषय क्षेत्रे (नमूद करा)
+
+  // Middle Stage (पूर्व-माध्यमिक स्तर - इयत्ता ६ ते ८) Part A Extensions
+  middleAboutMe?: {
+    livesWith?: string;
+    livesAt?: string;
+    responsibleFor?: string;
+    freeTime?: string;
+    canImproveIn?: string;
+    careForOthers?: string;
+    proudWhen?: string;
+  };
+  middleGoals?: {
+    academicGoal?: string;
+    academicWhy?: string;
+    academicSteps?: string[];
+    personalGoal?: string;
+    personalWhy?: string;
+    personalSteps?: string[];
+  };
+  middleLearning?: {
+    inSchool?: string[];
+    outOfSchool?: string[];
+    helpWanted?: string;
+    teachersShouldKnow?: string;
+  };
+  middleAmbition?: {
+    ambition?: string;
+    skills5?: string;
+    waysToAchieve?: string;
+    habits?: string;
+    focusSubjects?: string;
+    guidePerson?: string;
+    howPersonHelps?: string;
+    willLearnNew?: string;
+    howIWillFeel?: string;
+    howParentsWillFeel?: string;
+  };
+  middleParentDetails?: {
+    understanding?: Record<string, string>;
+    helpAreas?: string[];
+    helpAreasOther?: string;
+    homeSupportPlan?: string;
+  };
   
   updatedAt?: string;
 }
@@ -280,6 +323,34 @@ export interface HpcAreaAssessment {
   teacherChallenges?: string; // विद्यार्थ्याला कोणती आव्हाने आली ?
   teacherChallengesResolved?: string; // ती आव्हाने कशी दूर केली गेली ?
   prepSelfAssessment?: Record<string, "yes" | "no" | "dont_know" | "">; // स्वयं-मूल्यमापन ८ विधाने
+
+  // Middle Stage (पूर्व-माध्यमिक स्तर) Part B Extensions
+  activityApproaches?: string[]; // उपक्रमाचा दृष्टिकोन
+  activityApproachesOther?: string;
+  middleSelfReflection?: {
+    answers?: Record<string, string>;
+    gridChecked?: string[];
+    learnedText?: string;
+    mostInteresting?: string;
+    needPracticeIn?: string;
+    needHelpIn?: string;
+  };
+  middlePeerFeedback?: {
+    myName?: string;
+    peerName?: string;
+    answers?: Record<string, string>;
+    gridChecked?: string[];
+    needPracticeIn?: string;
+    needHelpIn?: string;
+  };
+  middleTeacherFeedback?: {
+    strengths?: string[];
+    strengthsOther?: string;
+    barriers?: string[];
+    barriersOther?: string;
+    howToHelp?: string;
+    observations?: string;
+  };
 }
 
 // Session Assessment (Session 1 or Session 2)

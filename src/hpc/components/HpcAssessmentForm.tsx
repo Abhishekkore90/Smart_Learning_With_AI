@@ -79,6 +79,7 @@ import {
   PreparatoryTeacherMatrixAndChallenges,
   PreparatorySelfAssessmentBlock,
 } from "./PreparatoryAssessmentSection";
+import { MiddleAssessmentSection } from "./MiddleAssessmentSection";
 
 const HELP_NEEDED_OPTIONS = [
   { id: "peer", labelMarathi: "वर्गमित्र", icon: Users },
@@ -2461,6 +2462,13 @@ export function HpcAssessmentForm({
                 updateCurrentAssessment={updateCurrentAssessment}
               />
             </div>
+          )}
+
+          {stageId === "middle" && currentArea && (
+            <MiddleAssessmentSection
+              currentAssessment={currentAssessment}
+              updateCurrentAssessment={updateCurrentAssessment}
+            />
           )}
         </div>
 

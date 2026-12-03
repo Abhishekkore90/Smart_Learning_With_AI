@@ -65,6 +65,7 @@ import {
   PreparatoryParentFeedbackSection,
   PreparatoryPartAState,
 } from "./PreparatoryPartAExtras";
+import { MiddlePartAExtras } from "./MiddlePartAExtras";
 import { PREP_INTERESTS_LIST } from "../data/preparatoryHpcData";
 
 interface HpcStudentProfileFormProps {
@@ -358,6 +359,8 @@ export function HpcStudentProfileForm({
 }: HpcStudentProfileFormProps) {
   const navigate = useNavigate();
   const isPreparatory = stageId === "preparatory";
+  const isMiddle = stageId === "middle";
+  const [middleExtraState, setMiddleExtraState] = useState<Partial<HpcStudentProfile>>({});
   const [activeTab, setActiveTab] = useState<"a1" | "a2" | "prep_a3">(initialTab);
 
   const [student, setStudent] = useState<StudentInfoSummary | null>(null);
@@ -747,6 +750,16 @@ export function HpcStudentProfileForm({
         }
         if (existing.homeResources) setHomeResources(existing.homeResources);
         if (existing.homeResourcesOther) setHomeResourcesOther(existing.homeResourcesOther);
+        if (existing.middleAboutMe || existing.middleGoals || existing.middleLearning || existing.middleAmbition || existing.middleParentDetails) {
+          setMiddleExtraState({
+            middleAboutMe: existing.middleAboutMe,
+            middleGoals: existing.middleGoals,
+            middleLearning: existing.middleLearning,
+            middleAmbition: existing.middleAmbition,
+            middleParentDetails: existing.middleParentDetails,
+            homeResources: existing.homeResources,
+          });
+        }
         if (existing.parentChildQuestions) setParentChildQuestions(existing.parentChildQuestions);
         if (existing.childNeedsHelpIn) setChildNeedsHelpIn(existing.childNeedsHelpIn);
         if (existing.childNeedsHelpOther) setChildNeedsHelpOther(existing.childNeedsHelpOther);
@@ -1000,6 +1013,21 @@ export function HpcStudentProfileForm({
         attendanceReason1,
         attendanceReason2,
 
+        ...(isMiddle
+          ? {
+              schoolAddress,
+              villageOrWard,
+              brc,
+              crc,
+              state: stateName,
+              homeResources: middleExtraState.homeResources ?? homeResources,
+              middleAboutMe: middleExtraState.middleAboutMe,
+              middleGoals: middleExtraState.middleGoals,
+              middleLearning: middleExtraState.middleLearning,
+              middleAmbition: middleExtraState.middleAmbition,
+              middleParentDetails: middleExtraState.middleParentDetails,
+            }
+          : {}),
         // Preparatory Stage Part A fields (saved only when present / preparatory)
         ...(isPreparatory
           ? {
@@ -2170,13 +2198,13 @@ export function HpcStudentProfileForm({
             </div>
           </div>
 
-          {/* Preparatory Stage Only: शाळेचा अतिरिक्त तपशील (PDF पान ३) */}
-          {isPreparatory && (
+          {/* Preparatory & Middle Stage: शाळेचा अतिरिक्त तपशील */}
+          {(isPreparatory || isMiddle) && (
             <div className="rounded-2xl border border-emerald-200/90 overflow-hidden shadow-sm bg-white">
               <div className="bg-emerald-800 text-white px-5 sm:px-6 py-3 flex items-center justify-between">
                 <div className="flex items-center gap-2 font-black text-sm">
                   <Building2 className="size-4" />
-                  <span>शाळेचा पत्ता व केंद्र माहिती (पूर्वतयारी स्तर — भाग अ १)</span>
+                  <span>शाळेचा पत्ता व केंद्र माहिती (भाग अ १)</span>
                 </div>
                 <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-white text-emerald-900">
                   पान ३
@@ -2722,6 +2750,18 @@ export function HpcStudentProfileForm({
               </div>
             </div>
           </div>
+          )}
+
+          {isMiddle && (
+            <div className="pt-4">
+              <MiddlePartAExtras
+                profileData={{ ...middleExtraState, homeResources: middleExtraState.homeResources ?? homeResources }}
+                onChange={(patch) => {
+                  setMiddleExtraState((prev) => ({ ...prev, ...patch }));
+                  if (patch.homeResources !== undefined) setHomeResources(patch.homeResources);
+                }}
+              />
+            </div>
           )}
 
           {/* Preparatory Stage: भाग अ (२) माझ्याबद्दलच्या गोष्टी (embedded inside Tab 2 just like Payabhut) */}

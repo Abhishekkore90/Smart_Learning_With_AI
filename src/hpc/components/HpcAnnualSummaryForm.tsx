@@ -40,6 +40,7 @@ import {
   HPC_NEXT_CLASS_RECOMMENDATIONS,
 } from "../data/hpcFinalRemarksBank";
 import { PreparatoryAnnualSummarySection } from "./PreparatoryAnnualSummarySection";
+import { MIDDLE_CLASS_CREDIT_CONFIG, MIDDLE_CREDIT_SUBJECT_ROWS } from "../data/middleHpcData";
 
 interface HpcAnnualSummaryFormProps {
   studentId: string;
@@ -157,8 +158,9 @@ export function HpcAnnualSummaryForm({
   const [recommendationsForNextClass, setRecommendationsForNextClass] = useState("");
   const [attendance, setAttendance] = useState<any>(null);
 
-  // Preparatory Stage Part C Extra State
+  // Preparatory & Middle Stage Part C Extra State
   const isPreparatory = stageId === "preparatory";
+  const isMiddle = stageId === "middle";
   const [overallCompetencyLevels, setOverallCompetencyLevels] = useState<{
     awareness?: "beginner" | "proficient" | "advanced" | "";
     sensitivity?: "beginner" | "proficient" | "advanced" | "";
@@ -373,7 +375,7 @@ export function HpcAnnualSummaryForm({
         areaSummaries,
         finalTeacherRemarks,
         recommendationsForNextClass,
-        ...(isPreparatory
+        ...(isPreparatory || isMiddle
           ? {
               overallCompetencyLevels,
               overallObservationNote,
@@ -581,8 +583,8 @@ export function HpcAnnualSummaryForm({
                   </div>
                 </div>
 
-                {/* Preparatory Stage: 3-Dimension Level Matrix (PDF Pages 32-33) */}
-                {isPreparatory && (
+                {/* Preparatory & Middle Stage: 3-Dimension Level Matrix */}
+                {(isPreparatory || isMiddle) && (
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs border-collapse bg-white rounded-xl overflow-hidden border border-slate-200">
                       <thead>
@@ -681,6 +683,120 @@ export function HpcAnnualSummaryForm({
             );
           })}
         </div>
+
+        {/* Middle Stage: एकूण (Overall) + HPC द्वारे मिळवलेले श्रेयांक (PDF Pages 50-52) */}
+        {isMiddle && (() => {
+          const cfg = MIDDLE_CLASS_CREDIT_CONFIG[classId] || MIDDLE_CLASS_CREDIT_CONFIG["6th"];
+          const totalMaxPoints = MIDDLE_CREDIT_SUBJECT_ROWS.reduce(
+            (acc, r) => acc + +(r.credits70 * cfg.ncrfLevel).toFixed(2),
+            0
+          );
+          const totalEarnedPoints = MIDDLE_CREDIT_SUBJECT_ROWS.reduce(
+            (acc, r) => acc + (Number(earnedCredits[r.id]) || 0),
+            0
+          );
+          return (
+            <div className="space-y-6 pt-4 border-t border-slate-200">
+              <div className="p-4 sm:p-5 rounded-2xl border border-amber-200 bg-amber-50/30 space-y-4">
+                <h4 className="text-sm font-black text-slate-900">
+                  एकूण वार्षिक कामगिरी स्तर (Overall Summary)
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {(
+                    [
+                      { key: "awareness", label: "जाणीवजागृती" },
+                      { key: "sensitivity", label: "संवेदनशीलता" },
+                      { key: "creativity", label: "सर्जनशीलता" },
+                    ] as const
+                  ).map((dim) => (
+                    <div key={dim.key} className="p-3 rounded-xl bg-white border border-amber-200 space-y-2">
+                      <div className="text-xs font-black text-slate-800">{dim.label}</div>
+                      <div className="flex gap-1.5">
+                        {(
+                          [
+                            { val: "beginner", lbl: "प्रारंभिक" },
+                            { val: "proficient", lbl: "प्रवीण" },
+                            { val: "advanced", lbl: "प्रगत" },
+                          ] as const
+                        ).map((opt) => {
+                          const active = overallCompetencyLevels[dim.key] === opt.val;
+                          return (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() =>
+                                setOverallCompetencyLevels((prev) => ({ ...prev, [dim.key]: opt.val }))
+                              }
+                              className={`flex-1 py-1.5 rounded-lg text-xs font-bold border ${
+                                active
+                                  ? "bg-orange-600 text-white border-orange-600"
+                                  : "bg-slate-50 text-slate-700 border-slate-200"
+                              }`}
+                            >
+                              {opt.lbl}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 rounded-2xl border border-orange-200 bg-white space-y-3">
+                <h4 className="text-sm font-black text-slate-900">
+                  HPC द्वारे मिळवलेले श्रेयांक ({cfg.labelMarathi} • NCrF स्तर {cfg.ncrfLevel})
+                </h4>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-orange-100 text-orange-950">
+                        <th className="p-2 text-left border border-orange-200">विषय</th>
+                        <th className="p-2 text-center border border-orange-200">HPC ७०% श्रेयांक</th>
+                        <th className="p-2 text-center border border-orange-200">कमाल श्रेयांक-गुण</th>
+                        <th className="p-2 text-center border border-orange-200">मिळवलेले श्रेयांक-गुण</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {MIDDLE_CREDIT_SUBJECT_ROWS.map((row) => {
+                        const maxPts = (row.credits70 * cfg.ncrfLevel).toFixed(2);
+                        return (
+                          <tr key={row.id}>
+                            <td className="p-2 border border-orange-200 font-bold">{row.label}</td>
+                            <td className="p-2 border border-orange-200 text-center">{row.credits70}</td>
+                            <td className="p-2 border border-orange-200 text-center">{maxPts}</td>
+                            <td className="p-2 border border-orange-200 text-center">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max={maxPts}
+                                value={earnedCredits[row.id] ?? ""}
+                                onChange={(e) =>
+                                  setEarnedCredits((prev) => ({
+                                    ...prev,
+                                    [row.id]: parseFloat(e.target.value) || 0,
+                                  }))
+                                }
+                                placeholder={maxPts}
+                                className="w-24 text-center rounded border border-slate-300 px-2 py-1 text-xs font-bold"
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      <tr className="bg-amber-50 font-black">
+                        <td colSpan={2} className="p-2 border border-orange-200 text-right">एकूण :</td>
+                        <td className="p-2 border border-orange-200 text-center">{totalMaxPoints.toFixed(2)}</td>
+                        <td className="p-2 border border-orange-200 text-center text-orange-700">{totalEarnedPoints.toFixed(2)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Preparatory Stage: एकूण (Overall) + HPC द्वारे मिळवलेले श्रेयांक (PDF Pages 34-36) */}
         {isPreparatory && (() => {

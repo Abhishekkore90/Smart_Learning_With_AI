@@ -46,6 +46,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as TeacherIndexRouteImport } from './routes/teacher.index'
 import { Route as StudentIndexRouteImport } from './routes/student.index'
 import { Route as CoursesIndexRouteImport } from './routes/courses.index'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as UploaderSignupRouteImport } from './routes/uploader.signup'
 import { Route as TeacherTimetableRouteImport } from './routes/teacher.timetable'
@@ -82,6 +83,7 @@ import { Route as StudentNoticesRouteImport } from './routes/student.notices'
 import { Route as StudentHomeworkRouteImport } from './routes/student.homework'
 import { Route as CoursesCatalogRouteImport } from './routes/courses.catalog'
 import { Route as CoursesCatIdRouteImport } from './routes/courses.$catId'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AdminWatchersRouteImport } from './routes/admin.watchers'
 import { Route as AdminUploadersRouteImport } from './routes/admin.uploaders'
 import { Route as AdminTimetableRouteImport } from './routes/admin.timetable'
@@ -322,6 +324,11 @@ const CoursesIndexRoute = CoursesIndexRouteImport.update({
   path: '/',
   getParentRoute: () => CoursesRoute,
 } as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/admin/',
   path: '/admin/',
@@ -501,6 +508,11 @@ const CoursesCatIdRoute = CoursesCatIdRouteImport.update({
   id: '/$catId',
   path: '/$catId',
   getParentRoute: () => CoursesRoute,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminWatchersRoute = AdminWatchersRouteImport.update({
   id: '/admin/watchers',
@@ -849,6 +861,7 @@ export interface FileRoutesByFullPath {
   '/admin/timetable': typeof AdminTimetableRoute
   '/admin/uploaders': typeof AdminUploadersRoute
   '/admin/watchers': typeof AdminWatchersRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/courses/$catId': typeof CoursesCatIdRoute
   '/courses/catalog': typeof CoursesCatalogRoute
   '/student/homework': typeof StudentHomeworkRoute
@@ -885,6 +898,7 @@ export interface FileRoutesByFullPath {
   '/teacher/timetable': typeof TeacherTimetableRouteWithChildren
   '/uploader/signup': typeof UploaderSignupRoute
   '/admin/': typeof AdminIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/courses/': typeof CoursesIndexRoute
   '/student/': typeof StudentIndexRoute
   '/teacher/': typeof TeacherIndexRoute
@@ -977,6 +991,7 @@ export interface FileRoutesByTo {
   '/admin/timetable': typeof AdminTimetableRoute
   '/admin/uploaders': typeof AdminUploadersRoute
   '/admin/watchers': typeof AdminWatchersRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/courses/$catId': typeof CoursesCatIdRoute
   '/courses/catalog': typeof CoursesCatalogRoute
   '/student/homework': typeof StudentHomeworkRoute
@@ -1013,6 +1028,7 @@ export interface FileRoutesByTo {
   '/teacher/timetable': typeof TeacherTimetableRouteWithChildren
   '/uploader/signup': typeof UploaderSignupRoute
   '/admin': typeof AdminIndexRoute
+  '/blog': typeof BlogIndexRoute
   '/courses': typeof CoursesIndexRoute
   '/student': typeof StudentIndexRoute
   '/teacher': typeof TeacherIndexRoute
@@ -1107,6 +1123,7 @@ export interface FileRoutesById {
   '/admin/timetable': typeof AdminTimetableRoute
   '/admin/uploaders': typeof AdminUploadersRoute
   '/admin/watchers': typeof AdminWatchersRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/courses/$catId': typeof CoursesCatIdRoute
   '/courses/catalog': typeof CoursesCatalogRoute
   '/student/homework': typeof StudentHomeworkRoute
@@ -1143,6 +1160,7 @@ export interface FileRoutesById {
   '/teacher/timetable': typeof TeacherTimetableRouteWithChildren
   '/uploader/signup': typeof UploaderSignupRoute
   '/admin/': typeof AdminIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/courses/': typeof CoursesIndexRoute
   '/student/': typeof StudentIndexRoute
   '/teacher/': typeof TeacherIndexRoute
@@ -1238,6 +1256,7 @@ export interface FileRouteTypes {
     | '/admin/timetable'
     | '/admin/uploaders'
     | '/admin/watchers'
+    | '/blog/$slug'
     | '/courses/$catId'
     | '/courses/catalog'
     | '/student/homework'
@@ -1274,6 +1293,7 @@ export interface FileRouteTypes {
     | '/teacher/timetable'
     | '/uploader/signup'
     | '/admin/'
+    | '/blog/'
     | '/courses/'
     | '/student/'
     | '/teacher/'
@@ -1366,6 +1386,7 @@ export interface FileRouteTypes {
     | '/admin/timetable'
     | '/admin/uploaders'
     | '/admin/watchers'
+    | '/blog/$slug'
     | '/courses/$catId'
     | '/courses/catalog'
     | '/student/homework'
@@ -1402,6 +1423,7 @@ export interface FileRouteTypes {
     | '/teacher/timetable'
     | '/uploader/signup'
     | '/admin'
+    | '/blog'
     | '/courses'
     | '/student'
     | '/teacher'
@@ -1495,6 +1517,7 @@ export interface FileRouteTypes {
     | '/admin/timetable'
     | '/admin/uploaders'
     | '/admin/watchers'
+    | '/blog/$slug'
     | '/courses/$catId'
     | '/courses/catalog'
     | '/student/homework'
@@ -1531,6 +1554,7 @@ export interface FileRouteTypes {
     | '/teacher/timetable'
     | '/uploader/signup'
     | '/admin/'
+    | '/blog/'
     | '/courses/'
     | '/student/'
     | '/teacher/'
@@ -1625,6 +1649,7 @@ export interface RootRouteChildren {
   AdminTimetableRoute: typeof AdminTimetableRoute
   AdminUploadersRoute: typeof AdminUploadersRoute
   AdminWatchersRoute: typeof AdminWatchersRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   StudentHomeworkRoute: typeof StudentHomeworkRoute
   StudentNoticesRoute: typeof StudentNoticesRoute
   StudentQuestionBankRoute: typeof StudentQuestionBankRoute
@@ -1659,6 +1684,7 @@ export interface RootRouteChildren {
   TeacherTimetableRoute: typeof TeacherTimetableRouteWithChildren
   UploaderSignupRoute: typeof UploaderSignupRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   StudentIndexRoute: typeof StudentIndexRoute
   TeacherIndexRoute: typeof TeacherIndexRoute
   AdminStudentStudentIdRoute: typeof AdminStudentStudentIdRoute
@@ -1932,6 +1958,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CoursesIndexRouteImport
       parentRoute: typeof CoursesRoute
     }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/': {
       id: '/admin/'
       path: '/admin'
@@ -2183,6 +2216,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/courses/$catId'
       preLoaderRoute: typeof CoursesCatIdRouteImport
       parentRoute: typeof CoursesRoute
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/watchers': {
       id: '/admin/watchers'
@@ -2713,6 +2753,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminTimetableRoute: AdminTimetableRoute,
   AdminUploadersRoute: AdminUploadersRoute,
   AdminWatchersRoute: AdminWatchersRoute,
+  BlogSlugRoute: BlogSlugRoute,
   StudentHomeworkRoute: StudentHomeworkRoute,
   StudentNoticesRoute: StudentNoticesRoute,
   StudentQuestionBankRoute: StudentQuestionBankRoute,
@@ -2747,6 +2788,7 @@ const rootRouteChildren: RootRouteChildren = {
   TeacherTimetableRoute: TeacherTimetableRouteWithChildren,
   UploaderSignupRoute: UploaderSignupRoute,
   AdminIndexRoute: AdminIndexRoute,
+  BlogIndexRoute: BlogIndexRoute,
   StudentIndexRoute: StudentIndexRoute,
   TeacherIndexRoute: TeacherIndexRoute,
   AdminStudentStudentIdRoute: AdminStudentStudentIdRoute,
