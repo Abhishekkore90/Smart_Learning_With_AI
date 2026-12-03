@@ -1763,6 +1763,20 @@ export async function bulkUploadHpcRubrics(
 // DYNAMIC HPC GOALS & COMPETENCIES (Admin & Excel Uploaded)
 // ===========================================================================
 
+const INVALID_GOAL_LEVEL_RE = /^(आकाश|निर्झर|पर्वत|प्रवाह|beginner|proficient|advanced|स्तर)(\s*[-:—]|$)/i;
+
+function isValidGoalEntry(code: string, title: string, stageId: HpcStageId): boolean {
+  const c = (code || "").trim();
+  const t = (title || "").trim();
+  if (!c || INVALID_GOAL_LEVEL_RE.test(c) || INVALID_GOAL_LEVEL_RE.test(t)) {
+    return false;
+  }
+  if (stageId === "foundational" && !/^CG/i.test(c)) {
+    return false;
+  }
+  return true;
+}
+
 export async function getHpcCurricularGoals(stageId?: HpcStageId): Promise<HpcCurricularGoal[]> {
   try {
     const customSnap = await getDocs(collection(db, "hpc_custom_goals"));
@@ -1777,7 +1791,7 @@ export async function getHpcCurricularGoals(stageId?: HpcStageId): Promise<HpcCu
         stageId: raw.stageId || "foundational",
         areaOrSubjectId: raw.areaOrSubjectId || raw.subjectOrArea || "general",
       };
-      if (!stageId || data.stageId === stageId) {
+      if ((!stageId || data.stageId === stageId) && isValidGoalEntry(data.code, data.titleMarathi, data.stageId)) {
         customList.push(data);
       }
     });
@@ -1788,12 +1802,14 @@ export async function getHpcCurricularGoals(stageId?: HpcStageId): Promise<HpcCu
       const data = d.data() as HpcDynamicActivity;
       if (data.goalCode && (!stageId || data.stageId === stageId)) {
         const cleanCode = data.goalCode.trim();
+        const title = data.goalTitle || cleanCode;
+        if (!isValidGoalEntry(cleanCode, title, data.stageId)) return;
         const gId = `CUSTOM-${cleanCode}`;
         if (!customList.some((g) => g.code === cleanCode || g.id === gId)) {
           customList.push({
             id: gId,
             code: cleanCode,
-            titleMarathi: data.goalTitle || cleanCode,
+            titleMarathi: title,
             stageId: data.stageId,
             areaOrSubjectId: data.subjectOrArea || "general",
           });
