@@ -13,6 +13,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
+import { PathTachanLivePreview } from "@/components/seo/PathTachanLivePreview";
 import {
   PLAY_STORE_URL,
   SEO_PAGES,
@@ -190,23 +191,31 @@ export function SeoFeatureLandingPage({ slug }: { slug: string }) {
           </section>
         )}
 
-        {/* App Screenshot */}
-        {page.screenshotUrl && (
+        {/* App Screenshot / Live Sample Preview */}
+        {(page.screenshotUrl || page.slug === "path-tachan") && (
           <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
             <div className="flex items-center gap-2">
               <ImageIcon className="size-5 text-orange-600" />
               <h2 className="text-xl font-black text-slate-900 dark:text-white">
-                ॲपमधील दृश्य (Screenshot)
+                {page.slug === "path-tachan"
+                  ? "अॅपमधील थेट नमुना (Live Sample Preview)"
+                  : "अॅपमधील दृश्य (Screenshot)"}
               </h2>
             </div>
-            <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
-              <img
-                src={page.screenshotUrl}
-                alt={page.screenshotAlt}
-                loading="lazy"
-                className="w-full h-auto max-h-[520px] object-contain mx-auto"
-              />
-            </div>
+            {page.slug === "path-tachan" ? (
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-3 sm:p-5">
+                <PathTachanLivePreview />
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+                <img
+                  src={page.screenshotUrl}
+                  alt={page.screenshotAlt}
+                  loading="lazy"
+                  className="w-full h-auto max-h-[520px] object-contain mx-auto"
+                />
+              </div>
+            )}
           </section>
         )}
 

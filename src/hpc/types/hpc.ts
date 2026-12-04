@@ -303,6 +303,13 @@ export interface HpcAreaAssessment {
   // Independent level selections for each and every rubric dimension / aspect
   rubricLevels?: Record<string, "beginner" | "proficient" | "advanced" | "">;
   rubricTexts?: Record<string, string>;
+  savedRubrics?: Array<{
+    id?: string;
+    dimension: string;
+    beginner: string;
+    proficient: string;
+    advanced: string;
+  }>;
   
   // Optional custom text for dimensions if edited
   awarenessText?: string;

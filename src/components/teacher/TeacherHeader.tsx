@@ -34,6 +34,7 @@ export function TeacherHeader() {
   const location = useLocation();
   const t = DICTIONARY[lang];
   const [langOpen, setLangOpen] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
 
   const isDashboard = location.pathname === "/teacher" || location.pathname === "/teacher/";
 
@@ -50,31 +51,34 @@ export function TeacherHeader() {
   };
 
   return (
-    <header className="bg-white/80 backdrop-blur-2xl border-b border-slate-200/60 text-slate-800 h-16 fixed top-0 left-0 right-0 z-[60] px-3 sm:px-4 md:px-6 flex items-center justify-between shadow-[0_4px_30px_rgba(0,0,0,0.03)] transition-all">
-      <div className="flex items-center gap-2 sm:gap-4">
+    <header className="bg-white/90 backdrop-blur-2xl border-b border-slate-200/60 text-slate-800 h-14 sm:h-16 fixed top-0 left-0 right-0 z-[60] px-2.5 sm:px-4 md:px-6 flex items-center justify-between gap-2 shadow-[0_4px_30px_rgba(0,0,0,0.03)] transition-all">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <button
           onClick={() =>
             window.dispatchEvent(new CustomEvent("toggle-teacher-sidebar"))
           }
-          className="lg:hidden size-9 sm:size-10 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 transition-all active:scale-95 shadow-sm"
+          className="lg:hidden size-8 sm:size-10 shrink-0 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 transition-all active:scale-95 shadow-sm"
+          aria-label="Toggle Menu"
         >
-          <Menu className="size-5" />
+          <Menu className="size-4 sm:size-5" />
         </button>
 
         {/* Home Back Button (Navigates to main landing homepage) */}
         <Link
           to="/"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gradient-to-r from-slate-100 to-indigo-50 hover:from-indigo-100 hover:to-purple-100 text-slate-800 hover:text-indigo-900 border border-slate-300/80 rounded-xl text-xs font-black transition-all shadow-xs active:scale-95 cursor-pointer shrink-0"
+          className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 bg-gradient-to-r from-slate-100 to-indigo-50 hover:from-indigo-100 hover:to-purple-100 text-slate-800 hover:text-indigo-900 border border-slate-300/80 rounded-xl text-xs font-black transition-all shadow-xs active:scale-95 cursor-pointer shrink-0"
           title="मुख्य होमपेजवर जा (Go to Main Homepage)"
         >
           <ArrowLeft className="size-3.5 text-indigo-600 shrink-0" />
-          <Home className="size-3.5 text-indigo-600 shrink-0 hidden xs:inline" />
-          <span className="font-extrabold text-[11px] sm:text-xs">मुख्य पान (Home)</span>
+          <Home className="size-3.5 text-indigo-600 shrink-0 hidden sm:inline" />
+          <span className="font-extrabold text-[11px] sm:text-xs whitespace-nowrap">
+            मुख्य पान<span className="hidden sm:inline"> (Home)</span>
+          </span>
         </Link>
 
         {/* Brand Section */}
-        <Link to="/teacher" className="flex items-center gap-2.5 group">
-          <div className="size-9 sm:size-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center border border-white/50 shadow-lg overflow-hidden group-hover:scale-105 transition-transform duration-300">
+        <Link to="/teacher" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+          <div className="size-8 sm:size-10 shrink-0 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center border border-white/50 shadow-md overflow-hidden group-hover:scale-105 transition-transform duration-300">
             <svg
               className="size-5 sm:size-6 text-slate-800 drop-shadow-md"
               viewBox="0 0 100 100"
@@ -114,22 +118,22 @@ export function TeacherHeader() {
         {!isDashboard && (
           <Link
             to="/teacher"
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-gradient-to-r from-indigo-50 to-purple-50 hover:from-indigo-100 hover:to-purple-100 text-indigo-700 hover:text-indigo-900 border border-indigo-200/80 rounded-xl text-xs font-black transition-all shadow-sm active:scale-95 cursor-pointer shrink-0"
+            className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 bg-gradient-to-r from-indigo-50 to-purple-50 hover:from-indigo-100 hover:to-purple-100 text-indigo-700 hover:text-indigo-900 border border-indigo-200/80 rounded-xl text-xs font-black transition-all shadow-sm active:scale-95 cursor-pointer shrink-0"
             title="शिक्षक डॅशबोर्डवर मागे जा (Back to Teacher Dashboard)"
           >
             <ArrowLeft className="size-3.5 shrink-0" />
-            <span className="font-bold hidden xs:inline">डॅशबोर्ड (Dashboard)</span>
+            <span className="font-bold">डॅशबोर्ड (Dashboard)</span>
           </Link>
         )}
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         {/* WhatsApp Group for Join */}
         <a
           href="https://chat.whatsapp.com/IUcC4XskSSQF8dFpQWUMb4?s=sh&p=a&mlu=4&ilr=4"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-emerald-50 hover:bg-[#25D366] text-emerald-800 hover:text-white border border-emerald-300 hover:border-[#25D366] rounded-xl text-xs font-black transition-all shadow-xs active:scale-95 group/wa shrink-0 cursor-pointer"
+          className="flex items-center justify-center gap-1.5 size-8 sm:size-auto sm:px-3 sm:py-2 bg-emerald-50 hover:bg-[#25D366] text-emerald-800 hover:text-white border border-emerald-300 hover:border-[#25D366] rounded-xl text-xs font-black transition-all shadow-xs active:scale-95 group/wa shrink-0 cursor-pointer"
           title="WhatsApp ग्रुप जॉईन करा (Join WhatsApp Group)"
         >
           <WhatsAppIcon className="size-4 fill-[#25D366] group-hover/wa:fill-white transition-colors shrink-0" />
@@ -200,7 +204,7 @@ export function TeacherHeader() {
         {/* User profile & logout controls / Guest Login Button */}
         {user ? (
           <>
-            <Link to="/teacher/settings" className="flex items-center gap-3 pl-1 hover:opacity-85 active:scale-95 transition-all cursor-pointer">
+            <Link to="/teacher/settings" className="flex items-center gap-2 sm:gap-3 hover:opacity-85 active:scale-95 transition-all cursor-pointer shrink-0">
               <div className="text-right hidden md:block">
                 <div className="text-xs font-bold text-slate-800 leading-none">
                   {user.displayName || "Teacher"}
@@ -209,15 +213,16 @@ export function TeacherHeader() {
                   Educator
                 </div>
               </div>
-              <div className="size-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-500 font-bold shadow-inner border border-slate-200/60 overflow-hidden relative group">
-                {user.photoURL ? (
+              <div className="size-8 sm:size-10 shrink-0 bg-slate-100 rounded-full flex items-center justify-center text-slate-500 font-bold shadow-inner border border-slate-200/60 overflow-hidden relative group">
+                {user.photoURL && !avatarError ? (
                   <img
                     src={user.photoURL}
                     alt="Profile"
+                    onError={() => setAvatarError(true)}
                     className="size-full object-cover group-hover:scale-110 transition-transform duration-300"
                   />
                 ) : (
-                  <User className="size-5" />
+                  <User className="size-4 sm:size-5" />
                 )}
                 <div className="absolute inset-0 ring-1 ring-inset ring-black/10 rounded-full" />
               </div>
@@ -225,8 +230,9 @@ export function TeacherHeader() {
 
             <button
               onClick={handleSignOut}
-              className="size-10 rounded-xl bg-red-50 hover:bg-red-500 border border-red-100 hover:border-red-500 flex items-center justify-center text-red-500 hover:text-white transition-all shadow-sm hover:shadow-md active:scale-95 group ml-1"
+              className="size-8 sm:size-10 shrink-0 rounded-xl bg-red-50 hover:bg-red-500 border border-red-100 hover:border-red-500 flex items-center justify-center text-red-500 hover:text-white transition-all shadow-sm hover:shadow-md active:scale-95 group"
               title="Logout"
+              aria-label="Logout"
             >
               <LogOut className="size-4 group-hover:-translate-x-0.5 transition-transform" />
             </button>

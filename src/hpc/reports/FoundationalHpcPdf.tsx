@@ -219,7 +219,7 @@ export function FoundationalHpcPdf({
 
   // Split long school name / address gracefully across the two official lines
   let schoolNameLine = schoolName;
-  let schoolAddressLine = schoolSettings?.address || "";
+  let schoolAddressLine = schoolSettings?.address || (profile as any)?.schoolAddress || "";
   if (!schoolAddressLine && schoolName.includes(",")) {
     const parts = schoolName.split(",");
     schoolNameLine = parts[0].trim();
@@ -272,6 +272,12 @@ export function FoundationalHpcPdf({
     const s = String(cls).toLowerCase().trim();
     if (s === "1st" || s === "1" || s.includes("१") || s.includes("पहिल")) return "पहिली";
     if (s === "2nd" || s === "2" || s.includes("२") || s.includes("दुसर")) return "दुसरी";
+    if (s === "3rd" || s === "3" || s.includes("३") || s.includes("तिसर")) return "तिसरी";
+    if (s === "4th" || s === "4" || s.includes("४") || s.includes("चौथ")) return "चौथी";
+    if (s === "5th" || s === "5" || s.includes("५") || s.includes("पाचव")) return "पाचवी";
+    if (s === "6th" || s === "6" || s.includes("६") || s.includes("सहाव")) return "सहावी";
+    if (s === "7th" || s === "7" || s.includes("७") || s.includes("सातव")) return "सातवी";
+    if (s === "8th" || s === "8" || s.includes("८") || s.includes("आठव")) return "आठवी";
     if (s === "balvatika_1" || s.includes("बालवाटिका १") || s.includes("बालवाटिका 1")) return "बालवाटिका १";
     if (s === "balvatika_2" || s.includes("बालवाटिका २") || s.includes("बालवाटिका 2")) return "बालवाटिका २";
     if (s === "balvatika_3" || s.includes("बालवाटिका ३") || s.includes("बालवाटिका 3")) return "बालवाटिका ३";
@@ -464,127 +470,150 @@ export function FoundationalHpcPdf({
         }
       `}</style>
       {/* =========================================================================
-          PAGE 1: COVER PAGE (मुद्रित मुखपृष्ठ - SCERT Official 100% Replica)
+          PAGE 1: COVER PAGE (मुद्रित मुखपृष्ठ)
       ========================================================================= */}
-      <div className="pdf-page w-[794px] h-[1123px] max-h-[1123px] overflow-hidden mx-auto bg-[#ffb988] flex flex-col justify-between relative box-border shadow-md">
-        {/* Top Peach Portion */}
-        <div className="px-10 pt-7 pb-4 flex flex-col items-center justify-between flex-shrink-0">
-          {/* Top Header: Right aligned 'पथदर्शी प्रकल्प' */}
-          <div className="w-full flex justify-end pr-2">
-            <span className="text-base font-black text-slate-900 tracking-wider">
+      <div className="pdf-page w-[794px] h-[1123px] max-h-[1123px] overflow-hidden px-9 pt-8 pb-7 mx-auto bg-white border border-orange-200/80 flex flex-col justify-between relative box-border shadow-md">
+        {/* Top-right dual orange corner triangle matching all other pages */}
+        <div
+          className="absolute top-0 right-0 w-28 h-16 pointer-events-none"
+          style={{ background: "linear-gradient(225deg, #f3b178 45%, transparent 45%)" }}
+        />
+        <div
+          className="absolute top-0 right-0 w-20 h-12 pointer-events-none"
+          style={{ background: "linear-gradient(225deg, #d9651a 50%, transparent 50%)" }}
+        />
+        {/* Bottom-left orange corner triangle */}
+        <div
+          className="absolute bottom-0 left-0 w-24 h-14 pointer-events-none"
+          style={{ background: "linear-gradient(45deg, #d9651a 48%, transparent 48%)" }}
+        />
+        {/* Bottom-right soft peach accent */}
+        <div
+          className="absolute bottom-0 right-0 w-28 h-14 pointer-events-none"
+          style={{ background: "linear-gradient(315deg, #fde4cf 48%, transparent 48%)" }}
+        />
+
+        {/* Top Official Header Band */}
+        <div className="relative z-10 space-y-5">
+          <div className="flex items-center justify-between">
+            <span className="inline-block text-xs font-black border border-[#d9651a] px-4 py-1 rounded-full tracking-wider bg-[#fdece0] text-[#b54809] whitespace-nowrap">
+              &apos;STARS&apos; प्रकल्पांतर्गत
+            </span>
+            <span className="text-sm font-black text-slate-800 tracking-wider pr-8">
               पथदर्शी प्रकल्प
             </span>
           </div>
 
-          {/* Project Tag: 'STARS' प्रकल्पांतर्गत */}
-          <div className="my-2">
-            <span className="inline-block text-xs font-black border border-slate-900 px-5 py-0.5 rounded-full tracking-wider bg-transparent text-slate-900">
-              'STARS' प्रकल्पांतर्गत
-            </span>
-          </div>
-
-          {/* Emblems Row: 3 Official Logos */}
-          <div className="w-full flex items-center justify-around px-2 my-2">
-            {/* NCERT / PARAKH */}
+          {/* Emblems Row: 3 Official Logos in a cohesive peach-tinted card */}
+          <div className="w-full flex items-center justify-around px-4 py-4 rounded-2xl bg-[#ffb988]/85 border border-[#d9651a]/40 shadow-xs">
             <div className="text-center w-36 flex flex-col items-center">
               <img
                 src={HPC_BASE64_IMAGES.ncertParakhLogo}
                 alt="NCERT PARAKH"
-                className="h-20 w-auto object-contain"
+                className="h-20 w-auto object-contain rounded-lg"
               />
             </div>
-
-            {/* Maharashtra Shasan Seal */}
             <div className="text-center w-36 flex flex-col items-center">
               <img
                 src={HPC_BASE64_IMAGES.maharashtraSealLogo}
                 alt="महाराष्ट्र शासन"
-                className="h-20 w-auto object-contain"
+                className="h-20 w-auto object-contain rounded-lg"
               />
             </div>
-
-            {/* SCERT Pune */}
             <div className="text-center w-44 flex flex-col items-center">
               <img
                 src={HPC_BASE64_IMAGES.scertPuneLogo}
                 alt="SCERT Pune"
-                className="h-20 w-auto object-contain"
+                className="h-20 w-auto object-contain rounded-lg"
               />
             </div>
           </div>
 
           {/* Main Titles */}
-          <div className="text-center my-3">
-            <h1 className="text-[44px] font-black text-[#e6006e] tracking-tight leading-none drop-shadow-2xs">
+          <div className="text-center pt-4 pb-2 space-y-3">
+            <h1 className="text-[44px] font-black text-[#e6006e] tracking-tight leading-none">
               समग्र प्रगतिपत्रक (HPC)
             </h1>
-            <h2 className="text-[32px] font-black text-slate-900 tracking-wider mt-2.5">
-              {stageTitle}
-            </h2>
+            <div className="inline-block bg-gradient-to-r from-[#d9651a] to-[#ea8c3d] text-white px-10 py-2 rounded-full shadow-xs">
+              <h2 className="text-[26px] font-black tracking-wider leading-none">
+                {stageTitle}
+              </h2>
+            </div>
+            <p className="text-xs font-bold text-slate-600 pt-1">
+              राष्ट्रीय शैक्षणिक धोरण (NEP 2020) व राज्य अभ्यासक्रम आराखड्यानुसार
+            </p>
           </div>
         </div>
 
-        {/* Orange Horizontal Stripe Divider */}
-        <div className="w-full h-3 bg-[#e86b24] shrink-0" />
+        {/* Orange Divider */}
+        <div className="w-full h-1 bg-gradient-to-r from-transparent via-[#d9651a] to-transparent relative z-10" />
 
-        {/* Student Information Section on Cover Page */}
-        <div className="w-full flex-1 relative overflow-hidden bg-[#ffb988] flex flex-col items-center justify-center px-10 py-6">
-          <div className="w-full max-w-[620px] bg-[#f0f6ff] rounded-[24px] border border-[#ea580c] shadow-[0_4px_20px_-4px_rgba(234,88,12,0.15)] p-8 relative overflow-hidden">
-            <div className="space-y-4 text-base font-bold text-slate-900 relative z-10">
+        {/* Student Information Card */}
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-6">
+          <div className="w-full max-w-[640px] bg-gradient-to-br from-[#fffaf5] to-[#fdece0]/60 rounded-[24px] border-2 border-[#d9651a] shadow-sm p-8 space-y-5">
+            <div className="text-center border-b border-[#d9651a]/30 pb-3">
+              <span className="text-sm font-black text-[#b54809] tracking-wider uppercase">
+                विद्यार्थी परिचय पत्र
+              </span>
+            </div>
+
+            <div className="space-y-4 text-base font-bold text-slate-900">
               {/* Row 1: नाव */}
-              <div className="flex items-center">
-                <span className="w-32 text-[#d97706] font-black tracking-wide text-lg shrink-0">नाव</span>
-                <span className="mr-3 text-[#d97706] font-black text-lg">:</span>
+              <div className="flex items-center border-b border-orange-200/70 pb-2.5">
+                <span className="w-36 text-[#b54809] font-black text-lg shrink-0">नाव</span>
+                <span className="mr-3 text-[#b54809] font-black text-lg">:</span>
                 <span className="flex-1 text-slate-900 text-lg font-black tracking-wide truncate">{studentDisplayName}</span>
               </div>
 
               {/* Row 2: हजेरी क्र. & तुकडी */}
-              <div className="flex items-center">
-                <span className="w-32 text-[#d97706] font-black tracking-wide text-lg shrink-0">हजेरी क्र.</span>
-                <span className="mr-3 text-[#d97706] font-black text-lg">:</span>
+              <div className="flex items-center border-b border-orange-200/70 pb-2.5">
+                <span className="w-36 text-[#b54809] font-black text-lg shrink-0">हजेरी क्र.</span>
+                <span className="mr-3 text-[#b54809] font-black text-lg">:</span>
                 <div className="flex items-center gap-3 text-lg font-black text-slate-900">
                   <span>{studentRollNo}</span>
                   <span className="text-slate-400 font-light mx-2">|</span>
-                  <span className="text-[#d97706] font-black">तुकडी</span>
-                  <span className="text-[#d97706] font-black">:</span>
+                  <span className="text-[#b54809] font-black">तुकडी</span>
+                  <span className="text-[#b54809] font-black">:</span>
                   <span>{studentDivision}</span>
                 </div>
               </div>
 
               {/* Row 3: जन. रजि. नं. */}
-              <div className="flex items-center">
-                <span className="w-32 text-[#d97706] font-black tracking-wide text-lg shrink-0">जन. रजि. नं.</span>
-                <span className="mr-3 text-[#d97706] font-black text-lg">:</span>
+              <div className="flex items-center border-b border-orange-200/70 pb-2.5">
+                <span className="w-36 text-[#b54809] font-black text-lg shrink-0">जन. रजि. नं.</span>
+                <span className="mr-3 text-[#b54809] font-black text-lg">:</span>
                 <span className="flex-1 text-slate-900 text-lg font-black font-mono">{studentGrNoDisplay}</span>
               </div>
 
               {/* Row 4: शाळा */}
-              <div className="flex items-center">
-                <span className="w-32 text-[#d97706] font-black tracking-wide text-lg shrink-0">शाळा</span>
-                <span className="mr-3 text-[#d97706] font-black text-lg">:</span>
+              <div className="flex items-center border-b border-orange-200/70 pb-2.5">
+                <span className="w-36 text-[#b54809] font-black text-lg shrink-0">शाळा</span>
+                <span className="mr-3 text-[#b54809] font-black text-lg">:</span>
                 <span className="flex-1 text-slate-900 text-lg font-black leading-snug">{studentSchoolName}</span>
               </div>
 
               {/* Row 5: इयत्ता */}
               <div className="flex items-center">
-                <span className="w-32 text-[#d97706] font-black tracking-wide text-lg shrink-0">इयत्ता</span>
-                <span className="mr-3 text-[#d97706] font-black text-lg">:</span>
+                <span className="w-36 text-[#b54809] font-black text-lg shrink-0">इयत्ता</span>
+                <span className="mr-3 text-[#b54809] font-black text-lg">:</span>
                 <span className="flex-1 text-slate-900 text-lg font-black">{getDisplayClassMarathi(student.class)}</span>
               </div>
             </div>
           </div>
 
           {/* Academic Year Badge */}
-          <div className="mt-5 flex items-center justify-center">
-            <span className="inline-flex items-center gap-2 px-6 py-1.5 rounded-full bg-white/95 border border-[#e86b24]/40 text-xs font-black text-[#d9651a] shadow-xs tracking-wider">
+          <div className="mt-6 flex items-center justify-center">
+            <span className="inline-flex items-center gap-2 px-7 py-2 rounded-full bg-[#fdece0] border border-[#d9651a] text-xs font-black text-[#b54809] shadow-xs tracking-wider">
               <span>शैक्षणिक वर्ष :</span>
               <span className="font-mono text-sm text-slate-900">{academicYear}</span>
             </span>
           </div>
         </div>
 
-        {/* Bottom Orange Base Bar */}
-        <div className="w-full h-4 bg-[#e86b24] shrink-0" />
+        {/* Bottom Footer */}
+        <div className="relative z-10 text-center text-[11px] font-bold text-slate-500 pt-2 border-t border-orange-200/70">
+          राज्य शैक्षणिक संशोधन व प्रशिक्षण परिषद, महाराष्ट्र, पुणे (SCERT)
+        </div>
       </div>
 
       {/* =========================================================================
@@ -1615,15 +1644,16 @@ export function FoundationalHpcPdf({
               {/* Row 1 */}
               <div className="flex items-center justify-between gap-1">
                 {[
-                  { name: "वाचन" },
-                  { name: "नृत्य" },
-                  { name: "गायन" },
-                  { name: "वादन" },
-                  { name: "क्रीडा किंवा खेळ" },
-                  { name: "सर्जनशील लेखन" },
-                ].map(({ name }) => {
+                  { name: "वाचन", aliases: ["वाचन"] },
+                  { name: "नृत्य", aliases: ["नृत्य"] },
+                  { name: "गायन", aliases: ["गायन"] },
+                  { name: "वादन", aliases: ["वादन", "वाद्य"] },
+                  { name: "क्रीडा किंवा खेळ", aliases: ["क्रीडा", "खेळ"] },
+                  { name: "सर्जनशील लेखन", aliases: ["सर्जनशील लेखन", "लेखन"] },
+                ].map(({ name, aliases }) => {
                   const checked = Boolean(
-                    profile?.hobbies && profile.hobbies.some((h) => h.includes(name) || name.includes(h))
+                    profile?.hobbies &&
+                      profile.hobbies.some((h) => aliases.some((al) => h.includes(al) || al.includes(h)))
                   );
                   return (
                     <div key={name} className="flex items-center gap-1.5 shrink-0">
@@ -1639,21 +1669,23 @@ export function FoundationalHpcPdf({
               {/* Row 2 */}
               <div className="flex items-center justify-between gap-1">
                 {[
-                  { name: "बागकाम" },
-                  { name: "योगाभ्यास" },
-                  { name: "कला" },
-                  { name: "हस्तकला" },
-                  { name: "पाककला" },
-                  { name: "इतर" },
-                ].map(({ name }) => {
-                  const checked = Boolean(
-                    profile?.hobbies && profile.hobbies.some((h) => h.includes(name) || name.includes(h))
-                  );
+                  { name: "बागकाम", aliases: ["बागकाम"] },
+                  { name: "योगाभ्यास", aliases: ["योगाभ्यास", "योग"] },
+                  { name: "कला", aliases: ["कला", "चित्रकला"] },
+                  { name: "हस्तकला", aliases: ["हस्तकला"] },
+                  { name: "पाककला", aliases: ["पाककला", "स्वयंपाक"] },
+                  { name: "इतर", aliases: ["इतर"] },
+                ].map(({ name, aliases }) => {
                   const isOther = name === "इतर";
+                  const checked = Boolean(
+                    (profile?.hobbies &&
+                      profile.hobbies.some((h) => aliases.some((al) => h.includes(al) || al.includes(h)))) ||
+                      (isOther && profile?.otherHobby?.trim())
+                  );
                   const otherLabel = isOther && profile?.otherHobby ? `इतर (${profile.otherHobby})` : name;
                   return (
-                    <div key={name} className="flex items-center gap-1.5 shrink-0">
-                      <span className="font-bold text-slate-900 text-[11px] whitespace-nowrap">{otherLabel}</span>
+                    <div key={name} className={`flex items-center gap-1.5 ${isOther ? "min-w-0" : "shrink-0"}`}>
+                      <span className={`font-bold text-slate-900 text-[11px] ${isOther ? "break-words" : "whitespace-nowrap"}`}>{otherLabel}</span>
                       <span className="w-4.5 h-4.5 border border-black bg-white inline-flex items-center justify-center font-black text-rose-600 text-xs shrink-0">
                         {checked ? "✓" : ""}
                       </span>
@@ -2312,7 +2344,7 @@ export function FoundationalHpcPdf({
                       <div className="text-[9.5px] font-bold text-slate-800 mb-0.5">
                         करताना मदत लागते.
                       </div>
-                      <HelpOptions selected={currentAssessment?.threeSixty?.selfAssessment?.neededHelpFrom?.[0] || ""} />
+                      <HelpOptions selected={currentAssessment?.threeSixty?.selfAssessment?.neededHelpFrom || []} />
                     </div>
                   </div>
                 </div>
@@ -2344,7 +2376,7 @@ export function FoundationalHpcPdf({
                       <div className="text-[9.5px] font-bold text-slate-800 mb-0.5">
                         करताना मदत लागते.
                       </div>
-                      <HelpOptions selected={currentAssessment?.threeSixty?.peerAssessment?.peerNeededHelpFrom?.[0] || ""} />
+                      <HelpOptions selected={currentAssessment?.threeSixty?.peerAssessment?.peerNeededHelpFrom || []} />
                     </div>
                   </div>
                 </div>

@@ -303,6 +303,13 @@ export function MiddlePartAExtras({ profileData, onChange }: MiddlePartAExtrasPr
               );
             })}
           </div>
+          <input
+            type="text"
+            value={profileData.homeResourcesOther || ""}
+            onChange={(e) => onChange({ homeResourcesOther: e.target.value })}
+            placeholder="इतर साधने (असल्यास लिहा)..."
+            className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+          />
         </div>
 
         <div className="space-y-2.5">
@@ -368,6 +375,17 @@ export function MiddlePartAExtras({ profileData, onChange }: MiddlePartAExtrasPr
               );
             })}
           </div>
+          <input
+            type="text"
+            value={parentDetails.helpAreasOther || ""}
+            onChange={(e) =>
+              onChange({
+                middleParentDetails: { ...parentDetails, helpAreasOther: e.target.value },
+              })
+            }
+            placeholder="इतर साहाय्याचे क्षेत्र (असल्यास लिहा)..."
+            className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+          />
         </div>
 
         <textarea

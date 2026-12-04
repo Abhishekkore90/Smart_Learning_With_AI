@@ -40,6 +40,7 @@ import {
   HPC_NEXT_CLASS_RECOMMENDATIONS,
 } from "../data/hpcFinalRemarksBank";
 import { PreparatoryAnnualSummarySection } from "./PreparatoryAnnualSummarySection";
+import { PREP_CLASS_CREDIT_CONFIG } from "../data/preparatoryHpcData";
 import { MIDDLE_CLASS_CREDIT_CONFIG, MIDDLE_CREDIT_SUBJECT_ROWS } from "../data/middleHpcData";
 
 interface HpcAnnualSummaryFormProps {
@@ -800,8 +801,11 @@ export function HpcAnnualSummaryForm({
 
         {/* Preparatory Stage: एकूण (Overall) + HPC द्वारे मिळवलेले श्रेयांक (PDF Pages 34-36) */}
         {isPreparatory && (() => {
-          const ncrfLevel = classId === "3rd" ? 0.6 : classId === "4th" ? 0.8 : 1.0;
-          const classLabel = classId === "3rd" ? "इयत्ता ३ वी" : classId === "4th" ? "इयत्ता ४ वी" : "इयत्ता ५ वी";
+          const prepClassKey: "3rd" | "4th" | "5th" =
+            classId === "3rd" ? "3rd" : classId === "4th" ? "4th" : "5th";
+          const prepCfg = PREP_CLASS_CREDIT_CONFIG[prepClassKey];
+          const ncrfLevel = prepCfg.ncrfLevel;
+          const classLabel = prepClassKey === "3rd" ? "इयत्ता ३ वी" : prepClassKey === "4th" ? "इयत्ता ४ वी" : "इयत्ता ५ वी";
           const CREDIT_ROWS = [
             { id: "prep_r1", name: "भाषा शिक्षण (R1)", col2: 4.2 },
             { id: "prep_r2", name: "भाषा शिक्षण (R2)", col2: 4.4 },
@@ -810,7 +814,9 @@ export function HpcAnnualSummaryForm({
             { id: "prep_arts", name: "कला शिक्षण", col2: 2.3 },
             { id: "prep_pe", name: "शारीरिक शिक्षण व कल्याण", col2: 2.3 },
           ];
-          const totalMaxPoints = CREDIT_ROWS.reduce((acc, r) => acc + +(r.col2 * ncrfLevel).toFixed(2), 0);
+          const getCol4 = (rowId: string, col2: number) =>
+            prepCfg.column4BySubject[rowId] ?? +(col2 * ncrfLevel).toFixed(2);
+          const totalMaxPoints = CREDIT_ROWS.reduce((acc, r) => acc + getCol4(r.id, r.col2), 0);
           const totalEarnedPoints = CREDIT_ROWS.reduce((acc, r) => acc + (Number(earnedCredits[r.id]) || 0), 0);
 
           return (
@@ -908,7 +914,7 @@ export function HpcAnnualSummaryForm({
                     </thead>
                     <tbody>
                       {CREDIT_ROWS.map((row, idx) => {
-                        const col4 = +(row.col2 * ncrfLevel).toFixed(2);
+                        const col4 = getCol4(row.id, row.col2);
                         const val = earnedCredits[row.id] ?? "";
                         return (
                           <tr key={row.id} className="border-b border-slate-100">

@@ -271,11 +271,17 @@ function TeacherHpcReportsPage() {
       return;
     }
     const htmlContent = previewContainerRef.current.innerHTML;
+    const headStyles = Array.from(
+      document.querySelectorAll('link[rel="stylesheet"], style')
+    )
+      .map((el) => el.outerHTML)
+      .join("\n");
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
           <title>HPC_${activePreviewStudent?.student?.name || "Report"}</title>
+          ${headStyles}
           <style>
             @page { size: A4 portrait; margin: 0; }
             body { margin: 0; padding: 0; font-family: 'Noto Sans Devanagari', 'Nirmala UI', sans-serif; background: #fff; }
@@ -285,7 +291,6 @@ function TeacherHpcReportsPage() {
               .pdf-page { page-break-after: always; }
             }
           </style>
-          <link rel="stylesheet" href="/src/styles.css">
         </head>
         <body>
           ${htmlContent}

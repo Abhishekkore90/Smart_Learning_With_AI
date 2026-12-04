@@ -2183,12 +2183,15 @@ export function getHpcAreasForStage(
   dynamicGoals?: HpcCurricularGoal[],
   dynamicActivities?: HpcDynamicActivity[]
 ): HpcAreaDefinition[] {
-  // For foundational & preparatory stages, official HPC mandates the fixed 6 areas/subjects
+  // For foundational, preparatory & middle stages, official HPC mandates fixed canonical areas/subjects
   if (stageId === "foundational") {
     return getAreasForStage("foundational");
   }
   if (stageId === "preparatory") {
     return getAreasForStage("preparatory");
+  }
+  if (stageId === "middle") {
+    return getAreasForStage("middle");
   }
 
   const defaultAreas = getAreasForStage(stageId);

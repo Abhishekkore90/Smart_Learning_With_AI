@@ -1021,6 +1021,7 @@ export function HpcStudentProfileForm({
               crc,
               state: stateName,
               homeResources: middleExtraState.homeResources ?? homeResources,
+              homeResourcesOther: middleExtraState.homeResourcesOther ?? homeResourcesOther,
               middleAboutMe: middleExtraState.middleAboutMe,
               middleGoals: middleExtraState.middleGoals,
               middleLearning: middleExtraState.middleLearning,
@@ -2654,7 +2655,7 @@ export function HpcStudentProfileForm({
 
               {/* Checkbox Options Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {(isPreparatory ? [...PREP_INTERESTS_LIST] : HOBBIES_LIST).map((hobby) => {
+                {(isPreparatory || isMiddle ? [...PREP_INTERESTS_LIST] : HOBBIES_LIST).map((hobby) => {
                   const isChecked = selectedHobbies.includes(hobby);
                   return (
                     <button

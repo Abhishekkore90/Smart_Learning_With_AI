@@ -60,6 +60,22 @@ export function MiddleAssessmentSection({
             );
           })}
         </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <input
+            type="text"
+            value={currentAssessment.activityApproachesOther || ""}
+            onChange={(e) => updateCurrentAssessment({ activityApproachesOther: e.target.value })}
+            placeholder="इतर दृष्टिकोन (असल्यास लिहा)..."
+            className="w-full rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs"
+          />
+          <input
+            type="text"
+            value={currentAssessment.assessmentPlan || ""}
+            onChange={(e) => updateCurrentAssessment({ assessmentPlan: e.target.value })}
+            placeholder="मूल्यमापन (Assessment Plan)..."
+            className="w-full rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs"
+          />
+        </div>
       </div>
 
       {/* 2. विद्यार्थ्याचे स्वयं-चिंतन + माझे प्रगती कोष्टक */}
@@ -298,6 +314,31 @@ export function MiddleAssessmentSection({
             </div>
           ))}
         </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <input
+            type="text"
+            value={peerFb.needPracticeIn || ""}
+            onChange={(e) =>
+              updateCurrentAssessment({
+                middlePeerFeedback: { ...peerFb, needPracticeIn: e.target.value },
+              })
+            }
+            placeholder="माझ्या सहाध्यायाला याचा सराव करण्याची गरज आहे..."
+            className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+          />
+          <input
+            type="text"
+            value={peerFb.needHelpIn || ""}
+            onChange={(e) =>
+              updateCurrentAssessment({
+                middlePeerFeedback: { ...peerFb, needHelpIn: e.target.value },
+              })
+            }
+            placeholder="माझ्या सहाध्यायाला यामध्ये मदतीची गरज आहे..."
+            className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+          />
+        </div>
       </div>
 
       {/* 4. शिक्षकांचा अभिप्राय — बलस्थाने व यशातील अडथळे */}
@@ -336,6 +377,17 @@ export function MiddleAssessmentSection({
                 );
               })}
             </div>
+            <input
+              type="text"
+              value={teacherFb.strengthsOther || ""}
+              onChange={(e) =>
+                updateCurrentAssessment({
+                  middleTeacherFeedback: { ...teacherFb, strengthsOther: e.target.value },
+                })
+              }
+              placeholder="इतर बलस्थाने (असल्यास)..."
+              className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs mt-1.5"
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -366,6 +418,17 @@ export function MiddleAssessmentSection({
                 );
               })}
             </div>
+            <input
+              type="text"
+              value={teacherFb.barriersOther || ""}
+              onChange={(e) =>
+                updateCurrentAssessment({
+                  middleTeacherFeedback: { ...teacherFb, barriersOther: e.target.value },
+                })
+              }
+              placeholder="इतर अडथळे (असल्यास)..."
+              className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs mt-1.5"
+            />
           </div>
         </div>
 

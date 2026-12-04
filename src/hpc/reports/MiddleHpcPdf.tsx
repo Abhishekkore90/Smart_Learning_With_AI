@@ -1,6 +1,6 @@
 import React from "react";
 import { FoundationalHpcPdf } from "./FoundationalHpcPdf";
-import { StudentInfoSummary } from "../services/hpcService";
+import { StudentInfoSummary, matchHpcAreaSubject } from "../services/hpcService";
 import {
   HpcStudentProfile,
   HpcSessionAssessment,
@@ -10,6 +10,7 @@ import {
   HpcAreaAssessment,
 } from "../types/hpc";
 import { MIDDLE_AREAS, HPC_CURRICULAR_GOALS, HPC_COMPETENCIES } from "../data/hpcCurricularGoals";
+import { HPC_CORE_RUBRICS } from "../data/hpcRubrics";
 import {
   MIDDLE_ABOUT_ME_PROMPTS,
   MIDDLE_HOME_RESOURCES,
@@ -309,14 +310,28 @@ function ProgressWheelSvg({
 }
 
 export function MiddleHpcPdf(props: MiddleHpcPdfProps) {
-  const { student, profile, session1, session2, annualSummary, stageActivities = [] } = props;
+  const { student, profile, session1, session2, annualSummary, stageActivities = [], stageRubrics = [] } = props;
   const activeSession = session2 || session1;
 
+  const findAreaAssessment = (
+    session: HpcSessionAssessment | null | undefined,
+    subject: { id?: string; code?: string; nameMarathi?: string; nameEnglish?: string }
+  ): HpcAreaAssessment | undefined => {
+    if (!session?.areaAssessments || !subject.id) return undefined;
+    if (session.areaAssessments[subject.id]) return session.areaAssessments[subject.id];
+    const entries = Object.entries(session.areaAssessments);
+    const matched = entries.find(
+      ([key, val]) =>
+        matchHpcAreaSubject(subject, val?.areaOrSubjectId || val?.areaOrSubjectNameMarathi || key)
+    );
+    return matched?.[1];
+  };
+
   const getSessionsForArea = (
-    areaId: string
+    subject: { id?: string; code?: string; nameMarathi?: string; nameEnglish?: string }
   ): { sessionLabel: string; data: HpcAreaAssessment | undefined }[] => {
-    const s1 = session1?.areaAssessments?.[areaId];
-    const s2 = session2?.areaAssessments?.[areaId];
+    const s1 = findAreaAssessment(session1, subject);
+    const s2 = findAreaAssessment(session2, subject);
     return [
       { sessionLabel: "सत्र १", data: s1 },
       { sessionLabel: "सत्र २", data: s2 },
@@ -341,10 +356,11 @@ export function MiddleHpcPdf(props: MiddleHpcPdfProps) {
     return clean;
   };
 
+  const classRaw = student.class || profile?.classId || "8th";
   const classKey =
-    student.classValue?.includes("6") || profile?.classId === "6th"
+    classRaw.includes("6")
       ? "6th"
-      : student.classValue?.includes("7") || profile?.classId === "7th"
+      : classRaw.includes("7")
         ? "7th"
         : "8th";
 
@@ -852,7 +868,7 @@ export function MiddleHpcPdf(props: MiddleHpcPdfProps) {
         const subjTitle = PDF_SUBJECT_TITLE[subject.id] || subject.nameMarathi;
         const prefix = MIDDLE_SUBJECT_RUBRIC_PREFIX[subject.id] || "";
         const prefixStr = prefix ? `${prefix} ` : "";
-        const sessionEntries = getSessionsForArea(subject.id);
+        const sessionEntries = getSessionsForArea(subject);
 
         return sessionEntries.map(({ sessionLabel, data: sessData }, sessIdx) => {
           const ass: Partial<HpcAreaAssessment> = sessData || {};
@@ -1031,7 +1047,23 @@ export function MiddleHpcPdf(props: MiddleHpcPdfProps) {
                         </td>
                         {(["beginner", "proficient", "advanced"] as const).map((lvl) => {
                           const isSel = dim.sel === lvl;
-                          const desc = ass.rubricDescriptions?.[dim.key]?.[lvl] || "";
+                          const dimKeyword = dim.key === "awareness" ? "जाणीव" : dim.key === "sensitivity" ? "संवेदन" : "सर्जन";
+                          const savedMatch = (ass.savedRubrics || []).find((r) => (r.dimension || "").includes(dimKeyword));
+                          const stageMatch = stageRubrics.find(
+                            (r) =>
+                              (r.dimension || "").includes(dimKeyword) &&
+                              ((ass.selectedCompetencyIds || []).some(
+                                (cid) => (r.competencyCode || "").toLowerCase() === cid.replace(/^CUSTOM[-_]/i, "").toLowerCase()
+                              ) ||
+                                (ass.activity1Title && (r.activityTitle || "").toLowerCase().includes(ass.activity1Title.toLowerCase().slice(0, 15))))
+                          );
+                          const coreDesc = HPC_CORE_RUBRICS[dim.key]?.levels?.[lvl]?.shortDesc;
+                          const desc =
+                            ass.rubricDescriptions?.[dim.key]?.[lvl] ||
+                            savedMatch?.[lvl] ||
+                            stageMatch?.[lvl] ||
+                            coreDesc ||
+                            "";
                           return (
                             <td
                               key={lvl}

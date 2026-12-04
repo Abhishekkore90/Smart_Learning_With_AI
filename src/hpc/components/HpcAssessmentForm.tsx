@@ -1087,6 +1087,7 @@ export function HpcAssessmentForm({
       }
       if (dynamicRubricsForAssessment && dynamicRubricsForAssessment.length > 0) {
         cur.savedRubrics = dynamicRubricsForAssessment.map((r) => ({
+          id: r.id,
           dimension: r.dimension,
           beginner: r.beginner,
           proficient: r.proficient,
@@ -2579,8 +2580,8 @@ export function HpcAssessmentForm({
             </div>
             )}
 
-            {/* 2. Peer Assessment (सहकारी मूल्यमापन) — Foundational/Middle only */}
-            {stageId !== "preparatory" && (
+            {/* 2. Peer Assessment (सहकारी मूल्यमापन) — Foundational only */}
+            {stageId === "foundational" && (
             <div className="p-4 sm:p-5 rounded-[28px] border border-teal-200/90 bg-white space-y-4 shadow-xs">
               <div className="flex items-center gap-2">
                 <span className="size-7 rounded-full bg-teal-600 text-white text-xs font-black flex items-center justify-center shadow-xs">
@@ -2671,8 +2672,8 @@ export function HpcAssessmentForm({
           </div>
         </div>
 
-        {/* ---------------- 8. Parent Feedback (पालक मूल्यमापन) — Foundational/Middle only ---------------- */}
-        {stageId !== "preparatory" && (
+        {/* ---------------- 8. Parent Feedback (पालक मूल्यमापन) — Foundational only ---------------- */}
+        {stageId === "foundational" && (
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>

@@ -974,16 +974,17 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
             : undefined;
 
         const loText =
-          [...(data?.selectedLearningOutcomes || []), data?.activity1Outcome]
+          [...(data?.selectedLearningOutcomes || []), data?.activity1Outcome, data?.activity2Outcome]
             .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
             .join("\n") || "-";
-        const activityText =
-          [
-            data?.activity1Title || fallbackAct?.activityTitle,
-            data?.activity1Description || fallbackAct?.activityDescription,
-          ]
-            .filter(Boolean)
-            .join("\n") || "-";
+        const act1 = [
+          data?.activity1Title || fallbackAct?.activityTitle,
+          data?.activity1Description || fallbackAct?.activityDescription,
+        ]
+          .filter(Boolean)
+          .join("\n");
+        const act2 = [data?.activity2Title, data?.activity2Description].filter(Boolean).join("\n");
+        const activityText = [act1, act2].filter(Boolean).join("\n") || "-";
         const effectiveQuestions =
           (data?.assessmentQuestions || []).filter(Boolean).length > 0
             ? (data?.assessmentQuestions || []).filter(Boolean)
@@ -995,6 +996,8 @@ export function PreparatoryHpcPdf(props: PreparatoryHpcPdfProps) {
           const customDesc = data?.rubricDescriptions?.[dimKey]?.[lvl];
           if (customDesc) return customDesc;
           const dimKeyword = dimKey === "awareness" ? "जाणीव" : dimKey === "sensitivity" ? "संवेदन" : "सर्जन";
+          const savedMatch = (data?.savedRubrics || []).find((r) => (r.dimension || "").includes(dimKeyword));
+          if (savedMatch && savedMatch[lvl]) return savedMatch[lvl];
           const actTitle = (data?.activity1Title || "").toLowerCase().slice(0, 15);
           const matched = stageRubrics.find(
             (r) =>
