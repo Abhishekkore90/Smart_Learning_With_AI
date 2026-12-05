@@ -1,7 +1,13 @@
 import { FirebaseApp, initializeApp, getApps, getApp } from "firebase/app";
 import { Analytics, getAnalytics } from "firebase/analytics";
 import { Auth, getAuth } from "firebase/auth";
-import { Firestore, getFirestore, initializeFirestore } from "firebase/firestore";
+import {
+  Firestore,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore";
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "firebase/functions";
 import { getStorage } from "firebase/storage";
 
@@ -31,6 +37,13 @@ if (app) {
     try {
       db = initializeFirestore(app, {
         ignoreUndefinedProperties: true,
+        ...(typeof window !== "undefined"
+          ? {
+              localCache: persistentLocalCache({
+                tabManager: persistentMultipleTabManager(),
+              }),
+            }
+          : {}),
       });
     } catch {
       db = getFirestore(app);

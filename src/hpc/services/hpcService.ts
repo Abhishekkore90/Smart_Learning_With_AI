@@ -32,6 +32,93 @@ import {
   HpcActivityItem,
   getActivitiesForCompetency,
 } from "../data/hpcActivitiesBank";
+
+// ==========================================
+// MASTER DATA CACHE (15-min TTL + In-Flight Dedupe)
+// Prevents repeated full-collection Firestore reads across page loads
+// ==========================================
+const HPC_MASTER_CACHE_TTL_MS = 15 * 60 * 1000;
+const HPC_CACHE_PREFIX = "hpc_master_v1_";
+const hpcMasterMemoryCache = new Map<string, { ts: number; docs: Array<{ id: string; data: any }> }>();
+const hpcMasterInFlight = new Map<string, Promise<Array<{ id: string; data: any }>>>();
+
+export function invalidateHpcMasterCache(collectionName?: string): void {
+  if (collectionName) {
+    hpcMasterMemoryCache.delete(collectionName);
+    hpcMasterInFlight.delete(collectionName);
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.removeItem(`${HPC_CACHE_PREFIX}${collectionName}`);
+      } catch {
+        // Ignore storage quota / privacy errors
+      }
+    }
+    return;
+  }
+  hpcMasterMemoryCache.clear();
+  hpcMasterInFlight.clear();
+  if (typeof window !== "undefined") {
+    try {
+      Object.keys(sessionStorage).forEach((k) => {
+        if (k.startsWith(HPC_CACHE_PREFIX)) sessionStorage.removeItem(k);
+      });
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+async function getCachedCollectionDocs(
+  collectionName: string
+): Promise<Array<{ id: string; data: any }>> {
+  const now = Date.now();
+  const mem = hpcMasterMemoryCache.get(collectionName);
+  if (mem && now - mem.ts < HPC_MASTER_CACHE_TTL_MS) {
+    return mem.docs;
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      const raw = sessionStorage.getItem(`${HPC_CACHE_PREFIX}${collectionName}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { ts: number; docs: Array<{ id: string; data: any }> };
+        if (parsed && now - parsed.ts < HPC_MASTER_CACHE_TTL_MS && Array.isArray(parsed.docs)) {
+          hpcMasterMemoryCache.set(collectionName, parsed);
+          return parsed.docs;
+        }
+      }
+    } catch {
+      // Ignore corrupt/unavailable sessionStorage
+    }
+  }
+
+  const existingPromise = hpcMasterInFlight.get(collectionName);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const promise = (async () => {
+    try {
+      const snap = await getDocs(collection(db, collectionName));
+      const docs = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+      const entry = { ts: Date.now(), docs };
+      hpcMasterMemoryCache.set(collectionName, entry);
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.setItem(`${HPC_CACHE_PREFIX}${collectionName}`, JSON.stringify(entry));
+        } catch {
+          // Ignore storage quota exceeded for very large banks
+        }
+      }
+      return docs;
+    } finally {
+      hpcMasterInFlight.delete(collectionName);
+    }
+  })();
+
+  hpcMasterInFlight.set(collectionName, promise);
+  return promise;
+}
 import {
   CLASSWISE_ACTIVITIES,
   CLASSWISE_LEARNING_OUTCOMES,
@@ -976,15 +1063,12 @@ export async function getHpcDynamicActivities(
   classId?: string
 ): Promise<HpcDynamicActivity[]> {
   try {
-    const colRef = collection(db, "hpc_activities");
-    let q = query(colRef);
-    if (competencyCode) {
-      q = query(colRef, where("competencyCode", "==", competencyCode.trim()));
-    }
-    const snap = await getDocs(q);
+    const docs = await getCachedCollectionDocs("hpc_activities");
+    const targetComp = competencyCode?.trim();
     const rawList: HpcDynamicActivity[] = [];
-    snap.forEach((d) => {
-      const raw = d.data() as any;
+    docs.forEach((d) => {
+      const raw = d.data as any;
+      if (targetComp && (raw.competencyCode || "").trim() !== targetComp) return;
       const desc = raw.activityDescription || raw.description || "";
       const teacherSample = raw.teacherFeedbackSample || raw.teacherFeedbackBank?.[0] || "";
       const parentSample = raw.parentFeedbackSample || raw.parentFeedbackBank?.[0] || "";
@@ -1261,6 +1345,7 @@ export async function saveHpcDynamicActivity(
   };
 
   await setDoc(doc(db, "hpc_activities", id), payload);
+  invalidateHpcMasterCache("hpc_activities");
   return id;
 }
 
@@ -1269,6 +1354,7 @@ export async function saveHpcDynamicActivity(
  */
 export async function deleteHpcDynamicActivity(id: string): Promise<boolean> {
   await deleteDoc(doc(db, "hpc_activities", id));
+  invalidateHpcMasterCache("hpc_activities");
   return true;
 }
 
@@ -1294,6 +1380,7 @@ export async function deleteAllHpcActivities(stageId?: HpcStageId): Promise<numb
     }
     await batch.commit();
   }
+  invalidateHpcMasterCache("hpc_activities");
   return count;
 }
 
@@ -1477,15 +1564,11 @@ export async function getHpcDynamicRemarks(
   level?: string
 ): Promise<HpcDynamicRemark[]> {
   try {
-    const colRef = collection(db, "hpc_remarks_bank");
-    let q = query(colRef);
-    if (subjectOrArea) {
-      q = query(colRef, where("subjectOrArea", "==", subjectOrArea));
-    }
-    const snap = await getDocs(q);
+    const docs = await getCachedCollectionDocs("hpc_remarks_bank");
     const list: HpcDynamicRemark[] = [];
-    snap.forEach((d) => {
-      const data = d.data() as HpcDynamicRemark;
+    docs.forEach((d) => {
+      const data = d.data as HpcDynamicRemark;
+      if (subjectOrArea && data.subjectOrArea !== subjectOrArea) return;
       if (!level || data.level === level) {
         list.push({ ...data, id: d.id });
       }
@@ -1511,11 +1594,13 @@ export async function saveHpcDynamicRemark(
   };
 
   await setDoc(doc(db, "hpc_remarks_bank", id), payload);
+  invalidateHpcMasterCache("hpc_remarks_bank");
   return id;
 }
 
 export async function deleteHpcDynamicRemark(id: string): Promise<boolean> {
   await deleteDoc(doc(db, "hpc_remarks_bank", id));
+  invalidateHpcMasterCache("hpc_remarks_bank");
   return true;
 }
 
@@ -1658,12 +1743,8 @@ export async function getHpcDynamicRubrics(
   stageId?: HpcStageId
 ): Promise<HpcDynamicRubric[]> {
   try {
-    const colRef = collection(db, "hpc_rubrics");
-    let q = query(colRef);
-    if (competencyCode) {
-      q = query(colRef, where("competencyCode", "==", competencyCode.trim()));
-    }
-    const snap = await getDocs(q);
+    const docs = await getCachedCollectionDocs("hpc_rubrics");
+    const targetComp = competencyCode?.trim();
     const list: HpcDynamicRubric[] = [];
     const cleanStr = (s?: string) =>
       (s || "")
@@ -1675,8 +1756,9 @@ export async function getHpcDynamicRubrics(
 
     const targetActClean = cleanStr(activityTitle);
 
-    snap.forEach((d) => {
-      const data = d.data() as HpcDynamicRubric;
+    docs.forEach((d) => {
+      const data = d.data as HpcDynamicRubric;
+      if (targetComp && (data.competencyCode || "").trim() !== targetComp) return;
       const matchesStage = !stageId || !data.stageId || data.stageId === stageId;
       const dataActClean = cleanStr(data.activityTitle);
       const matchesAct =
@@ -1715,11 +1797,13 @@ export async function saveHpcDynamicRubric(
   };
 
   await setDoc(doc(db, "hpc_rubrics", id), payload);
+  invalidateHpcMasterCache("hpc_rubrics");
   return id;
 }
 
 export async function deleteHpcDynamicRubric(id: string): Promise<boolean> {
   await deleteDoc(doc(db, "hpc_rubrics", id));
+  invalidateHpcMasterCache("hpc_rubrics");
   return true;
 }
 
@@ -1742,6 +1826,7 @@ export async function deleteAllHpcRubrics(stageId?: HpcStageId): Promise<number>
     }
     await batch.commit();
   }
+  invalidateHpcMasterCache("hpc_rubrics");
   return count;
 }
 
@@ -1779,10 +1864,13 @@ function isValidGoalEntry(code: string, title: string, stageId: HpcStageId): boo
 
 export async function getHpcCurricularGoals(stageId?: HpcStageId): Promise<HpcCurricularGoal[]> {
   try {
-    const customSnap = await getDocs(collection(db, "hpc_custom_goals"));
+    const [customDocs, actDocs] = await Promise.all([
+      getCachedCollectionDocs("hpc_custom_goals"),
+      getCachedCollectionDocs("hpc_activities"),
+    ]);
     const customList: HpcCurricularGoal[] = [];
-    customSnap.forEach((d) => {
-      const raw = d.data() as any;
+    customDocs.forEach((d) => {
+      const raw = d.data as any;
       const data: HpcCurricularGoal = {
         id: d.id,
         code: raw.code || d.id.replace("CUSTOM-", ""),
@@ -1797,9 +1885,8 @@ export async function getHpcCurricularGoals(stageId?: HpcStageId): Promise<HpcCu
     });
 
     // Also extract any unique goals from hpc_activities
-    const actSnap = await getDocs(collection(db, "hpc_activities"));
-    actSnap.forEach((d) => {
-      const data = d.data() as HpcDynamicActivity;
+    actDocs.forEach((d) => {
+      const data = d.data as HpcDynamicActivity;
       if (data.goalCode && (!stageId || data.stageId === stageId)) {
         const cleanCode = data.goalCode.trim();
         const title = data.goalTitle || cleanCode;
@@ -1835,10 +1922,10 @@ export async function getHpcCompetencies(
   session?: "session1" | "session2"
 ): Promise<HpcCompetency[]> {
   try {
-    const customSnap = await getDocs(collection(db, "hpc_custom_competencies"));
+    const customDocs = await getCachedCollectionDocs("hpc_custom_competencies");
     const customList: HpcCompetency[] = [];
-    customSnap.forEach((d) => {
-      const raw = d.data() as any;
+    customDocs.forEach((d) => {
+      const raw = d.data as any;
       const data: HpcCompetency = {
         id: d.id,
         code: raw.code || d.id.replace("CUSTOM-", ""),
@@ -1863,9 +1950,9 @@ export async function getHpcCompetencies(
 
     // Also extract any unique competencies from hpc_activities and merge applicableClassIds
     try {
-      const actSnap = await getDocs(collection(db, "hpc_activities"));
-      actSnap.forEach((d) => {
-        const data = d.data() as HpcDynamicActivity;
+      const actDocs = await getCachedCollectionDocs("hpc_activities");
+      actDocs.forEach((d) => {
+        const data = d.data as HpcDynamicActivity;
         if (data.competencyCode && (!stageId || data.stageId === stageId)) {
           const cleanCode = data.competencyCode.trim();
           const normCode = cleanCode.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
@@ -1955,11 +2042,13 @@ export async function getHpcCompetencies(
 export async function saveHpcGoal(goal: HpcCurricularGoal): Promise<string> {
   const id = goal.id || `CUSTOM-${goal.code.replace(/\s+/g, "_")}`;
   await setDoc(doc(db, "hpc_custom_goals", id), { ...goal, id });
+  invalidateHpcMasterCache("hpc_custom_goals");
   return id;
 }
 
 export async function deleteHpcGoal(id: string): Promise<boolean> {
   await deleteDoc(doc(db, "hpc_custom_goals", id));
+  invalidateHpcMasterCache("hpc_custom_goals");
   return true;
 }
 
@@ -1982,17 +2071,20 @@ export async function deleteAllHpcGoals(stageId?: HpcStageId): Promise<number> {
     }
     await batch.commit();
   }
+  invalidateHpcMasterCache("hpc_custom_goals");
   return count;
 }
 
 export async function saveHpcCompetency(comp: HpcCompetency): Promise<string> {
   const id = comp.id || `CUSTOM-${comp.code.replace(/\s+/g, "_")}`;
   await setDoc(doc(db, "hpc_custom_competencies", id), { ...comp, id });
+  invalidateHpcMasterCache("hpc_custom_competencies");
   return id;
 }
 
 export async function deleteHpcCompetency(id: string): Promise<boolean> {
   await deleteDoc(doc(db, "hpc_custom_competencies", id));
+  invalidateHpcMasterCache("hpc_custom_competencies");
   return true;
 }
 
@@ -2015,6 +2107,7 @@ export async function deleteAllHpcCompetencies(stageId?: HpcStageId): Promise<nu
     }
     await batch.commit();
   }
+  invalidateHpcMasterCache("hpc_custom_competencies");
   return count;
 }
 

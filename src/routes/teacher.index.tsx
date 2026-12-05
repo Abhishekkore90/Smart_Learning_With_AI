@@ -29,7 +29,10 @@ import {
   FileText,
   Lock,
   CheckCircle2,
+  Eye,
 } from "lucide-react";
+import { ModuleDemoModal } from "@/components/teacher/ModuleDemoModal";
+import { TEACHER_MODULE_DEMOS, ModuleDemoConfig } from "@/data/teacherDemosData";
 import {
   AreaChart,
   Area,
@@ -196,6 +199,7 @@ function TeacherDashboard() {
   const t = DICTIONARY[lang];
 
   const [expandedModule, setExpandedModule] = useState<number | null>(null);
+  const [activeDemo, setActiveDemo] = useState<{ demo: ModuleDemoConfig; to: string } | null>(null);
   const [pricings, setPricings] = useState<Record<string, any>>({});
   const [grantedModules, setGrantedModules] = useState<string[]>([]);
   const [paidModules, setPaidModules] = useState<string[]>([]);
@@ -449,6 +453,24 @@ function TeacherDashboard() {
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                          {TEACHER_MODULE_DEMOS[item.moduleId] && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveDemo({
+                                  demo: TEACHER_MODULE_DEMOS[item.moduleId],
+                                  to: item.to,
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-black bg-amber-300/90 hover:bg-amber-200 text-slate-950 border border-white/60 shadow-xs transition-all active:scale-95 cursor-pointer"
+                              title="या विभागाचा डेमो पहा (View Section Demo)"
+                            >
+                              <Eye className="size-3 shrink-0" />
+                              <span>{lang === "mr" ? "डेमो" : "Demo"}</span>
+                            </button>
+                          )}
+
                           <a
                             href="https://chat.whatsapp.com/IUcC4XskSSQF8dFpQWUMb4?s=sh&p=a&mlu=4&ilr=4"
                             target="_blank"
@@ -514,6 +536,20 @@ function TeacherDashboard() {
           </div>
         </div>
       </main>
+
+      <ModuleDemoModal
+        demo={activeDemo?.demo || null}
+        onClose={() => setActiveDemo(null)}
+        onEnterSection={
+          activeDemo
+            ? () => {
+                const target = activeDemo.to;
+                setActiveDemo(null);
+                handleModuleAccess(target);
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }
