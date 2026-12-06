@@ -36,6 +36,8 @@ export function normalizeHomeworkItem(raw: any, id: string): HomeworkItem {
     medium: raw.medium || "marathi",
     class: raw.class || "1st",
     subject: raw.subject || raw.subjectName || "मराठी",
+    homeworkCategory: raw.homeworkCategory === "diwali" || raw.homeworkCategory === "unhali" ? raw.homeworkCategory : "daily",
+    academicYear: raw.academicYear || undefined,
     homeworkDate,
     dueDate: raw.dueDate || undefined,
     title: raw.title || raw.text || raw.subjectName || "दैनिक गृहपाठ",

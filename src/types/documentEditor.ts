@@ -107,11 +107,15 @@ export interface DailyHomeworkVariables {
 
 import type { QuestionPaperData } from "./questionPaper";
 
+export type HomeworkCategory = "daily" | "diwali" | "unhali";
+
 export interface HomeworkItem {
   id: string;
   medium: string;
   class: string;
   subject: string;
+  homeworkCategory?: HomeworkCategory;
+  academicYear?: string;
 
   homeworkDate: string; // YYYY-MM-DD
   dueDate?: string; // YYYY-MM-DD

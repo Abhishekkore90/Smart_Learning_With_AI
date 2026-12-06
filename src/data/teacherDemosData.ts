@@ -1,4 +1,4 @@
-export interface ModuleDemoSlide {
+﻿export interface ModuleDemoSlide {
   title: string;
   pdfUrl?: string;
   imageUrl?: string;
@@ -20,7 +20,6 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "वेळापत्रक विभाग (Class 1st PDF)",
         pdfUrl: "/demos/timetable/1.pdf",
-        imageUrl: "/demos/timetable/1.png",
         caption: "इयत्ता १ ते ८ चे वर्गनिहाय दैनिक व साप्ताहिक वेळापत्रक PDF",
       },
     ],
@@ -43,13 +42,11 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "दैनिक परिपाठ (Daily Paripath PDF)",
         pdfUrl: "/demos/special-day/1.pdf",
-        imageUrl: "/demos/special-day/1.png",
         caption: "राष्ट्रगीत, राज्यगीत, प्रतिज्ञा, संविधान, प्रार्थना, पंचांग, सुविचार, बातम्या, बोधकथा व पसायदान",
       },
       {
         title: "मासिक परिपाठ (रजिस्टर PDF)",
         pdfUrl: "/demos/special-day/2.pdf",
-        imageUrl: "/demos/special-day/2.png",
         caption: "संपूर्ण महिन्याचे एकत्रित मासिक परिपाठ रजिस्टर (दिनांक १ ते ३१)",
       },
     ],
@@ -61,7 +58,6 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "शाळा व्यवस्थापन समिती (SMC) इतिवृत्त PDF",
         pdfUrl: "/demos/meeting-register/1.pdf",
-        imageUrl: "/demos/meeting-register/1.png",
         caption: "समित्यांचे मासिक अहवाल, उपस्थिती व ठराव इतिवृत्त PDF",
       },
     ],
@@ -89,7 +85,6 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "SQAAF स्वयं व बाह्य मूल्यमापन अहवाल PDF",
         pdfUrl: "/demos/sqaf-register/1.pdf",
-        imageUrl: "/demos/sqaf-register/1.png",
         caption: "मानकानुसार प्रतिसाद, पुरावे व शाळा श्रेणी अहवाल PDF",
       },
     ],
@@ -101,31 +96,26 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "१. CCE मूल्यांकन नोंदवही",
         pdfUrl: "/demos/cce-result/1.pdf",
-        imageUrl: "/demos/cce-result/1.png",
         caption: "संपूर्ण सातत्यपूर्ण सर्वंकष मूल्यमापन नोंदवही, तेरीज व निकाल पत्रक PDF",
       },
       {
         title: "२. अध्ययन निष्पतीनिहाय संपादणूक प्रगतीदर्शक नोंदतक्ता",
         pdfUrl: "/demos/cce-result/2.pdf",
-        imageUrl: "/demos/cce-result/2.png",
         caption: "विद्यार्थीनिहाय व विषयनिहाय अध्ययन निष्पती प्रगती चार्ट PDF",
       },
       {
         title: "३. प्रगती पत्रक (Progress Sheet)",
         pdfUrl: "/demos/cce-result/3.pdf",
-        imageUrl: "/demos/cce-result/3.png",
         caption: "प्रथम व द्वितीय सत्र श्रेणी, वर्णनात्मक नोंदी व उपस्थितीसह प्रगती पत्रक PDF",
       },
       {
         title: "४. वार्षिक निकाल पत्रक",
         pdfUrl: "/demos/cce-result/4.pdf",
-        imageUrl: "/demos/cce-result/4.png",
         caption: "संपूर्ण वर्गाचे ३० स्तंभीय वार्षिक निकाल पत्रक व श्रेणी संकलन PDF",
       },
       {
         title: "५. श्रेणीनिहाय निकाल संकलन प्रपत्र",
         pdfUrl: "/demos/cce-result/5.pdf",
-        imageUrl: "/demos/cce-result/5.png",
         caption: "इयत्ता १ ते ८ चे श्रेणीनिहाय (अ-१ ते इ-२) निकाल संकलन प्रपत्र PDF",
       },
     ],
@@ -137,7 +127,6 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "समग्र प्रगतिपत्रक (HPC) संपूर्ण PDF",
         pdfUrl: "/demos/hpc-card/1.pdf",
-        imageUrl: "/demos/hpc-card/1.png",
         caption: "पायाभूत, पूर्वतयारी व पूर्व-माध्यमिक स्तराचे संपूर्ण HPC कार्ड PDF",
       },
     ],
@@ -149,7 +138,6 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "शिक्षक संचिका PDF",
         pdfUrl: "/demos/stats-teacher/1.pdf",
-        imageUrl: "/demos/stats-teacher/1.png",
         caption: "शिक्षकांची संपूर्ण सेवा व वैयक्तिक माहिती संचिका PDF",
       },
     ],
@@ -161,19 +149,16 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "१. वार्षिक नियोजन (Annual Planning PDF)",
         pdfUrl: "/demos/annual-monthly-planning/1.pdf",
-        imageUrl: "/demos/annual-monthly-planning/1.png",
         caption: "इयत्ता १ ते ८ साठी महिनानिहाय व तासिकांच्या विभागणीसह आदर्श वार्षिक नियोजन PDF",
       },
       {
         title: "२. मासिक नियोजन (Monthly Planning PDF)",
         pdfUrl: "/demos/annual-monthly-planning/2.pdf",
-        imageUrl: "/demos/annual-monthly-planning/2.png",
         caption: "दिवसनिहाय पाठ, अध्ययन निष्पत्ती, मुद्दे, अनुभव, साधन तंत्रे व साहित्यासह मासिक नियोजन PDF",
       },
       {
         title: "३. प्रश्नपेढी (Question Bank PDF)",
         pdfUrl: "/demos/annual-monthly-planning/3.pdf",
-        imageUrl: "/demos/annual-monthly-planning/3.png",
         caption: "अध्ययन निष्पत्ती व सर्व पाठांच्या प्रश्नांसह संपूर्ण प्रश्नपेढी PDF",
       },
     ],
@@ -185,7 +170,6 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "दैनंदिन पाठ टाचण PDF",
         pdfUrl: "/demos/teaching-record/1.pdf",
-        imageUrl: "/demos/teaching-record/1.png",
         caption: "तारीखनिहाय व तासिकानिहाय भरलेले दैनंदिन पाठ टाचण PDF",
       },
     ],
@@ -197,7 +181,6 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "विद्यार्थी संचिका PDF",
         pdfUrl: "/demos/stats-student/1.pdf",
-        imageUrl: "/demos/stats-student/1.png",
         caption: "विद्यार्थ्यांची वैयक्तिक व शैक्षणिक माहिती संचिका PDF",
       },
     ],
@@ -209,7 +192,6 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "विषयनिहाय दैनंदिन गृहपाठ PDF",
         pdfUrl: "/demos/homework/1.pdf",
-        imageUrl: "/demos/homework/1.png",
         caption: "इयत्ता १ ते ८ साठी विषयनिहाय गृहपाठ PDF",
       },
     ],
@@ -221,7 +203,6 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
       {
         title: "घटक चाचणी व सत्र परीक्षा प्रश्नपत्रिका PDF",
         pdfUrl: "/demos/question-paper/1.pdf",
-        imageUrl: "/demos/question-paper/1.png",
         caption: "विषयनिहाय प्रश्नपत्रिका PDF",
       },
     ],

@@ -34,6 +34,8 @@ import {
   User,
   MessageCircle,
   Share2,
+  Sun,
+  Flame,
 } from "lucide-react";
 import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
@@ -115,8 +117,8 @@ function HomeworkPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
 
-  // Main Homework Co-Tabs: "homework" vs "mcq"
-  const [mainTab, setMainTab] = useState<"homework" | "mcq">("homework");
+  // Main Homework Co-Tabs: "homework", "mcq", "diwali", "unhali"
+  const [mainTab, setMainTab] = useState<"homework" | "mcq" | "diwali" | "unhali">("homework");
 
   // Wizard state: "medium" -> "class" -> "subject" -> "list"
   const [step, setStep] = useState<"medium" | "class" | "subject" | "list">("medium");
@@ -264,10 +266,11 @@ function HomeworkPage() {
   const currentClassObj = CLASS_OPTIONS.find((c) => c.id === selectedClass);
   const currentMediumObj = MEDIUM_OPTIONS.find((m) => m.id === selectedMedium);
 
-  // Filter ONLY what matches selected medium, class, subject, date, search
+  // Filter ONLY what matches daily category, selected medium, class, subject, date, search
   // Shows all previous homework, and for the future allows only up to next day (tomorrow)
   const filteredHomework = useMemo(() => {
     return homeworkList.filter((item) => {
+      const isDaily = (item.homeworkCategory || "daily") === "daily";
       const matchMedium = item.medium === selectedMedium;
       const matchClass = item.class === selectedClass;
       const matchSubject =
@@ -282,7 +285,7 @@ function HomeworkPage() {
       const itemDate = normalizeDate(item.homeworkDate || (item as any).date || (item as any).createdAt);
       const isNotAheadOfTomorrow = !itemDate || itemDate <= tomorrowStr;
 
-      return matchMedium && matchClass && matchSubject && matchDate && matchSearch && isNotAheadOfTomorrow;
+      return isDaily && matchMedium && matchClass && matchSubject && matchDate && matchSearch && isNotAheadOfTomorrow;
     });
   }, [homeworkList, selectedMedium, selectedClass, selectedSubject, filterDate, searchTerm, tomorrowStr]);
 
@@ -294,22 +297,38 @@ function HomeworkPage() {
     if (targetDate > tomorrowStr) return [];
 
     return homeworkList.filter((item) => {
+      const isDaily = (item.homeworkCategory || "daily") === "daily";
       const matchMedium = item.medium === selectedMedium;
       const matchClass = item.class === selectedClass;
       const d = item.homeworkDate || (item as any).date || (item as any).createdAt;
       const matchDate = normalizeDate(d) === targetDate;
-      return matchMedium && matchClass && matchDate;
+      return isDaily && matchMedium && matchClass && matchDate;
     });
   }, [homeworkList, selectedMedium, selectedClass, calendarDate, tomorrowStr]);
 
+  // Annual Vacation Homework (Diwali Abhyas / Unhali Abhyas) for selected medium & class (no date restriction)
+  const vacationHomeworks = useMemo(() => {
+    if (mainTab !== "diwali" && mainTab !== "unhali") return [];
+    return homeworkList.filter((item) => {
+      const matchMedium = item.medium === selectedMedium;
+      const matchClass = item.class === selectedClass;
+      const matchCategory = item.homeworkCategory === mainTab;
+      return matchMedium && matchClass && matchCategory;
+    });
+  }, [homeworkList, selectedMedium, selectedClass, mainTab]);
+
+  const activeDisplayHomeworks = useMemo(() => {
+    return mainTab === "diwali" || mainTab === "unhali" ? vacationHomeworks : currentDayHomeworks;
+  }, [mainTab, vacationHomeworks, currentDayHomeworks]);
+
   const currentHomework = useMemo(() => {
-    if (currentDayHomeworks.length === 0) return null;
+    if (activeDisplayHomeworks.length === 0) return null;
     if (selectedHomeworkId) {
-      const found = currentDayHomeworks.find((h) => h.id === selectedHomeworkId);
+      const found = activeDisplayHomeworks.find((h) => h.id === selectedHomeworkId);
       if (found) return found;
     }
-    return currentDayHomeworks[0];
-  }, [currentDayHomeworks, selectedHomeworkId]);
+    return activeDisplayHomeworks[0];
+  }, [activeDisplayHomeworks, selectedHomeworkId]);
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans">
@@ -477,12 +496,19 @@ function HomeworkPage() {
                           </span>
                           <span className="text-slate-400 hidden sm:inline">•</span>
                           <span className="text-slate-500 text-xs font-semibold hidden sm:inline">
-                            {mainTab === "homework" ? "दैनिक गृहपाठ संच" : "MCQ स्वाध्याय संच"}
+                            {mainTab === "homework"
+                              ? "दैनिक गृहपाठ संच"
+                              : mainTab === "mcq"
+                              ? "MCQ स्वाध्याय संच"
+                              : mainTab === "diwali"
+                              ? "दिवाळी अभ्यास (वार्षिक)"
+                              : "उन्हाळी अभ्यास (वार्षिक)"}
                           </span>
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap">
-                          {/* Small Calendar Button */}
+                          {/* Small Calendar Button (only for Daily Homework & MCQ) */}
+                          {(mainTab === "homework" || mainTab === "mcq") ? (
                           <div
                             className={`flex items-center gap-1.5 border rounded-xl px-2.5 sm:px-3 py-1.5 transition-all shadow-2xs ${
                               mainTab === "homework"
@@ -540,6 +566,16 @@ function HomeworkPage() {
                               </button>
                             )}
                           </div>
+                          ) : (
+                            <div className={`flex items-center gap-1.5 border rounded-xl px-3 py-1.5 text-xs font-black ${
+                              mainTab === "diwali"
+                                ? "bg-rose-50 border-rose-200 text-rose-800"
+                                : "bg-sky-50 border-sky-200 text-sky-800"
+                            }`}>
+                              {mainTab === "diwali" ? <Flame className="size-3.5" /> : <Sun className="size-3.5" />}
+                              <span>वार्षिक अभ्यास (Annual)</span>
+                            </div>
+                          )}
 
                           <button
                             type="button"
@@ -553,37 +589,39 @@ function HomeworkPage() {
                         </div>
                       </div>
 
-                      {/* Prominent, Highly Attractive Mode Selector */}
+                      {/* Prominent, Highly Attractive Mode Selector (4 Sections) */}
                       <div className="bg-white/95 backdrop-blur-md p-2 sm:p-2.5 rounded-2xl sm:rounded-3xl border-2 border-slate-200/90 shadow-md">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                           {/* Button 1: दैनिक गृहपाठ */}
                           <button
                             type="button"
-                            onClick={() => setMainTab("homework")}
-                            className={`flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl font-black transition-all duration-300 cursor-pointer active:scale-98 text-left ${
+                            onClick={() => {
+                              setMainTab("homework");
+                              setSelectedHomeworkId("");
+                            }}
+                            className={`flex items-center gap-3 p-3.5 rounded-2xl font-black transition-all duration-300 cursor-pointer active:scale-98 text-left ${
                               mainTab === "homework"
                                 ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-lg shadow-emerald-600/30 ring-2 ring-emerald-400 scale-[1.01]"
                                 : "bg-emerald-50/70 hover:bg-emerald-100/90 text-emerald-950 border-2 border-emerald-300/80 hover:border-emerald-500 shadow-xs hover:scale-[1.005]"
                             }`}
                           >
                             <div
-                              className={`size-11 sm:size-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
+                              className={`size-10 sm:size-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
                                 mainTab === "homework" ? "bg-white/20 text-white" : "bg-emerald-600 text-white"
                               }`}
                             >
-                              <BookOpen className="size-5 sm:size-6" />
+                              <BookOpen className="size-5" />
                             </div>
-                            <div className="flex-1">
-                              <div className="font-black text-sm sm:text-base leading-tight flex items-center gap-1.5">
-                                <span>दैनिक गृहपाठ</span>
-                                <span className="text-[11px] font-bold opacity-80">(Daily Homework)</span>
+                            <div className="flex-1 min-w-0">
+                              <div className="font-black text-sm leading-tight truncate">
+                                दैनिक गृहपाठ
                               </div>
                               <div
-                                className={`text-[11px] sm:text-xs font-semibold mt-1 ${
+                                className={`text-[11px] font-semibold mt-0.5 truncate ${
                                   mainTab === "homework" ? "text-emerald-100" : "text-emerald-700"
                                 }`}
                               >
-                                कार्यपुस्तिका, Word व PDF गृहपाठ
+                                Daily Homework
                               </div>
                             </div>
                           </button>
@@ -592,33 +630,100 @@ function HomeworkPage() {
                           <button
                             type="button"
                             onClick={() => setMainTab("mcq")}
-                            className={`flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl font-black transition-all duration-300 cursor-pointer active:scale-98 text-left ${
+                            className={`flex items-center gap-3 p-3.5 rounded-2xl font-black transition-all duration-300 cursor-pointer active:scale-98 text-left ${
                               mainTab === "mcq"
                                 ? "bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white shadow-lg shadow-purple-600/30 ring-2 ring-purple-400 scale-[1.01]"
                                 : "bg-purple-50/70 hover:bg-purple-100/90 text-purple-950 border-2 border-purple-300/80 hover:border-purple-500 shadow-xs hover:scale-[1.005]"
                             }`}
                           >
                             <div
-                              className={`size-11 sm:size-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
+                              className={`size-10 sm:size-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
                                 mainTab === "mcq" ? "bg-white/20 text-amber-300" : "bg-purple-600 text-amber-300"
                               }`}
                             >
-                              <Sparkles className="size-5 sm:size-6" />
+                              <Sparkles className="size-5" />
                             </div>
-                            <div className="flex-1">
-                              <div className="font-black text-sm sm:text-base leading-tight flex items-center gap-2">
-                                <span>MCQ स्वाध्याय</span>
-                                <span className="text-[11px] font-bold opacity-80">(MCQ Quiz)</span>
-                                <span className="bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider shadow-xs animate-pulse">
+                            <div className="flex-1 min-w-0">
+                              <div className="font-black text-sm leading-tight flex items-center gap-1.5">
+                                <span className="truncate">MCQ स्वाध्याय</span>
+                                <span className="bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 text-[9px] px-1.5 py-0.5 rounded-full font-black uppercase tracking-wider shrink-0">
                                   नवीन
                                 </span>
                               </div>
                               <div
-                                className={`text-[11px] sm:text-xs font-semibold mt-1 ${
+                                className={`text-[11px] font-semibold mt-0.5 truncate ${
                                   mainTab === "mcq" ? "text-purple-100" : "text-purple-700"
                                 }`}
                               >
-                                इयत्ता {currentClassObj?.mr} साठी ऑनलाईन क्विझ व निकाल
+                                MCQ Quiz ({currentClassObj?.mr})
+                              </div>
+                            </div>
+                          </button>
+
+                          {/* Button 3: दिवाळी अभ्यास */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMainTab("diwali");
+                              setSelectedHomeworkId("");
+                            }}
+                            className={`flex items-center gap-3 p-3.5 rounded-2xl font-black transition-all duration-300 cursor-pointer active:scale-98 text-left ${
+                              mainTab === "diwali"
+                                ? "bg-gradient-to-r from-rose-600 via-orange-600 to-amber-500 text-white shadow-lg shadow-rose-600/30 ring-2 ring-rose-400 scale-[1.01]"
+                                : "bg-rose-50/70 hover:bg-rose-100/90 text-rose-950 border-2 border-rose-300/80 hover:border-rose-500 shadow-xs hover:scale-[1.005]"
+                            }`}
+                          >
+                            <div
+                              className={`size-10 sm:size-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
+                                mainTab === "diwali" ? "bg-white/20 text-amber-200" : "bg-rose-600 text-amber-200"
+                              }`}
+                            >
+                              <Flame className="size-5" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="font-black text-sm leading-tight truncate">
+                                दिवाळी अभ्यास
+                              </div>
+                              <div
+                                className={`text-[11px] font-semibold mt-0.5 truncate ${
+                                  mainTab === "diwali" ? "text-rose-100" : "text-rose-700"
+                                }`}
+                              >
+                                Diwali Abhyas (वार्षिक)
+                              </div>
+                            </div>
+                          </button>
+
+                          {/* Button 4: उन्हाळी अभ्यास */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMainTab("unhali");
+                              setSelectedHomeworkId("");
+                            }}
+                            className={`flex items-center gap-3 p-3.5 rounded-2xl font-black transition-all duration-300 cursor-pointer active:scale-98 text-left ${
+                              mainTab === "unhali"
+                                ? "bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-600 text-white shadow-lg shadow-cyan-600/30 ring-2 ring-cyan-400 scale-[1.01]"
+                                : "bg-sky-50/70 hover:bg-sky-100/90 text-sky-950 border-2 border-sky-300/80 hover:border-sky-500 shadow-xs hover:scale-[1.005]"
+                            }`}
+                          >
+                            <div
+                              className={`size-10 sm:size-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
+                                mainTab === "unhali" ? "bg-white/20 text-yellow-200" : "bg-sky-600 text-yellow-200"
+                              }`}
+                            >
+                              <Sun className="size-5" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="font-black text-sm leading-tight truncate">
+                                उन्हाळी अभ्यास
+                              </div>
+                              <div
+                                className={`text-[11px] font-semibold mt-0.5 truncate ${
+                                  mainTab === "unhali" ? "text-sky-100" : "text-sky-700"
+                                }`}
+                              >
+                                Unhali Abhyas (वार्षिक)
                               </div>
                             </div>
                           </button>
@@ -641,13 +746,13 @@ function HomeworkPage() {
                         />
                       ) : (
                         <div className="space-y-4">
-                          {/* If multiple subjects exist on that day (e.g. Marathi, English, Maths), show subject selector pills */}
-                          {currentDayHomeworks.length > 1 && (
+                          {/* If multiple items/subjects exist, show selector pills */}
+                          {activeDisplayHomeworks.length > 1 && (
                             <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-2 flex-wrap">
                               <span className="text-xs font-bold text-slate-500 mr-1">
-                                उपलब्ध विषय:
+                                उपलब्ध विषय / संच:
                               </span>
-                              {currentDayHomeworks.map((hw) => (
+                              {activeDisplayHomeworks.map((hw) => (
                                 <button
                                   key={hw.id}
                                   type="button"
@@ -719,12 +824,28 @@ function HomeworkPage() {
                             </div>
                           ) : (
                             <div className="bg-white rounded-3xl p-10 sm:p-14 text-center border-2 border-dashed border-slate-200 space-y-4">
-                              <div className="size-16 rounded-2xl bg-amber-100/70 text-amber-600 flex items-center justify-center mx-auto shadow-inner">
-                                <BookOpen className="size-8" />
+                              <div className={`size-16 rounded-2xl flex items-center justify-center mx-auto shadow-inner ${
+                                mainTab === "diwali"
+                                  ? "bg-rose-100/70 text-rose-600"
+                                  : mainTab === "unhali"
+                                  ? "bg-sky-100/70 text-sky-600"
+                                  : "bg-amber-100/70 text-amber-600"
+                              }`}>
+                                {mainTab === "diwali" ? (
+                                  <Flame className="size-8" />
+                                ) : mainTab === "unhali" ? (
+                                  <Sun className="size-8" />
+                                ) : (
+                                  <BookOpen className="size-8" />
+                                )}
                               </div>
                               <div className="space-y-1">
                                 <h3 className="text-lg font-black text-slate-800">
-                                  {calendarDate > tomorrowStr
+                                  {mainTab === "diwali"
+                                    ? `${currentClassObj?.mr} साठी दिवाळी अभ्यास अद्याप प्रकाशित झालेला नाही`
+                                    : mainTab === "unhali"
+                                    ? `${currentClassObj?.mr} साठी उन्हाळी अभ्यास अद्याप प्रकाशित झालेला नाही`
+                                    : calendarDate > tomorrowStr
                                     ? "पुढील दिवसांचे गृहपाठ उपलब्ध नाहीत"
                                     : calendarDate === tomorrowStr
                                     ? "उद्याचा गृहपाठ अद्याप प्रकाशित झालेला नाही"
@@ -733,7 +854,11 @@ function HomeworkPage() {
                                     : `दिनांक ${calendarDate} साठी कोणताही दैनिक गृहपाठ उपलब्ध नाही`}
                                 </h3>
                                 <p className="text-xs text-slate-500 max-w-md mx-auto">
-                                  {calendarDate > tomorrowStr
+                                  {mainTab === "diwali"
+                                    ? "ॲडमिनकडून दिवाळी अभ्यास अपलोड होताच तो येथे आपोआप उपलब्ध होईल."
+                                    : mainTab === "unhali"
+                                    ? "ॲडमिनकडून उन्हाळी अभ्यास अपलोड होताच तो येथे आपोआप उपलब्ध होईल."
+                                    : calendarDate > tomorrowStr
                                     ? "आपण मागील सर्व तारखांचे किंवा केवळ उद्याचा (Next Day) गृहपाठ पाहू शकता."
                                     : calendarDate === tomorrowStr
                                     ? "उद्याच्या तारखेसाठी अद्याप दैनिक गृहपाठ प्रकाशित झालेला नाही."
@@ -742,7 +867,7 @@ function HomeworkPage() {
                                     : "कृपया वरील कॅलेंडरमधून आजची किंवा मागील तारीख निवडा."}
                                 </p>
                               </div>
-                              {calendarDate !== todayStr && (
+                              {mainTab === "homework" && calendarDate !== todayStr && (
                                 <button
                                   type="button"
                                   onClick={() => setCalendarDate(todayStr)}

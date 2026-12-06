@@ -1998,20 +1998,75 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
       }
     }
 
-    // Format विद्यार्थ्याचे नाव (Student Name)
+    // SECOND: Check for 2-column key-value student/school info tables (e.g., Diwali / Unhali Abhyas)
+    // where left cell is label ("शाळेचे नाव", "इयत्ता व तुकडी", "विद्यार्थ्याचे नाव") and right cell is value.
+    if (!updatedLine1 || !updatedLine2) {
+      const candidateTables = Array.from(containerRef.current.querySelectorAll<HTMLTableElement>("table"));
+      for (const tbl of candidateTables) {
+        if (tbl.getAttribute("data-header-field")) continue;
+        if (tbl.querySelectorAll("table").length > 0) continue;
+
+        const rows = Array.from(tbl.rows);
+        for (const row of rows) {
+          if (row.cells.length < 2) continue;
+          const labelCell = row.cells[0];
+          const valueCell = row.cells[row.cells.length - 1];
+          const labelTxt = (labelCell.textContent || "").trim();
+          if (labelTxt.length > 80) continue;
+
+          if (labelTxt.includes("शाळेचे नाव")) {
+            valueCell.innerHTML = `<span contenteditable="true" style="font-weight: 700; color: #0f172a; font-size: 11.5pt; display: block; padding: 2px 4px; word-break: break-word;">${
+              activeSchool
+                ? escapeHtmlStr(activeSchool)
+                : '<span style="color: #64748b;">....................................</span>'
+            }</span>`;
+            updatedLine1 = true;
+          } else if (labelTxt.includes("इयत्ता")) {
+            const classDisplay = activeClass
+              ? activeClass.startsWith("इयत्ता")
+                ? activeClass
+                : `इयत्ता ${activeClass}`
+              : "";
+            valueCell.innerHTML = `<span contenteditable="true" style="font-weight: 700; color: #0f172a; font-size: 11.5pt; display: block; padding: 2px 4px;">${
+              classDisplay
+                ? escapeHtmlStr(classDisplay)
+                : '<span style="color: #64748b;">....................</span>'
+            }</span>`;
+            updatedLine2 = true;
+          } else if (labelTxt.includes("विद्यार्थ्याचे नाव")) {
+            valueCell.innerHTML = `<span contenteditable="true" style="font-weight: 700; color: #0f172a; font-size: 11.5pt; display: block; padding: 2px 4px;">${
+              hwStudentName
+                ? escapeHtmlStr(hwStudentName)
+                : '<span style="color: #64748b;">....................................</span>'
+            }</span>`;
+            updatedLine3 = true;
+          } else if (labelTxt.includes("केंद्र") && activeKendra) {
+            valueCell.innerHTML = `<span contenteditable="true" style="font-weight: 700; color: #0f172a; font-size: 11.5pt; display: block; padding: 2px 4px;">${escapeHtmlStr(activeKendra)}</span>`;
+          } else if (labelTxt.includes("तालुका") && activeTaluka) {
+            valueCell.innerHTML = `<span contenteditable="true" style="font-weight: 700; color: #0f172a; font-size: 11.5pt; display: block; padding: 2px 4px;">${escapeHtmlStr(activeTaluka)}</span>`;
+          } else if (labelTxt.includes("जिल्हा") && activeDistrict) {
+            valueCell.innerHTML = `<span contenteditable="true" style="font-weight: 700; color: #0f172a; font-size: 11.5pt; display: block; padding: 2px 4px;">${escapeHtmlStr(activeDistrict)}</span>`;
+          }
+        }
+      }
+    }
+
+    // Format विद्यार्थ्याचे नाव (Student Name) for non-table or single-cell paragraphs
     const studentDisplay = hwStudentName
       ? escapeHtmlStr(hwStudentName)
       : '<span style="color: #64748b; letter-spacing: 1px;">....................................................................................</span>';
 
-    const allStudentEls = Array.from(
-      containerRef.current.querySelectorAll<HTMLElement>("p, td, span, div")
-    ).filter((el) => {
-      // CRITICAL: NEVER match container elements (divs, sections, articles, tables) that have child paragraphs or tables!
-      if (el.querySelectorAll("p, table, section, article, div").length > 0) return false;
-      const t = (el.textContent || "").trim();
-      // Only match genuine leaf label elements (short text)
-      return t.includes("विद्यार्थ्याचे नाव") && t.length < 120;
-    });
+    const allStudentEls = updatedLine3
+      ? []
+      : Array.from(
+          containerRef.current.querySelectorAll<HTMLElement>("p, td, span, div")
+        ).filter((el) => {
+          // CRITICAL: NEVER match container elements (divs, sections, articles, tables) that have child paragraphs or tables!
+          if (el.querySelectorAll("p, table, section, article, div").length > 0) return false;
+          const t = (el.textContent || "").trim();
+          // Only match genuine leaf label elements (short text)
+          return t.includes("विद्यार्थ्याचे नाव") && t.length < 120;
+        });
 
     for (const el of allStudentEls) {
       el.innerHTML = `<strong style="font-size: 12.5pt; font-weight: 800; color: #000000;">विद्यार्थ्याचे नाव : </strong><span contenteditable="true" style="font-weight: 700; font-size: 12.5pt; color: #000000; margin-left: 4px;">${studentDisplay}</span>`;

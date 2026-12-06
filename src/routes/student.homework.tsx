@@ -23,6 +23,8 @@ import {
   FileText,
   Check,
   X,
+  Sun,
+  Flame,
 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { StudentSidebar } from "@/components/student/StudentSidebar";
@@ -48,8 +50,8 @@ function StudentHomeworkPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
 
-  // Homework Co-Tabs: "homework" vs "mcq"
-  const [mainTab, setMainTab] = useState<"homework" | "mcq">("homework");
+  // Homework Co-Tabs: "homework", "mcq", "diwali", "unhali"
+  const [mainTab, setMainTab] = useState<"homework" | "mcq" | "diwali" | "unhali">("homework");
 
   const [selectedMedium, setSelectedMedium] = useState("marathi");
   const [selectedClass, setSelectedClass] = useState("1st");
@@ -107,10 +109,11 @@ function StudentHomeworkPage() {
     return getDefaultSubjectsForClass(selectedClass, selectedMedium);
   }, [selectedClass, selectedMedium]);
 
-  // Filter homework by medium, class, subject, date, and search
+  // Filter homework by daily category, medium, class, subject, date, and search
   // Allows all previous homework, and allows only up to next day (tomorrow) for future
   const filteredData = useMemo(() => {
     return homeworkList.filter((hw) => {
+      const isDaily = (hw.homeworkCategory || "daily") === "daily";
       const matchClass = hw.class === selectedClass;
       const matchMedium = !hw.medium || hw.medium === selectedMedium;
       const matchSubject =
@@ -126,9 +129,29 @@ function StudentHomeworkPage() {
       const d = (hw.homeworkDate || (hw as any).date || (hw as any).createdAt || "").slice(0, 10);
       const isNotAheadOfTomorrow = !d || d <= tomorrowStr;
 
-      return matchClass && matchMedium && matchSubject && matchDate && matchSearch && isNotAheadOfTomorrow;
+      return isDaily && matchClass && matchMedium && matchSubject && matchDate && matchSearch && isNotAheadOfTomorrow;
     });
   }, [homeworkList, selectedClass, selectedMedium, selectedSubject, filterDate, searchTerm, tomorrowStr]);
+
+  // Annual Vacation Homework (Diwali Abhyas / Unhali Abhyas) for selected class & medium
+  const vacationData = useMemo(() => {
+    if (mainTab !== "diwali" && mainTab !== "unhali") return [];
+    return homeworkList.filter((hw) => {
+      const matchClass = hw.class === selectedClass;
+      const matchMedium = !hw.medium || hw.medium === selectedMedium;
+      const matchCategory = hw.homeworkCategory === mainTab;
+      const matchSubject =
+        !selectedSubject ||
+        hw.subject === "सर्व विषय" ||
+        hw.subject?.trim().toLowerCase() === selectedSubject.trim().toLowerCase();
+      const matchSearch =
+        !searchTerm ||
+        hw.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        hw.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        hw.subject?.toLowerCase().includes(searchTerm.toLowerCase());
+      return matchClass && matchMedium && matchCategory && matchSubject && matchSearch;
+    });
+  }, [homeworkList, selectedClass, selectedMedium, mainTab, selectedSubject, searchTerm]);
 
   if (!mounted) return null;
 
@@ -251,8 +274,8 @@ function StudentHomeworkPage() {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap self-start">
-                  {/* Co-Tabs: दैनिक गृहपाठ vs MCQ स्वाध्याय */}
-                  <div className="flex items-center gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200 shadow-2xs">
+                  {/* Co-Tabs: दैनिक गृहपाठ, MCQ स्वाध्याय, दिवाळी अभ्यास, उन्हाळी अभ्यास */}
+                  <div className="flex items-center gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200 shadow-2xs flex-wrap">
                     <button
                       type="button"
                       onClick={() => setMainTab("homework")}
@@ -280,9 +303,34 @@ function StudentHomeworkPage() {
                         नवीन
                       </span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setMainTab("diwali")}
+                      className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 ${
+                        mainTab === "diwali"
+                          ? "bg-gradient-to-r from-rose-600 via-orange-600 to-amber-500 text-white shadow-md shadow-rose-600/30 ring-2 ring-rose-400/60 scale-[1.02]"
+                          : "bg-rose-50/80 text-rose-950 border-2 border-rose-200/90 hover:bg-rose-100 hover:border-rose-400"
+                      }`}
+                    >
+                      <Flame className="size-4" />
+                      <span>दिवाळी अभ्यास (Diwali Abhyas)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMainTab("unhali")}
+                      className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 ${
+                        mainTab === "unhali"
+                          ? "bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-600 text-white shadow-md shadow-cyan-600/30 ring-2 ring-cyan-400/60 scale-[1.02]"
+                          : "bg-sky-50/80 text-sky-950 border-2 border-sky-200/90 hover:bg-sky-100 hover:border-sky-400"
+                      }`}
+                    >
+                      <Sun className="size-4" />
+                      <span>उन्हाळी अभ्यास (Unhali Abhyas)</span>
+                    </button>
                   </div>
 
-                  {/* View Mode Switcher */}
+                  {/* View Mode Switcher (Daily Homework only) */}
+                  {mainTab === "homework" && (
                   <div className="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
                     <button
                       type="button"
@@ -309,6 +357,7 @@ function StudentHomeworkPage() {
                       <span>यादी दृश्य (Table)</span>
                     </button>
                   </div>
+                  )}
 
                   {/* Medium Switcher */}
                   <div className="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
@@ -433,7 +482,7 @@ function StudentHomeworkPage() {
                   </div>
                 </div>
 
-                {/* Content: MCQ vs Homework */}
+                {/* Content: MCQ vs Diwali/Unhali vs Daily Homework */}
                 {mainTab === "mcq" ? (
                   <MCQHomeworkSection
                     embedded={true}
@@ -445,6 +494,124 @@ function StudentHomeworkPage() {
                     initialDate={calendarDate}
                     onDateChange={(d) => setCalendarDate(d)}
                   />
+                ) : mainTab === "diwali" || mainTab === "unhali" ? (
+                  <div className="space-y-4">
+                    <div className={`rounded-2xl border p-4 sm:p-5 flex items-center justify-between gap-3 flex-wrap ${
+                      mainTab === "diwali"
+                        ? "bg-gradient-to-r from-rose-50 via-orange-50 to-amber-50 border-rose-200"
+                        : "bg-gradient-to-r from-sky-50 via-cyan-50 to-teal-50 border-sky-200"
+                    }`}>
+                      <div className="flex items-center gap-3">
+                        <div className={`size-11 rounded-xl flex items-center justify-center text-white shadow-sm ${
+                          mainTab === "diwali"
+                            ? "bg-gradient-to-br from-rose-600 to-orange-500"
+                            : "bg-gradient-to-br from-sky-600 to-cyan-500"
+                        }`}>
+                          {mainTab === "diwali" ? <Flame className="size-5" /> : <Sun className="size-5" />}
+                        </div>
+                        <div>
+                          <h3 className="text-base font-black text-slate-900">
+                            {mainTab === "diwali" ? "दिवाळी अभ्यास (Diwali Abhyas)" : "उन्हाळी अभ्यास (Unhali Abhyas)"}
+                          </h3>
+                          <p className="text-xs text-slate-600 font-semibold">
+                            इयत्ता {selectedClass} • {selectedMedium === "marathi" ? "मराठी माध्यम" : "सेमी माध्यम"} • वार्षिक सुट्टीतील अभ्यास
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {loading ? (
+                      <div className="py-16 text-center text-slate-400">
+                        <Loader2 className="size-8 animate-spin mx-auto mb-2 text-indigo-600" />
+                        अभ्यास लोड होत आहे...
+                      </div>
+                    ) : vacationData.length > 0 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {vacationData.map((hw) => (
+                          <div
+                            key={hw.id}
+                            className={`bg-white rounded-3xl p-6 border shadow-sm hover:shadow-lg transition-all space-y-4 flex flex-col justify-between ${
+                              mainTab === "diwali"
+                                ? "border-rose-200 hover:border-rose-400"
+                                : "border-sky-200 hover:border-sky-400"
+                            }`}
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black ${
+                                  mainTab === "diwali" ? "bg-rose-100 text-rose-800" : "bg-sky-100 text-sky-800"
+                                }`}>
+                                  {mainTab === "diwali" ? <Flame className="size-3" /> : <Sun className="size-3" />}
+                                  {mainTab === "diwali" ? "दिवाळी अभ्यास" : "उन्हाळी अभ्यास"}
+                                </span>
+                                {hw.academicYear && (
+                                  <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                                    वर्ष: {hw.academicYear}
+                                  </span>
+                                )}
+                                <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
+                                  {hw.subject}
+                                </span>
+                              </div>
+                              <h4 className="text-lg font-black text-slate-900">{hw.title}</h4>
+                              {hw.description && (
+                                <p className="text-xs text-slate-600 font-medium line-clamp-2">{hw.description}</p>
+                              )}
+                            </div>
+
+                            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 truncate">
+                                <FileText className="size-4 text-indigo-600 shrink-0" />
+                                <span className="truncate">{hw.fileName || "अभ्यास दस्तऐवज"}</span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveHomework(hw);
+                                    setPreviewTab(hw.fileUrl || hw.wordFileUrl ? "doc" : "template");
+                                  }}
+                                  className={`px-4 py-2 text-white rounded-xl font-bold transition-all shadow-md active:scale-95 cursor-pointer text-xs flex items-center gap-1.5 ${
+                                    mainTab === "diwali"
+                                      ? "bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-700 hover:to-orange-700"
+                                      : "bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700"
+                                  }`}
+                                >
+                                  <Eye className="size-3.5" />
+                                  <span>अभ्यास पहा / सोडवा</span>
+                                </button>
+                                {hw.fileUrl && (
+                                  <a
+                                    href={hw.fileUrl}
+                                    download={hw.fileName || `${mainTab}_${hw.class}`}
+                                    className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all"
+                                    title="डाउनलोड करा"
+                                  >
+                                    <Download className="size-4" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="bg-slate-50 rounded-3xl p-12 text-center border-2 border-dashed border-slate-200 space-y-3">
+                        <div className={`size-14 rounded-2xl flex items-center justify-center mx-auto ${
+                          mainTab === "diwali" ? "bg-rose-100 text-rose-600" : "bg-sky-100 text-sky-600"
+                        }`}>
+                          {mainTab === "diwali" ? <Flame className="size-7" /> : <Sun className="size-7" />}
+                        </div>
+                        <h4 className="text-base font-black text-slate-800">
+                          इयत्ता {selectedClass} साठी{" "}
+                          {mainTab === "diwali" ? "दिवाळी अभ्यास" : "उन्हाळी अभ्यास"} अद्याप उपलब्ध नाही
+                        </h4>
+                        <p className="text-xs text-slate-500">
+                          ॲडमिनकडून अपलोड होताच तो येथे दिसेल.
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <>
                     {/* CALENDAR VIEW */}
