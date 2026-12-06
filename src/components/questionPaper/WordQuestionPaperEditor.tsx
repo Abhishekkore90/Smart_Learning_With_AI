@@ -69,6 +69,7 @@ export interface WordQuestionPaperEditorProps {
   documentType?: "question_paper" | "homework";
   homeworkDate?: string;
   homeworkClass?: string;
+  homeworkCategory?: "daily" | "diwali" | "unhali";
   onSave?: (html: string) => Promise<void> | void;
   onClose?: () => void;
 }
@@ -134,6 +135,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
   documentType = "question_paper",
   homeworkDate,
   homeworkClass,
+  homeworkCategory,
   onSave,
   onClose,
 }) => {
@@ -1942,27 +1944,36 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
     const teacherDisplay = escapeHtmlStr(activeTeacher || "....................................");
     const hmDisplay = escapeHtmlStr(activeHeadmaster || "....................................");
     const lineSignHtml = `
-      <table data-header-field="hw-signature-block" style="width: 100% !important; border-collapse: collapse !important; border: none !important; margin: 20px 0 6px 0 !important; font-size: 11pt !important; line-height: 1.4 !important; color: #000000 !important; background: transparent !important; table-layout: fixed !important;">
+      <table data-header-field="hw-signature-block" style="width: 100% !important; border-collapse: collapse !important; border: none !important; margin: 18px 0 6px 0 !important; font-size: clamp(8pt, 2.5vw, 10.5pt) !important; line-height: 1.35 !important; color: #000000 !important; background: transparent !important; table-layout: fixed !important;">
         <tbody>
           <tr style="border: none !important; background: transparent !important;">
             <!-- Column 1: वर्गशिक्षक -->
-            <td style="border: none !important; padding: 6px 8px !important; text-align: center !important; width: 33.33% !important; vertical-align: middle !important; background: transparent !important;">
-              <div style="font-weight: 700; font-size: 11pt; color: #000000; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                शिक्षकाचे नाव : <span contenteditable="true" style="font-weight: 700; color: #000000;">${teacherDisplay}</span>
+            <td style="border: none !important; padding: 6px 4px !important; text-align: center !important; width: 33.33% !important; vertical-align: top !important; background: transparent !important; word-break: break-word !important; overflow-wrap: break-word !important;">
+              <div style="font-weight: 800; font-size: clamp(7.5pt, 2.3vw, 10pt); color: #334155; text-align: center; line-height: 1.3;">
+                शिक्षकाचे नाव :
+              </div>
+              <div contenteditable="true" style="font-weight: 700; font-size: clamp(8pt, 2.5vw, 10.5pt); color: #000000; text-align: center; margin-top: 3px; line-height: 1.3; word-break: break-word;">
+                ${teacherDisplay}
               </div>
             </td>
 
             <!-- Column 2: मुख्याध्यापक -->
-            <td style="border: none !important; padding: 6px 8px !important; text-align: center !important; width: 33.33% !important; vertical-align: middle !important; background: transparent !important;">
-              <div style="font-weight: 700; font-size: 11pt; color: #000000; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                मुख्याध्यापकाचे नाव : <span contenteditable="true" style="font-weight: 700; color: #000000;">${hmDisplay}</span>
+            <td style="border: none !important; padding: 6px 4px !important; text-align: center !important; width: 33.33% !important; vertical-align: top !important; background: transparent !important; word-break: break-word !important; overflow-wrap: break-word !important;">
+              <div style="font-weight: 800; font-size: clamp(7.5pt, 2.3vw, 10pt); color: #334155; text-align: center; line-height: 1.3;">
+                मुख्याध्यापकाचे नाव :
+              </div>
+              <div contenteditable="true" style="font-weight: 700; font-size: clamp(8pt, 2.5vw, 10.5pt); color: #000000; text-align: center; margin-top: 3px; line-height: 1.3; word-break: break-word;">
+                ${hmDisplay}
               </div>
             </td>
 
             <!-- Column 3: पालक स्वाक्षरी -->
-            <td style="border: none !important; padding: 6px 8px !important; text-align: center !important; width: 33.33% !important; vertical-align: middle !important; background: transparent !important;">
-              <div style="font-weight: 700; font-size: 11pt; color: #000000; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                पालक स्वाक्षरी : <span contenteditable="true" style="font-weight: 700; color: #000000;">....................</span>
+            <td style="border: none !important; padding: 6px 4px !important; text-align: center !important; width: 33.33% !important; vertical-align: top !important; background: transparent !important; word-break: break-word !important; overflow-wrap: break-word !important;">
+              <div style="font-weight: 800; font-size: clamp(7.5pt, 2.3vw, 10pt); color: #334155; text-align: center; line-height: 1.3;">
+                पालक स्वाक्षरी :
+              </div>
+              <div contenteditable="true" style="font-weight: 700; font-size: clamp(8pt, 2.5vw, 10.5pt); color: #000000; text-align: center; margin-top: 3px; line-height: 1.3; word-break: break-word;">
+                ....................
               </div>
             </td>
           </tr>
@@ -2552,7 +2563,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
         const cleanTitle =
           documentType === "homework"
-            ? formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate)
+            ? formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate, homeworkCategory)
             : `${(paperTitle || "question_paper").replace(/[/\\?%*:|"<>]/g, "_")}.pdf`;
 
         // Support Android WebView native download bridge if present, fallback to standard pdf.save
@@ -2589,7 +2600,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
     }
 
     try {
-      const filename = formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate);
+      const filename = formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate, homeworkCategory);
 
       const vmlPages = Array.from(
         containerRef.current.querySelectorAll<HTMLElement>(".vml-page-wrapper")

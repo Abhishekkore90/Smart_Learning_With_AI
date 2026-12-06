@@ -53,6 +53,16 @@ import { QuestionPaperTemplate } from "@/components/questionPaper/QuestionPaperT
 import { QuestionPaperManualEditor } from "@/components/questionPaper/QuestionPaperManualEditor";
 import { fetchUnifiedSchoolProfile, getUnifiedSchoolProfile, saveUnifiedSchoolProfile, saveUnifiedSchoolProfileToFirestore } from "@/utils/schoolProfileHelper";
 import { WordQuestionPaperEditor } from "@/components/questionPaper/WordQuestionPaperEditor";
+import {
+  EVALUATION_TERMS,
+  EVALUATION_CATEGORIES,
+  FORMATIVE_TOOLS,
+  getEvaluationLabelMr,
+  matchesEvaluationSelection,
+  type EvaluationTerm,
+  type EvaluationCategory,
+  type FormativeToolId,
+} from "@/data/evaluationConfig";
 import { fetchBinaryFile } from "@/lib/bunny-auth-pdf";
 import {
   Dialog,
@@ -78,7 +88,7 @@ const isWordPaper = (paper: any): boolean => {
 
 export const Route = createFileRoute("/teacher/question-paper")({
   head: () => ({
-    meta: [{ title: "प्रश्नपत्रिका (Question Paper) — SMART LEARNING" }],
+    meta: [{ title: "आकारिक व संकलित मूल्यमापन — SMART LEARNING" }],
   }),
   component: QuestionPaperPage,
 });
@@ -181,11 +191,12 @@ function QuestionPaperPage() {
   // Wizard Step: "medium" -> "class" -> "list"
   const [step, setStep] = useState<"medium" | "class" | "list">("medium");
 
-  const [selectedExamTab, setSelectedExamTab] = useState<string>("unit1");
+  const [selectedTerm, setSelectedTerm] = useState<EvaluationTerm>("term1");
+  const [selectedEvalCategory, setSelectedEvalCategory] = useState<EvaluationCategory>("formative");
+  const [selectedFormativeTool, setSelectedFormativeTool] = useState<FormativeToolId>("test");
   const [selectedMedium, setSelectedMedium] = useState<string>("marathi");
   const [selectedClass, setSelectedClass] = useState<string>("1st");
   const [selectedSubject, setSelectedSubject] = useState<string>("");
-  const [filterExamType, setFilterExamType] = useState<string>("unit1");
   const [searchTerm, setSearchTerm] = useState("");
 
   // Firestore Papers
@@ -414,33 +425,23 @@ function QuestionPaperPage() {
   const currentClassObj = CLASS_OPTIONS.find((c) => c.id === selectedClass);
   const currentMediumObj = MEDIUM_OPTIONS.find((m) => m.id === selectedMedium);
 
-  // Filter papers for selected medium, class, and exam type (all subjects merged in one file)
+  const activeEvalLabel = getEvaluationLabelMr(
+    selectedTerm,
+    selectedEvalCategory,
+    selectedFormativeTool
+  );
+
+  // Filter papers for selected medium, class, and evaluation selection (term + category + tool)
   const currentSubjectPapers = useMemo(() => {
     return paperList.filter((item) => {
       const matchMedium = item.medium === selectedMedium;
       const matchClass = item.class === selectedClass || (item as any).classId === selectedClass;
-
-      const matchExam = (() => {
-        if (filterExamType === "all") return true;
-        const eType = (item.examType || "").toLowerCase().trim();
-        const eLabel = (item.examTypeLabel || "").toLowerCase().trim();
-        const title = (item.title || "").toLowerCase().trim();
-
-        if (filterExamType === "unit1") {
-          return eType === "unit1" || eLabel.includes("चाचणी १") || eLabel.includes("चाचणी 1") || title.includes("चाचणी १") || title.includes("चाचणी 1") || title.includes("unit 1");
-        }
-        if (filterExamType === "term1") {
-          return eType === "term1" || eLabel.includes("प्रथम सत्र") || title.includes("प्रथम सत्र") || title.includes("term 1") || title.includes("sem 1");
-        }
-        if (filterExamType === "unit2") {
-          return eType === "unit2" || eLabel.includes("चाचणी २") || eLabel.includes("चाचणी 2") || title.includes("चाचणी २") || title.includes("चाचणी 2") || title.includes("unit 2");
-        }
-        if (filterExamType === "term2") {
-          return eType === "term2" || eLabel.includes("द्वितीय सत्र") || title.includes("द्वितीय सत्र") || title.includes("term 2") || title.includes("sem 2");
-        }
-        return eType === filterExamType;
-      })();
-
+      const matchExam = matchesEvaluationSelection(
+        item,
+        selectedTerm,
+        selectedEvalCategory,
+        selectedFormativeTool
+      );
       const matchSearch =
         !searchTerm ||
         item.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -448,7 +449,7 @@ function QuestionPaperPage() {
         item.subject?.toLowerCase().includes(searchTerm.toLowerCase());
       return matchMedium && matchClass && matchExam && matchSearch;
     });
-  }, [paperList, selectedMedium, selectedClass, filterExamType, searchTerm]);
+  }, [paperList, selectedMedium, selectedClass, selectedTerm, selectedEvalCategory, selectedFormativeTool, searchTerm]);
 
   // Intelligent Background Pre-fetching:
   // When a teacher views the question paper list for the selected class/medium,
@@ -477,7 +478,7 @@ function QuestionPaperPage() {
       </div>
 
       <main className="pt-20 pb-16 px-3 sm:px-6 max-w-7xl mx-auto space-y-6">
-        <ModulePaywall moduleId="question-paper" defaultTitle="प्रश्नपत्रिका (Question Paper)">
+        <ModulePaywall moduleId="question-paper" defaultTitle="आकारिक व संकलित मूल्यमापन">
           {/* Back to Dashboard Button */}
           {!activePaper && (
             <div className="no-print">
@@ -497,13 +498,13 @@ function QuestionPaperPage() {
             <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-blue-200 text-xs font-bold uppercase tracking-wider backdrop-blur-md">
-                  <FileText className="size-3.5" /> प्रश्नपत्रिका पोर्टल व संपादन
+                  <FileText className="size-3.5" /> आकारिक व संकलित मूल्यमापन पोर्टल
                 </div>
                 <h1 className="text-xl sm:text-3xl font-black tracking-tight">
-                  प्रश्नपत्रिका व्यवस्थापक (Question Paper Viewer & Editor)
+                  आकारिक व संकलित मूल्यमापन (Formative & Summative Evaluation)
                 </h1>
                 <p className="text-xs sm:text-sm text-blue-100 max-w-2xl font-medium">
-                  इयत्ता १ ली ते ८ वी घटक चाचणी व सत्र परीक्षा प्रश्नपत्रिका मूळ स्वरूपात (Original Document Layout) पहा, मजकूर संपादित करा व प्रिंट काढा.
+                  इयत्ता १ ली ते ८ वी प्रथम व द्वितीय सत्रासाठी आकारिक मूल्यमापन (तोंडी काम, प्रात्यक्षिक, उपक्रम, प्रकल्प, चाचणी, स्वाध्याय) व संकलित मूल्यमापन पहा, संपादित करा व प्रिंट काढा.
                 </p>
               </div>
 
@@ -537,7 +538,7 @@ function QuestionPaperPage() {
                         : "text-white/80 hover:text-white"
                       }`}
                   >
-                    ३. प्रश्नपत्रिका यादी
+                    ३. मूल्यमापन यादी
                   </button>
                 </div>
               )}
@@ -881,68 +882,124 @@ function QuestionPaperPage() {
               {/* STEP 3: QUESTION PAPER LIST */}
               {step === "list" && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-                  {/* 4 EXAM TABS: चाचणी १ | प्रथम सत्र | चाचणी २ | द्वितीय सत्र */}
-                  <div className="bg-white p-3.5 sm:p-4 rounded-3xl border border-slate-200/90 shadow-sm space-y-3">
+                  {/* EVALUATION SELECTOR: १) प्रथम सत्र / द्वितीय सत्र -> २) (अ) आकारिक मूल्यमापन / (ब) संकलित मूल्यमापन -> ३) ६ साधने */}
+                  <div className="bg-white p-3.5 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div className="flex items-center gap-2">
                         <div className="flex size-7 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white font-black text-xs shadow-xs">
                           ★
                         </div>
                         <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
-                          परीक्षा निवडा (Select Exam):
+                          आकारिक व संकलित मूल्यमापन निवडा:
                         </h3>
                       </div>
-                      <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-100">
-                        सध्याची निवड: <strong className="text-indigo-950 font-black">{EXAM_TABS.find(t => t.id === selectedExamTab)?.labelMr || "चाचणी १"}</strong>
+                      <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
+                        निवड: <strong className="text-indigo-950 font-black">{activeEvalLabel}</strong>
                       </span>
                     </div>
 
-                    {/* The 4 Exam Tabs Grid */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5">
-                      {EXAM_TABS.map((tab, idx) => {
-                        const isActive = selectedExamTab === tab.id;
-                        const IconComponent = tab.icon;
+                    {/* 1. Term Selector: प्रथम सत्र | द्वितीय सत्र */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                      {EVALUATION_TERMS.map((term) => {
+                        const isActive = selectedTerm === term.id;
                         return (
                           <button
-                            key={tab.id}
-                            onClick={() => {
-                              setSelectedExamTab(tab.id);
-                              setFilterExamType(tab.id);
-                            }}
-                            className={`relative p-2.5 sm:p-4 rounded-2xl text-left transition-all duration-200 border-2 cursor-pointer flex items-center gap-2 sm:gap-3 shadow-xs ${isActive
-                                ? `bg-gradient-to-r ${tab.color} text-white border-transparent shadow-md scale-[1.02]`
-                                : "bg-slate-50/70 hover:bg-white text-slate-800 border-slate-200 hover:border-indigo-300 hover:shadow-xs"
-                              }`}
+                            key={term.id}
+                            type="button"
+                            onClick={() => setSelectedTerm(term.id)}
+                            className={`p-3 sm:p-4 rounded-2xl text-left transition-all duration-200 border-2 cursor-pointer flex items-center justify-between gap-2 shadow-xs ${
+                              isActive
+                                ? `bg-gradient-to-r ${term.color} text-white border-transparent shadow-md`
+                                : "bg-slate-50/70 hover:bg-white text-slate-800 border-slate-200 hover:border-indigo-300"
+                            }`}
                           >
-                            <div
-                              className={`size-8 sm:size-10 rounded-xl flex items-center justify-center shrink-0 ${isActive ? "bg-white/20 text-white" : "bg-white text-slate-700 border border-slate-200 shadow-2xs"
-                                }`}
-                            >
-                              <IconComponent className="size-4 sm:size-5" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1 sm:gap-1.5">
-                                <span
-                                  className={`text-[9px] sm:text-[10px] font-black px-1 sm:px-1.5 py-0.5 rounded-md shrink-0 ${isActive ? "bg-white/25 text-white" : "bg-slate-200 text-slate-700"
-                                    }`}
-                                >
-                                  {idx + 1}
-                                </span>
-                                <span className="font-black text-xs sm:text-base leading-tight whitespace-nowrap">
-                                  {tab.labelMr}
-                                </span>
+                            <div className="flex items-center gap-2.5">
+                              <div className={`size-9 rounded-xl flex items-center justify-center shrink-0 ${isActive ? "bg-white/20 text-white" : "bg-white text-slate-700 border border-slate-200"}`}>
+                                <Calendar className="size-4 sm:size-5" />
                               </div>
-                              <div className={`text-[10px] sm:text-[11px] font-semibold mt-0.5 truncate ${isActive ? "text-white/80" : "text-slate-400"}`}>
-                                {tab.labelEn}
+                              <div>
+                                <div className="font-black text-sm sm:text-base leading-tight">{term.labelMr}</div>
+                                <div className={`text-[10px] sm:text-xs font-semibold ${isActive ? "text-white/80" : "text-slate-400"}`}>{term.labelEn}</div>
                               </div>
                             </div>
-                            {isActive && (
-                              <span className="size-1.5 sm:size-2 rounded-full bg-white shadow-xs shrink-0" />
-                            )}
+                            {isActive && <span className="size-2 rounded-full bg-white shrink-0" />}
                           </button>
                         );
                       })}
                     </div>
+
+                    {/* 2. Evaluation Category: (अ) आकारिक मूल्यमापन | (ब) संकलित मूल्यमापन */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {EVALUATION_CATEGORIES.map((cat) => {
+                        const isActive = selectedEvalCategory === cat.id;
+                        const IconComp = cat.icon;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setSelectedEvalCategory(cat.id)}
+                            className={`px-4 py-3 rounded-2xl text-left transition-all border-2 cursor-pointer flex items-center gap-3 ${
+                              isActive
+                                ? cat.id === "formative"
+                                  ? "bg-amber-50 border-amber-500 text-amber-950 shadow-xs"
+                                  : "bg-indigo-50 border-indigo-500 text-indigo-950 shadow-xs"
+                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className={`size-8 rounded-xl flex items-center justify-center shrink-0 ${
+                              isActive
+                                ? cat.id === "formative"
+                                  ? "bg-amber-500 text-white"
+                                  : "bg-indigo-600 text-white"
+                                : "bg-slate-100 text-slate-600"
+                            }`}>
+                              <IconComp className="size-4" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="font-black text-xs sm:text-sm">
+                                {cat.prefix} {cat.labelMr}
+                              </div>
+                              <div className="text-[10px] font-semibold text-slate-500">{cat.labelEn}</div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* 3. Formative Evaluation 6 Sub-Tools (when आकारिक मूल्यमापन is active) */}
+                    {selectedEvalCategory === "formative" && (
+                      <div className="pt-1 border-t border-slate-100 space-y-2">
+                        <div className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
+                          आकारिक मूल्यमापन साधने ({selectedTerm === "term1" ? "प्रथम सत्र" : "द्वितीय सत्र"}):
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                          {FORMATIVE_TOOLS.map((tool) => {
+                            const isActive = selectedFormativeTool === tool.id;
+                            const ToolIcon = tool.icon;
+                            return (
+                              <button
+                                key={tool.id}
+                                type="button"
+                                onClick={() => setSelectedFormativeTool(tool.id)}
+                                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                                  isActive
+                                    ? "bg-gradient-to-r from-amber-500 to-orange-600 text-white border-transparent shadow-sm"
+                                    : "bg-slate-50 hover:bg-amber-50/60 text-slate-800 border-slate-200 hover:border-amber-300"
+                                }`}
+                              >
+                                <ToolIcon className={`size-4 shrink-0 ${isActive ? "text-white" : "text-amber-600"}`} />
+                                <div className="min-w-0">
+                                  <div className="font-black text-xs leading-tight truncate">{tool.labelMr}</div>
+                                  <div className={`text-[9px] font-semibold truncate ${isActive ? "text-white/80" : "text-slate-400"}`}>
+                                    {tool.labelEn}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Context Header & Filter Bar */}
@@ -957,30 +1014,11 @@ function QuestionPaperPage() {
                       </span>
                       <span className="text-slate-400">/</span>
                       <span className="px-3 py-1 rounded-lg bg-purple-100 text-purple-800 font-bold">
-                        सर्व विषय एकत्रित प्रश्नपत्रिका (All Subjects)
+                        {activeEvalLabel}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
-                      {/* Exam Type Filter */}
-                      <select
-                        value={filterExamType}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setFilterExamType(val);
-                          if (EXAM_TABS.some((t) => t.id === val)) {
-                            setSelectedExamTab(val);
-                          }
-                        }}
-                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-blue-500 cursor-pointer"
-                      >
-                        {EXAM_TYPES.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.label}
-                          </option>
-                        ))}
-                      </select>
-
                       {/* Search Input */}
                       <div className="relative flex-1 sm:w-56">
                         <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />

@@ -784,6 +784,7 @@ function HomeworkPage() {
                                   documentType="homework"
                                   homeworkDate={currentHomework.homeworkDate || calendarDate}
                                   homeworkClass={currentHomework.class || selectedClass}
+                                  homeworkCategory={currentHomework.homeworkCategory}
                                   schoolName={hwProfile.schoolName}
                                   teacherName={hwProfile.teacherName}
                                   headmasterName={hwProfile.headmasterName}

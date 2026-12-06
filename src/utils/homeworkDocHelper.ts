@@ -208,7 +208,11 @@ export const getMarathiClassLabel = (cls?: string): string => {
  * Keeps the "Class [X] Homework" base name and adds that day's date in DD-MM-YYYY format.
  * This prevents duplicate file clashes like "Class 1st Homework (6)" in user downloads.
  */
-export const formatHomeworkFileName = (cls?: string, dateStr?: string): string => {
+export const formatHomeworkFileName = (
+  cls?: string,
+  dateStr?: string,
+  homeworkCategory?: string
+): string => {
   let classLabel = "1st";
   if (cls) {
     const c = cls.trim().toLowerCase();
@@ -232,6 +236,13 @@ export const formatHomeworkFileName = (cls?: string, dateStr?: string): string =
       const sanitized = cls.replace(/[^a-zA-Z0-9]/g, "");
       classLabel = sanitized || "1st";
     }
+  }
+
+  if (homeworkCategory === "diwali") {
+    return `Class ${classLabel} Homework diwali abhyas.pdf`;
+  }
+  if (homeworkCategory === "unhali") {
+    return `Class ${classLabel} Homework unhali abhyas.pdf`;
   }
 
   // Extract or format date cleanly as DD-MM-YYYY

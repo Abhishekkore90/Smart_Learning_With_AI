@@ -165,8 +165,8 @@ const adminModules = [
     status: "Active",
   },
   {
-    title: "Question Paper Uploader (प्रश्नपत्रिका व्यवस्थापक)",
-    desc: "Upload and manage Unit Tests, Semester Exams & Practice Question Papers by class, medium and subject.",
+    title: "आकारिक व संकलित मूल्यमापन व्यवस्थापक (CCE Evaluation)",
+    desc: "Upload and manage प्रथम व द्वितीय सत्र आकारिक (तोंडी, प्रात्यक्षिक, उपक्रम, प्रकल्प, चाचणी, स्वाध्याय) व संकलित मूल्यमापन by class and medium.",
     icon: FileText,
     to: "/admin/question-paper",
     color: "from-blue-600 to-indigo-700",

@@ -674,6 +674,7 @@ function AdminHomeworkPage() {
                       documentType="homework"
                       homeworkDate={activeHomework.homeworkDate || calendarDate}
                       homeworkClass={activeHomework.class || selectedClass}
+                      homeworkCategory={activeHomework.homeworkCategory}
                       onClose={() => setActiveHomework(null)}
                     />
                   ) : (
@@ -1266,7 +1267,7 @@ function AdminHomeworkPage() {
                                     {hw.fileUrl && (
                                       <a
                                         href={hw.fileUrl}
-                                        download={hw.fileName || formatHomeworkFileName(hw.class, hw.homeworkDate)}
+                                        download={hw.fileName || formatHomeworkFileName(hw.class, hw.homeworkDate, hw.homeworkCategory)}
                                         className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all"
                                         title="मूळ फाईल डाउनलोड"
                                       >
@@ -1469,7 +1470,7 @@ function AdminHomeworkPage() {
                                     {hw.fileUrl && (
                                       <a
                                         href={hw.fileUrl}
-                                        download={hw.fileName || formatHomeworkFileName(hw.class, hw.homeworkDate)}
+                                        download={hw.fileName || formatHomeworkFileName(hw.class, hw.homeworkDate, hw.homeworkCategory)}
                                         className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all"
                                         title="मूळ फाईल डाउनलोड"
                                       >

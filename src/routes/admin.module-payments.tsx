@@ -102,7 +102,7 @@ const DEFAULT_MODULES: { id: string; title: string; defaultPrice: number }[] = [
   { id: "teaching-record", title: "११. दैनिक अध्यापन टाचणवही (Teaching Diary)", defaultPrice: 199 },
   { id: "stats-student", title: "१२. विद्यार्थी संचिका (Student Portfolio)", defaultPrice: 99 },
   { id: "homework", title: "१३. दैनिक गृहपाठ (Daily Homework)", defaultPrice: 149 },
-  { id: "question-paper", title: "१४. प्रश्नपत्रिका (Question Paper)", defaultPrice: 199 },
+  { id: "question-paper", title: "१४. आकारिक व संकलित मूल्यमापन", defaultPrice: 199 },
 ];
 
 function AdminModulePaymentsPage() {

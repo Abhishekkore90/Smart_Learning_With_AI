@@ -220,6 +220,7 @@ function StudentHomeworkPage() {
                     documentType="homework"
                     homeworkDate={activeHomework.homeworkDate}
                     homeworkClass={activeHomework.class}
+                    homeworkCategory={activeHomework.homeworkCategory}
                     onClose={() => setActiveHomework(null)}
                   />
                 ) : (
