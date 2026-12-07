@@ -3,6 +3,7 @@ import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
 import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { useState, useEffect, useRef } from "react";
 import { db } from "@/lib/firebase";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { collection, query, where, onSnapshot, doc, getDoc, addDoc, deleteDoc, setDoc } from "firebase/firestore";
 import {
   Calendar,
@@ -859,6 +860,7 @@ function ClassTimetablePage() {
   };
 
   const handleDownloadPDFDirectly = async () => {
+    if (!requirePdfProfileFields()) return;
     const element = document.getElementById("editable-timetable-container");
     if (!element) return;
 

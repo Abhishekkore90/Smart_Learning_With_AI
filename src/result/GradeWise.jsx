@@ -6,6 +6,7 @@ import { matchStudentClassAndMedium, fetchStudentsForClass, fetchFirestoreMarks,
 import { getTeacherId } from "@/lib/teacherIsolationHelper";
 import { DEFAULT_MARATHI_SUBJECTS_MAP, getDefaultSubjectsForClass, deduplicateAndNormalizeSubjects } from "@/data/cceSubjects";
 import { toast } from "sonner";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 
 // Default Class Definitions
 const INITIAL_CLASSES = [
@@ -445,6 +446,7 @@ export default function GradeWise({ initialClass, initialYear, initialTerm, onBa
 
   // High Quality Crisp PDF Export Handler
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     if (!printRef.current) return;
     setDownloading(true);
     toast.info("श्रेणीनिहाय निकाल संकलन प्रपत्र PDF तयार होत आहे...");

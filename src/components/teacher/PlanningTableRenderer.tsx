@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   PlanningDocumentRecord,
   PlanningCategory,
@@ -2217,6 +2218,19 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
 
   // Dedicated Question Bank PDF Generator (Landscape A4, Zero Text Cutting, Strict Pagination)
   const handleDownloadQuestionBankPdf = async () => {
+    if (
+      !requirePdfProfileFields({
+        schoolName: schoolProfile.schoolName,
+        teacherName: schoolProfile.teacherName,
+        headmasterName: schoolProfile.headMasterName,
+        onMissing: () => {
+          setSchoolFormData(schoolProfile);
+          setIsSchoolModalOpen(true);
+        },
+      })
+    ) {
+      return;
+    }
     try {
       setIsGeneratingPdf(true);
       setPdfProgress({
@@ -2958,6 +2972,19 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
 
   // Generate Multi-Subject / Single-Subject PDF preserving exact web structure & per-subject clean pagebreaks
   const handleDownloadCombinedPdf = async () => {
+    if (
+      !requirePdfProfileFields({
+        schoolName: schoolProfile.schoolName,
+        teacherName: schoolProfile.teacherName,
+        headmasterName: schoolProfile.headMasterName,
+        onMissing: () => {
+          setSchoolFormData(schoolProfile);
+          setIsSchoolModalOpen(true);
+        },
+      })
+    ) {
+      return;
+    }
     // Route Question Bank workbooks directly to dedicated landscape zero-cutting PDF generator
     if (!isMonthly && (record?.planningType === "question_bank" || isQuestionBank)) {
       return handleDownloadQuestionBankPdf();
@@ -6226,7 +6253,7 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
 
       {/* SCHOOL INFO MODAL IN PLANNING TABLE RENDERER */}
       {isSchoolModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[300] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 space-y-6 animate-in fade-in zoom-in duration-200">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-3">

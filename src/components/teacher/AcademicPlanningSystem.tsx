@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { auth, db, storage } from "@/lib/firebase";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { useAuth } from "@/hooks/use-auth";
 import { doc, getDoc, setDoc, onSnapshot, collection, deleteDoc } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
@@ -1064,6 +1065,15 @@ export function AcademicPlanningSystem({
     fetchSchoolProfile();
   }, [user?.uid]);
 
+  useEffect(() => {
+    const handleOpenSectionInfo = (e: Event) => {
+      e.preventDefault();
+      setShowSchoolForm(true);
+    };
+    window.addEventListener("open-section-school-info", handleOpenSectionInfo);
+    return () => window.removeEventListener("open-section-school-info", handleOpenSectionInfo);
+  }, []);
+
   const handleSaveSchoolProfile = async () => {
     try {
       setIsSavingSchoolProfile(true);
@@ -1276,6 +1286,16 @@ export function AcademicPlanningSystem({
   };
 
   const handleSaveAnnotatedPdf = async () => {
+    if (
+      !requirePdfProfileFields({
+        schoolName: schoolProfile.schoolName,
+        teacherName: schoolProfile.teacherName,
+        headmasterName: schoolProfile.headMasterName,
+        onMissing: () => setShowSchoolForm(true),
+      })
+    ) {
+      return;
+    }
     if (!viewModalFile) return;
     try {
       toast.info("संपादित फाईल जतन होत आहे...");
@@ -2671,6 +2691,16 @@ export function AcademicPlanningSystem({
 
   // Helper to trigger download / open (converts Excel/table data into PDF before downloading)
   const handleDownloadFile = async (rec: PlanningFileRecord) => {
+    if (
+      !requirePdfProfileFields({
+        schoolName: schoolProfile.schoolName,
+        teacherName: schoolProfile.teacherName,
+        headmasterName: schoolProfile.headMasterName,
+        onMissing: () => setShowSchoolForm(true),
+      })
+    ) {
+      return;
+    }
     if (!rec) return;
 
     // If rec has structured table data or Excel rows, convert to PDF and download
@@ -4947,7 +4977,7 @@ export function AcademicPlanningSystem({
 
       {/* 🏫 ONE-TIME SCHOOL & TEACHER INFORMATION FORM MODAL */}
       {showSchoolForm && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[250] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl space-y-6 border border-slate-100 animate-in fade-in zoom-in duration-200 text-left">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">

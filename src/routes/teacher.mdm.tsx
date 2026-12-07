@@ -9,6 +9,7 @@ import { db } from "@/lib/firebase";
 import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { showToast as toast } from "@/lib/custom-toast";
 import { saveUnifiedSchoolProfile, getUnifiedSchoolProfile } from "@/utils/schoolProfileHelper";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 
 import { uploadBlobToBunny } from "@/lib/bunnyStorage";
 import {
@@ -530,6 +531,7 @@ function TeacherMDMPage() {
   const [isExporting, setIsExporting] = useState(false);
 
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     const container = document.getElementById("monthly-report-print");
     if (!container) return;
     setIsExporting(true);
@@ -560,15 +562,7 @@ function TeacherMDMPage() {
 
 
 
-      const repKey = String(monthlyMdmReportType || selectedReportCategory || "");
-      const isPortraitReport =
-        repKey === "masik_goshwara" ||
-        repKey === "masik_tandul_bill" ||
-        repKey === "demand_report" ||
-        repKey === "certificate";
-
-      const pdfOrientation = isPortraitReport ? "portrait" : "landscape";
-      const pdf = new jsPDF({ orientation: pdfOrientation, unit: "mm", format: "a4" });
+      const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
       const margin = 4;
@@ -578,7 +572,7 @@ function TeacherMDMPage() {
       for (let i = 0; i < pages.length; i++) {
         const pageEl = pages[i];
         const isBForm = pageEl.classList.contains("b-form-page");
-        const exactContentWidth = isPortraitReport ? 850 : (isBForm ? 1850 : 1400);
+        const exactContentWidth = isBForm ? 1850 : Math.max(pageEl.scrollWidth || 0, 1200);
         const exactContentHeight = isBForm ? 1293 : undefined;
 
         const canvas = await html2canvas(pageEl, {
@@ -591,6 +585,22 @@ function TeacherMDMPage() {
           scrollY: 0,
           scrollX: 0,
           onclone: (clonedDoc: any, element: HTMLElement) => {
+            // Reset any mobile scale wrapper transforms/zoom on ancestors
+            let p = element.parentElement;
+            while (p && p !== clonedDoc.body) {
+              p.style.transform = "none";
+              (p.style as any).zoom = "1";
+              p.style.width = "auto";
+              p.style.maxWidth = "none";
+              p.style.minWidth = "auto";
+              p.style.overflow = "visible";
+              p = p.parentElement;
+            }
+            element.style.width = `${exactContentWidth}px`;
+            element.style.minWidth = `${exactContentWidth}px`;
+            element.style.maxWidth = `${exactContentWidth}px`;
+            element.style.overflow = "visible";
+            element.style.backgroundColor = "#ffffff";
             // Copy main document styles into cloned document head for Vercel production CSS bundles
             const styleNodes = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'));
             styleNodes.forEach((node) => {
@@ -619,7 +629,7 @@ function TeacherMDMPage() {
             // Inject explicit print CSS overrides
             const pdfStyle = clonedDoc.createElement('style');
             pdfStyle.innerHTML = `
-              * { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; box-sizing: border-box !important; color: #000000 !important; }
+              * { font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", system-ui, -apple-system, sans-serif !important; box-sizing: border-box !important; color: #000000 !important; letter-spacing: normal !important; word-spacing: 2.5px !important; }
               table { border-collapse: collapse !important; border: 1px solid #000000 !important; width: 100% !important; background-color: #ffffff !important; }
               tbody tr { height: 38px !important; min-height: 38px !important; }
               th, td { border: 1px solid #000000 !important; color: #000000 !important; font-weight: 800 !important; vertical-align: middle !important; font-size: 17.5px !important; line-height: 1.35 !important; padding: 6px 3px !important; }
@@ -792,11 +802,12 @@ function TeacherMDMPage() {
 
             const targetEl = element || clonedDoc.querySelector(".print-page") || clonedDoc.body.firstElementChild;
             if (targetEl) {
-              targetEl.style.width = isPortraitReport ? "100%" : `${exactContentWidth}px`;
-              targetEl.style.minWidth = isPortraitReport ? "100%" : `${exactContentWidth}px`;
-              targetEl.style.maxWidth = isPortraitReport ? "100%" : `${exactContentWidth}px`;
+              targetEl.style.width = `${exactContentWidth}px`;
+              targetEl.style.minWidth = `${exactContentWidth}px`;
+              targetEl.style.maxWidth = `${exactContentWidth}px`;
               targetEl.style.margin = "0 auto";
               targetEl.style.boxSizing = "border-box";
+              targetEl.style.overflow = "visible";
               if (isBForm || targetEl.classList.contains("b-form-page") || (element && element.classList && element.classList.contains("b-form-page"))) {
                 targetEl.style.height = `${exactContentHeight}px`;
                 targetEl.style.minHeight = `${exactContentHeight}px`;
@@ -862,7 +873,7 @@ function TeacherMDMPage() {
         const xPos = (pdfWidth - imgWidth) / 2;
         const yPos = Math.max(3, (pdfHeight - imgHeight) / 2);
 
-        if (i > 0) pdf.addPage('a4', isPortraitReport ? 'p' : 'l');
+        if (i > 0) pdf.addPage('a4', 'l');
         pdf.addImage(imgData, "JPEG", xPos, yPos, imgWidth, imgHeight);
       }
 
@@ -886,6 +897,7 @@ function TeacherMDMPage() {
   };
 
   const handleDownloadAnnualPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     const element = document.getElementById("annual-report-print");
     if (!element) return;
     setIsExporting(true);
@@ -926,7 +938,20 @@ function TeacherMDMPage() {
               logging: false,
               backgroundColor: "#ffffff",
               windowWidth: 1200,
+              width: 1200,
+              scrollX: 0,
+              scrollY: 0,
               onclone: (clonedDoc: any, clonedEl: HTMLElement) => {
+                let p = clonedEl.parentElement;
+                while (p && p !== clonedDoc.body) {
+                  p.style.transform = "none";
+                  (p.style as any).zoom = "1";
+                  p.style.width = "auto";
+                  p.style.maxWidth = "none";
+                  p.style.minWidth = "auto";
+                  p.style.overflow = "visible";
+                  p = p.parentElement;
+                }
                 clonedEl.style.width = "1200px";
                 clonedEl.style.maxWidth = "1200px";
                 clonedEl.style.minWidth = "1200px";
@@ -975,13 +1000,27 @@ function TeacherMDMPage() {
           backgroundColor: "#ffffff",
           windowWidth: 1400,
           width: 1400,
+          scrollX: 0,
+          scrollY: 0,
           onclone: (clonedDoc: any) => {
             const reportEl = clonedDoc.getElementById("annual-report-print");
             if (reportEl) {
+              let p = reportEl.parentElement;
+              while (p && p !== clonedDoc.body) {
+                p.style.transform = "none";
+                (p.style as any).zoom = "1";
+                p.style.width = "auto";
+                p.style.maxWidth = "none";
+                p.style.minWidth = "auto";
+                p.style.overflow = "visible";
+                p = p.parentElement;
+              }
               reportEl.style.backgroundColor = "#ffffff";
               reportEl.style.boxShadow = "none";
               reportEl.style.width = "1400px";
+              reportEl.style.minWidth = "1400px";
               reportEl.style.maxWidth = "1400px";
+              reportEl.style.overflow = "visible";
             }
           }
         });
@@ -1631,6 +1670,7 @@ function TeacherMDMPage() {
   };
 
       const handleMonthlyMdmPdfDownload = async () => {
+    if (!requirePdfProfileFields()) return;
     const element = document.getElementById("monthly-mdm-report-print");
     if (!element) {
       toast.error("अहवाल लोड होत आहे, कृपया थांबा...");
@@ -1721,6 +1761,17 @@ function TeacherMDMPage() {
           s.style.overflow = 'visible';
           s.style.overflowX = 'visible';
           s.style.overflowY = 'visible';
+          s.style.transform = 'none';
+          (s.style as any).zoom = '1';
+          if (
+            s.classList.contains('a4-document-mobile-scale-wrapper') ||
+            s.classList.contains('a4-document-mobile-scale-inner')
+          ) {
+            s.style.width = `${totalRenderWidth}px`;
+            s.style.minWidth = `${totalRenderWidth}px`;
+            s.style.maxWidth = `${totalRenderWidth}px`;
+            s.style.height = 'auto';
+          }
         }
       });
 
@@ -1842,9 +1893,11 @@ function TeacherMDMPage() {
             const pdfStyle = clonedDoc.createElement('style');
             pdfStyle.innerHTML = `
               * {
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+                font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
                 box-sizing: border-box !important;
                 color: #000000 !important;
+                letter-spacing: normal !important;
+                word-spacing: 2.5px !important;
               }
               table {
                 border-collapse: collapse !important;
@@ -2001,6 +2054,8 @@ function TeacherMDMPage() {
 
             const allPages = clonedDoc.querySelectorAll('.print-page, .poshan-pdf-page, .mdm-report-page');
             allPages.forEach((p: HTMLElement) => {
+              p.style.transform = "none";
+              (p.style as any).zoom = "1";
               p.style.width = `${totalRenderWidth}px`;
               p.style.minWidth = `${totalRenderWidth}px`;
               p.style.maxWidth = `${totalRenderWidth}px`;
@@ -2075,14 +2130,10 @@ function TeacherMDMPage() {
         if (imgHeight > availHeight) {
           imgHeight = availHeight;
           imgWidth = (canvas.width * imgHeight) / canvas.height;
-        } else {
-          // Fill full page height and width seamlessly
-          imgHeight = availHeight;
-          imgWidth = availWidth;
         }
 
         const xPos = (pdfWidth - imgWidth) / 2;
-        const yPos = (pdfHeight - imgHeight) / 2;
+        const yPos = imgHeight < availHeight * 0.92 ? margin : (pdfHeight - imgHeight) / 2;
 
         if (i > 0) pdf.addPage('a4', dynamicOrientation === 'landscape' ? 'l' : 'p');
         pdf.addImage(imgData, "PNG", xPos, yPos, imgWidth, imgHeight, undefined, "FAST");
@@ -2104,6 +2155,7 @@ function TeacherMDMPage() {
   };
 
   const handleStockDemandPdfDownload = async () => {
+    if (!requirePdfProfileFields()) return;
     const element = document.getElementById("stock-demand-report-print");
     if (!element) {
       toast.error("अहवाल लोड होत आहे, कृपया थांबा...");
@@ -2123,6 +2175,10 @@ function TeacherMDMPage() {
         useCORS: true,
         logging: false,
         backgroundColor: "#ffffff",
+        windowWidth: 794,
+        width: 794,
+        scrollX: 0,
+        scrollY: 0,
         onclone: (clonedDoc: any) => {
           clonedDoc.body.style.margin = "0";
           clonedDoc.body.style.padding = "0";
@@ -2141,6 +2197,7 @@ function TeacherMDMPage() {
               parent.style.display = "block";
               parent.style.position = "static";
               parent.style.transform = "none";
+              (parent.style as any).zoom = "1";
               parent = parent.parentElement;
             }
             wrapper.style.padding = "6px 10px";
@@ -2203,6 +2260,7 @@ function TeacherMDMPage() {
   };
 
   const handleDemandReportPdfDownload = async () => {
+    if (!requirePdfProfileFields()) return;
     const element = document.getElementById("demand-report-print");
     if (!element) return;
     setIsExporting(true);
@@ -2220,6 +2278,10 @@ function TeacherMDMPage() {
         useCORS: true,
         logging: false,
         backgroundColor: "#ffffff",
+        windowWidth: 794,
+        width: 794,
+        scrollX: 0,
+        scrollY: 0,
         onclone: (clonedDoc: any) => {
           clonedDoc.body.style.margin = "0";
           clonedDoc.body.style.padding = "0";
@@ -2238,6 +2300,7 @@ function TeacherMDMPage() {
               parent.style.display = "block";
               parent.style.position = "static";
               parent.style.transform = "none";
+              (parent.style as any).zoom = "1";
               parent = parent.parentElement;
             }
             wrapper.style.padding = "10px";
@@ -3739,6 +3802,7 @@ function TeacherMDMPage() {
   };
 
   const handleOpeningStockPdfDownload = async () => {
+    if (!requirePdfProfileFields()) return;
     const element = document.getElementById("opening-stock-report-print");
     if (!element) {
       toast.error("अहवाल लोड होत आहे, कृपया थांबा...");
@@ -3770,6 +3834,10 @@ function TeacherMDMPage() {
         useCORS: true,
         logging: false,
         backgroundColor: "#ffffff",
+        windowWidth: 794,
+        width: 794,
+        scrollX: 0,
+        scrollY: 0,
         onclone: (clonedDoc: any) => {
           const wrapper = clonedDoc.getElementById("opening-stock-report-print");
           if (wrapper) {

@@ -1,6 +1,7 @@
 import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 import { toast } from "sonner";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import type { HomeworkItem, DailyHomeworkVariables } from "@/types/documentEditor";
 import {
   type HomeworkHeaderProfile,
@@ -37,6 +38,15 @@ export async function directShareHomeworkPdfToWhatsApp({
   schoolProfile,
   variables,
 }: DirectShareHomeworkPdfOptions): Promise<void> {
+  if (
+    !requirePdfProfileFields({
+      schoolName: schoolProfile?.schoolName,
+      teacherName: schoolProfile?.teacherName,
+      headmasterName: schoolProfile?.headmasterName,
+    })
+  ) {
+    return;
+  }
   const items = singleItem ? [singleItem] : homeworkItems;
   const fileName = formatHomeworkFileName(classId, dateStr, singleItem?.homeworkCategory);
 

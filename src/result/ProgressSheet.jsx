@@ -3,6 +3,7 @@ import { db } from "../lib/firebase";
 import { doc, getDoc, collection, getDocs, query, where } from "firebase/firestore";
 import { Download, ArrowLeft, Loader2, AlertCircle, Copy, FileText, User } from "lucide-react";
 import { toast } from "sonner";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import "./result.css";
 
 import { matchStudentClassAndMedium, fetchStudentsForClass, hasStudentFilledData } from "./firestoreMarksHelper";
@@ -921,6 +922,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
   };
 
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     if (!printRef.current) return;
     setDownloading(true);
     toast.info("प्रगती पत्रक PDF तयार होत आहे, कृपया वाट पाहा...");

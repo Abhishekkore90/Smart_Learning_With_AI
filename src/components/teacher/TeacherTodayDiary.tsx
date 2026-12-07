@@ -3,6 +3,7 @@ import { format, addDays, subDays } from "date-fns";
 import { doc, getDoc, collection, getDocs, writeBatch, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { 
   Calendar as CalendarIcon, 
   BookOpen, 
@@ -1796,6 +1797,7 @@ export const TeacherTodayDiary: React.FC<Props> = ({
 
   // ── Print & PDF Preview Handler ───────────────────────────────────────────
   const handlePrint = () => {
+    if (!requirePdfProfileFields()) return;
     if (!todayDiary || !activeDate) return;
     const html = buildPrintableHTML();
     const printWindow = window.open("", "_blank", "width=950,height=750");
@@ -1810,6 +1812,7 @@ export const TeacherTodayDiary: React.FC<Props> = ({
 
   // ── Download Handler (Direct PDF File Download matching Screenshot 1) ──────
   const handleDownload = async () => {
+    if (!requirePdfProfileFields()) return;
     if (!todayDiary || !activeDate) return;
     if (!hasFullAccess) {
       setShowPaymentModal(true);

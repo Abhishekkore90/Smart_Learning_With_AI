@@ -21,6 +21,7 @@ import { Route as ShikshakSanchikaRouteImport } from './routes/shikshak-sanchika
 import { Route as ResourcesRouteImport } from './routes/resources'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProductsRouteImport } from './routes/products'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrashnapatrikaRouteImport } from './routes/prashnapatrika'
 import { Route as PathTachanRouteImport } from './routes/path-tachan'
@@ -197,6 +198,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const ProductsRoute = ProductsRouteImport.update({
   id: '/products',
   path: '/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PricingRoute = PricingRouteImport.update({
@@ -826,6 +832,7 @@ export interface FileRoutesByFullPath {
   '/path-tachan': typeof PathTachanRoute
   '/prashnapatrika': typeof PrashnapatrikaRoute
   '/pricing': typeof PricingRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/products': typeof ProductsRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRoute
@@ -956,6 +963,7 @@ export interface FileRoutesByTo {
   '/path-tachan': typeof PathTachanRoute
   '/prashnapatrika': typeof PrashnapatrikaRoute
   '/pricing': typeof PricingRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/products': typeof ProductsRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRoute
@@ -1088,6 +1096,7 @@ export interface FileRoutesById {
   '/path-tachan': typeof PathTachanRoute
   '/prashnapatrika': typeof PrashnapatrikaRoute
   '/pricing': typeof PricingRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/products': typeof ProductsRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRoute
@@ -1221,6 +1230,7 @@ export interface FileRouteTypes {
     | '/path-tachan'
     | '/prashnapatrika'
     | '/pricing'
+    | '/privacy-policy'
     | '/products'
     | '/profile'
     | '/resources'
@@ -1351,6 +1361,7 @@ export interface FileRouteTypes {
     | '/path-tachan'
     | '/prashnapatrika'
     | '/pricing'
+    | '/privacy-policy'
     | '/products'
     | '/profile'
     | '/resources'
@@ -1482,6 +1493,7 @@ export interface FileRouteTypes {
     | '/path-tachan'
     | '/prashnapatrika'
     | '/pricing'
+    | '/privacy-policy'
     | '/products'
     | '/profile'
     | '/resources'
@@ -1614,6 +1626,7 @@ export interface RootRouteChildren {
   PathTachanRoute: typeof PathTachanRoute
   PrashnapatrikaRoute: typeof PrashnapatrikaRoute
   PricingRoute: typeof PricingRoute
+  PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   ProductsRoute: typeof ProductsRoute
   ProfileRoute: typeof ProfileRoute
   ResourcesRoute: typeof ResourcesRoute
@@ -1781,6 +1794,13 @@ declare module '@tanstack/react-router' {
       path: '/products'
       fullPath: '/products'
       preLoaderRoute: typeof ProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy-policy': {
+      id: '/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof PrivacyPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pricing': {
@@ -2718,6 +2738,7 @@ const rootRouteChildren: RootRouteChildren = {
   PathTachanRoute: PathTachanRoute,
   PrashnapatrikaRoute: PrashnapatrikaRoute,
   PricingRoute: PricingRoute,
+  PrivacyPolicyRoute: PrivacyPolicyRoute,
   ProductsRoute: ProductsRoute,
   ProfileRoute: ProfileRoute,
   ResourcesRoute: ResourcesRoute,

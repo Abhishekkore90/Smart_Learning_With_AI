@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   Printer,
   Download,
@@ -792,6 +793,7 @@ export function MonthlyParipathRegister() {
   };
 
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     const element = printRef.current;
     if (!element) return;
     toast.success("PDF निर्मिती सुरू आहे...");

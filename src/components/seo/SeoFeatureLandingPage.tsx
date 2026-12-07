@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   CheckCircle2,
   Download,
@@ -14,11 +14,30 @@ import {
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { PathTachanLivePreview } from "@/components/seo/PathTachanLivePreview";
+import { SeoModuleDemoSection } from "@/components/seo/SeoModuleDemoSection";
+import { TEACHER_MODULE_DEMOS } from "@/data/teacherDemosData";
 import {
   PLAY_STORE_URL,
   SEO_PAGES,
   SEO_PAGES_BY_SLUG,
 } from "@/data/seoPagesData";
+
+const SEO_SLUG_TO_DEMO_ID: Record<string, string> = {
+  velapatrak: "timetable",
+  templates: "templates",
+  paripath: "special-day",
+  "masik-sabha": "meeting-register",
+  "mdm-madhyanha-bhojan": "mdm-register",
+  sqaaf: "sqaf-register",
+  "cce-nikal": "cce-result",
+  "hpc-card": "hpc-card",
+  "shikshak-sanchika": "stats-teacher",
+  "varshik-masik-niyojan": "annual-monthly-planning",
+  "path-tachan": "teaching-record",
+  "vidyarthi-sanchika": "stats-student",
+  gruhpath: "homework",
+  prashnapatrika: "question-paper",
+};
 
 export function buildSeoHead(slug: string) {
   const page = SEO_PAGES_BY_SLUG[slug];
@@ -87,10 +106,13 @@ export function buildSeoHead(slug: string) {
 }
 
 export function SeoFeatureLandingPage({ slug }: { slug: string }) {
+  const navigate = useNavigate();
   const page = SEO_PAGES_BY_SLUG[slug];
   if (!page) return null;
 
   const otherPages = SEO_PAGES.filter((p) => p.slug !== slug);
+  const demoId = SEO_SLUG_TO_DEMO_ID[slug];
+  const moduleDemo = demoId ? TEACHER_MODULE_DEMOS[demoId] : undefined;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -191,8 +213,18 @@ export function SeoFeatureLandingPage({ slug }: { slug: string }) {
           </section>
         )}
 
+        {/* Interactive Module Demo (PDF / Section-wise) */}
+        {moduleDemo && (
+          <SeoModuleDemoSection
+            demo={moduleDemo}
+            onEnterSection={() =>
+              navigate({ to: (page.loginPath || "/teacher/login") as any })
+            }
+          />
+        )}
+
         {/* App Screenshot / Live Sample Preview */}
-        {(page.screenshotUrl || page.slug === "path-tachan") && (
+        {(page.slug === "path-tachan" || (!moduleDemo && page.screenshotUrl)) && (
           <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
             <div className="flex items-center gap-2">
               <ImageIcon className="size-5 text-orange-600" />

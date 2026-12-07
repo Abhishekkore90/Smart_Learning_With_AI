@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   BookOpen,
   Calendar,
@@ -196,6 +197,7 @@ export function DailyHomeworkTemplate({
 
   // Download PDF
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     if (!worksheetRef.current) return;
     try {
       setIsExporting(true);
@@ -216,6 +218,7 @@ export function DailyHomeworkTemplate({
 
   // Direct WhatsApp PDF Sharing (No links, No extra text messages)
   const handleDirectShareWhatsAppPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     if (!worksheetRef.current) return;
     try {
       setIsSharingWhatsApp(true);

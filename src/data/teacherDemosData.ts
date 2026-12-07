@@ -64,28 +64,73 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
   },
   "mdm-register": {
     moduleId: "mdm-register",
-    title: "५. माध्यान्ह भोजन (MDM) — डेमो",
+    title: "५. माध्यान्ह भोजन (MDM) — डेमो (९ PDF अहवाल)",
     slides: [
       {
-        title: "१. दैनंदिन तांदूळ खर्च नोंदवही (भाग १)",
-        imageUrls: ["/demos/mdm-register/1a.png", "/demos/mdm-register/1b.png"],
-        caption: "प्रधानमंत्री पोषण शक्ती निर्माण योजना — दैनंदिन तांदूळ खर्च नोंदवही (संपूर्ण ३० दिवस व स्वाक्षरी)",
+        title: "१. धान्यादी मालाची मागणी पत्रक",
+        pdfUrl: "/demos/mdm-register/1.pdf",
+        caption: "मासिक धान्यादी मालाची मागणी पत्रक अहवाल PDF",
       },
       {
-        title: "२. मासिक साठा नोंदवही (प्रपत्र ब)",
-        imageUrls: ["/demos/mdm-register/2a.png", "/demos/mdm-register/2b.png"],
-        caption: "मासिक तांदूळ व धान्यादी मालाचा साठा नोंदवही अहवाल (प्रपत्र ब)",
+        title: "२. शालेय पोषण आहार उपयोगिता प्रमाणपत्र व मासिक 'ब' प्रपत्र",
+        pdfUrl: "/demos/mdm-register/2.pdf",
+        caption: "प्राथमिक व उच्च प्राथमिक उपयोगिता प्रमाणपत्र व मासिक 'ब' प्रपत्र PDF",
+      },
+      {
+        title: "३. दैनंदिन तांदूळ खर्च नोंदवही (भाग १)",
+        pdfUrl: "/demos/mdm-register/3.pdf",
+        caption: "प्रधानमंत्री पोषण शक्ती निर्माण योजना — दैनंदिन तांदूळ खर्च नोंदवही PDF",
+      },
+      {
+        title: "४. पोषण आहार दैनंदिन नोंदी",
+        pdfUrl: "/demos/mdm-register/4.pdf",
+        caption: "मासिक पोषण आहार दैनंदिन नोंदी अहवाल PDF",
+      },
+      {
+        title: "५. मासिक तांदूळ अहवाल",
+        pdfUrl: "/demos/mdm-register/5.pdf",
+        caption: "तांदूळ शिजवून दिल्याचा मासिक अहवाल PDF",
+      },
+      {
+        title: "६. मासिक साठा नोंदवही (प्रपत्र ब)",
+        pdfUrl: "/demos/mdm-register/6.pdf",
+        caption: "मासिक तांदूळ व धान्यादी मालाचा साठा नोंदवही अहवाल (प्रपत्र ब) PDF",
+      },
+      {
+        title: "७. मासिक तांदूळ शिजवून दिल्याचे बिल",
+        pdfUrl: "/demos/mdm-register/7.pdf",
+        caption: "मासिक तांदूळ शिजवून दिल्याचे बिल अहवाल PDF",
+      },
+      {
+        title: "८. वार्षिक उपयोगिता प्रमाणपत्र — धान्याची उपयोगिता",
+        pdfUrl: "/demos/mdm-register/8.pdf",
+        caption: "वार्षिक धान्यादी मालाची उपयोगिता प्रमाणपत्र अहवाल (किलोग्रॅम मध्ये) PDF",
+      },
+      {
+        title: "९. वार्षिक उपयोगिता प्रमाणपत्र — तांदूळ उपयोगिता",
+        pdfUrl: "/demos/mdm-register/9.pdf",
+        caption: "वार्षिक तांदूळ उपयोगिता प्रमाणपत्र अहवाल (किलोग्रॅम मध्ये) PDF",
       },
     ],
   },
   "sqaf-register": {
     moduleId: "sqaf-register",
-    title: "६. SQAAF मूल्यमापन — डेमो",
+    title: "६. SQAAF मूल्यमापन — डेमो (३ PDF अहवाल)",
     slides: [
       {
-        title: "SQAAF स्वयं व बाह्य मूल्यमापन अहवाल PDF",
+        title: "१. स्वयं मूल्यांकन व बाह्य मूल्यांकन अहवाल",
         pdfUrl: "/demos/sqaf-register/1.pdf",
-        caption: "मानकानुसार प्रतिसाद, पुरावे व शाळा श्रेणी अहवाल PDF",
+        caption: "तक्ता स्वरूपातील संपूर्ण स्वयं व बाह्य मूल्यमापन अहवाल PDF",
+      },
+      {
+        title: "२. शाळा प्रतिसाद अहवाल",
+        pdfUrl: "/demos/sqaf-register/2.pdf",
+        caption: "मानकानुसार शाळा प्रतिसाद, पुरावे व विश्लेषण अहवाल PDF",
+      },
+      {
+        title: "३. एकत्रित गुण अहवाल",
+        pdfUrl: "/demos/sqaf-register/3.pdf",
+        caption: "संपूर्ण क्षेत्रनिहाय एकत्रित गुण व श्रेणी अहवाल PDF",
       },
     ],
   },
@@ -122,12 +167,22 @@ export const TEACHER_MODULE_DEMOS: Record<string, ModuleDemoConfig> = {
   },
   "hpc-card": {
     moduleId: "hpc-card",
-    title: "८. Holistic Progress Card (HPC) — डेमो",
+    title: "८. Holistic Progress Card (HPC) — डेमो (३ स्तरनिहाय PDF)",
     slides: [
       {
-        title: "समग्र प्रगतिपत्रक (HPC) संपूर्ण PDF",
+        title: "१. पायाभूत स्तर (Foundational Stage — इयत्ता १ व २)",
         pdfUrl: "/demos/hpc-card/1.pdf",
-        caption: "पायाभूत, पूर्वतयारी व पूर्व-माध्यमिक स्तराचे संपूर्ण HPC कार्ड PDF",
+        caption: "NEP 2020 व SCERT अनुसार पायाभूत स्तराचे संपूर्ण समग्र प्रगतिपत्रक (HPC) PDF",
+      },
+      {
+        title: "२. पूर्वतयारी स्तर (Preparatory Stage — इयत्ता ३ ते ५)",
+        pdfUrl: "/demos/hpc-card/2.pdf",
+        caption: "NEP 2020 व PARAKH अनुसार पूर्वतयारी स्तराचे संपूर्ण समग्र प्रगतिपत्रक (HPC) PDF",
+      },
+      {
+        title: "३. पूर्व माध्यमिक स्तर (Middle Stage — इयत्ता ६ ते ८)",
+        pdfUrl: "/demos/hpc-card/3.pdf",
+        caption: "NEP 2020 व PARAKH अनुसार पूर्व माध्यमिक स्तराचे संपूर्ण समग्र प्रगतिपत्रक (HPC) PDF",
       },
     ],
   },

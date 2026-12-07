@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { ParsedTableResult, ParsedTableCell, isSubjectHeaderRow, isColumnHeaderRow } from "@/lib/tableParser";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   Table as TableIcon,
   Eye,
@@ -567,6 +568,7 @@ export const PlanningTableViewer: React.FC<PlanningTableViewerProps> = ({
 
   // Export PDF Handler (Subject-wise A4 Landscape PDF with Clean Zero-Spill Pagebreaks)
   const handleExportPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     try {
       setIsExportingPdf(true);
       toast.info("📄 विषयानुरूप A4 Landscape PDF तयार होत आहे...", { duration: 3000 });

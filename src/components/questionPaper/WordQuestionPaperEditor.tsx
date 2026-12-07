@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   Save,
   Download,
@@ -174,6 +175,19 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
   // Homework Header Info States
   const [showHwHeaderModal, setShowHwHeaderModal] = useState(false);
+
+  useEffect(() => {
+    const handleOpenSectionInfo = (e: Event) => {
+      e.preventDefault();
+      if (documentType === "homework") {
+        setShowHwHeaderModal(true);
+      } else {
+        setShowQpHeaderModal(true);
+      }
+    };
+    window.addEventListener("open-section-school-info", handleOpenSectionInfo);
+    return () => window.removeEventListener("open-section-school-info", handleOpenSectionInfo);
+  }, [documentType]);
   const [hwSchoolName, setHwSchoolName] = useState("");
   const [hwKendra, setHwKendra] = useState("");
   const [hwTaluka, setHwTaluka] = useState("");
@@ -2498,6 +2512,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
   // Download as-it-is PDF
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     if (!containerRef.current) return;
     try {
       setIsDownloadingPdf(true);
@@ -2588,6 +2603,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
   // Share Word Homework as PDF directly to WhatsApp
   const handleSharePdfToWhatsApp = async () => {
+    if (!requirePdfProfileFields()) return;
     if (!containerRef.current) return;
     setIsSharingWhatsApp(true);
     toast.info("WhatsApp साठी PDF तयार होत आहे...");
@@ -3618,7 +3634,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
       {/* Homework Header Information Modal Dialog */}
       {showHwHeaderModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full p-4 sm:p-6 space-y-4 max-h-[92vh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
               <div className="flex items-center gap-2.5">
@@ -3855,7 +3871,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
       {/* Question Paper Header & Signatures Details Modal */}
       {showQpHeaderModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[250] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
             {/* Modal Header */}
             <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-800 text-white px-5 py-4 flex items-center justify-between shrink-0">

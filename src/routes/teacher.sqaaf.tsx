@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { getUnifiedSchoolProfile, saveUnifiedSchoolProfile } from "@/utils/schoolProfileHelper";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 // Helper function to extract public Google Drive photos from single file links and folder links
 async function fetchGoogleDriveImages(url: string): Promise<{ src: string }[]> {
   try {
@@ -6373,6 +6374,19 @@ function TeacherSqaafPage() {
 
 
   const handleDownloadPdf = async (formatOverride?: "table" | "responses" | "summary", action: "view" | "download" = "download") => {
+    if (
+      action === "download" &&
+      !requirePdfProfileFields({
+        schoolName: infoSchoolName,
+        headmasterName: infoHeadmaster,
+        onMissing: () => {
+          setView("info");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        },
+      })
+    ) {
+      return;
+    }
     let toastId: string | undefined;
     try {
       const currentFormat = formatOverride || pdfFormat;
@@ -8304,6 +8318,18 @@ function TeacherSqaafPage() {
   };
 
   const handleSavePdf = async () => {
+    if (
+      !requirePdfProfileFields({
+        schoolName: certSchoolName || infoSchoolName,
+        headmasterName: infoHeadmaster,
+        onMissing: () => {
+          setView("info");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        },
+      })
+    ) {
+      return;
+    }
     const schoolName = certSchoolName;
     const udise = certUdise;
     const title = certLang === "mr" ? certTitleMr : certTitleEn;

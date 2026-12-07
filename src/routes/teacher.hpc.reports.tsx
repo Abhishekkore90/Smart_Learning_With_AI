@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   FileText,
   Download,
@@ -238,6 +239,7 @@ function TeacherHpcReportsPage() {
 
   // Download Single PDF
   const handleDownloadSinglePdf = async (customData?: any) => {
+    if (!requirePdfProfileFields()) return;
     if (!previewContainerRef.current) return;
     setPdfProgress({ current: 0, total: 0, message: "" });
     setPdfGenerating(true);
@@ -264,6 +266,7 @@ function TeacherHpcReportsPage() {
 
   // Direct Print / Save as PDF using system print dialogue
   const handlePrint = () => {
+    if (!requirePdfProfileFields()) return;
     if (!previewContainerRef.current) return;
     const printWindow = window.open("", "_blank");
     if (!printWindow) {

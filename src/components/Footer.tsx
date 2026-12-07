@@ -183,9 +183,9 @@ export function Footer() {
             {t.footer_copyright}
           </p>
           <div className="flex items-center gap-6">
-            <a href="#" className="hover:text-footer-heading transition-colors">
+            <Link to="/privacy-policy" className="hover:text-footer-heading transition-colors">
               {t.footer_privacy}
-            </a>
+            </Link>
             <a href="#" className="hover:text-footer-heading transition-colors">
               {t.footer_terms}
             </a>

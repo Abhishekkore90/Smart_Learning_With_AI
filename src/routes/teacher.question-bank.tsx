@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   HelpCircle,
   Book,
@@ -208,6 +209,7 @@ function QuestionBankPage() {
   };
 
   const handleDownload = (unitName: string, subjectId: string) => {
+    if (!requirePdfProfileFields()) return;
     const subject = SUBJECTS.find((s) => s.id === subjectId)?.name || "Subject";
     const filename = `Question_Bank_${subject}_${unitName.replace(" ", "_")}.pdf`;
 

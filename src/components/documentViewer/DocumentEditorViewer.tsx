@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   Eye,
   Edit3,
@@ -382,6 +383,15 @@ export function DocumentEditorViewer({
       }
     }
   }, [showFillSchoolModal, editingHeaderPageIndex, userId]);
+
+  useEffect(() => {
+    const handleOpenSectionInfo = (e: Event) => {
+      e.preventDefault();
+      setShowFillSchoolModal(true);
+    };
+    window.addEventListener("open-section-school-info", handleOpenSectionInfo);
+    return () => window.removeEventListener("open-section-school-info", handleOpenSectionInfo);
+  }, []);
 
   // Load Document & Merged User Edits
   useEffect(() => {
@@ -1054,6 +1064,15 @@ export function DocumentEditorViewer({
   // PDF Export
   const handleDownloadPdf = async () => {
     if (!docModel) return;
+    if (
+      !requirePdfProfileFields({
+        schoolName: headerData?.schoolName,
+        teacherName: headerData?.teacherName,
+        headmasterName: headerData?.headmasterName,
+      })
+    ) {
+      return;
+    }
     try {
       setIsExporting(true);
       toast.info("PDF तयार होत आहे, कृपया प्रतीक्षा करा...");
@@ -1081,6 +1100,15 @@ export function DocumentEditorViewer({
   // Print
   const handlePrint = () => {
     if (!docModel) return;
+    if (
+      !requirePdfProfileFields({
+        schoolName: headerData?.schoolName,
+        teacherName: headerData?.teacherName,
+        headmasterName: headerData?.headmasterName,
+      })
+    ) {
+      return;
+    }
     const downloadName = getProperDownloadFileName();
     const printModel: DocumentModel = {
       ...docModel,
@@ -1877,7 +1905,7 @@ export function DocumentEditorViewer({
 
       {/* Fill School Name & Exam Details Modal (All 9 Fields from Header Box) */}
       {showFillSchoolModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-[250] bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-xl w-full text-slate-800 shadow-2xl space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-200 my-auto max-h-[92vh] flex flex-col">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">

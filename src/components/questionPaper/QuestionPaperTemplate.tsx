@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   Printer,
   Download,
@@ -267,10 +268,12 @@ export function QuestionPaperTemplate({
   };
 
   const handlePrint = () => {
+    if (!requirePdfProfileFields()) return;
     window.print();
   };
 
   const handleDownloadPdf = () => {
+    if (!requirePdfProfileFields()) return;
     try {
       const doc = new jsPDF({
         orientation: "portrait",

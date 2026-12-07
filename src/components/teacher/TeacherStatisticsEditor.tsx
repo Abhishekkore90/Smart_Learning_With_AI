@@ -6,6 +6,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { showToast as toast } from "@/lib/custom-toast";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 
 interface TeacherStatisticsEditorProps {
   data: any;
@@ -165,6 +166,7 @@ export function TeacherStatisticsEditor({
   };
 
   const handleDownloadPDF = async () => {
+    if (!requirePdfProfileFields()) return;
     const element = document.getElementById("teacher-portfolio-pdf-content");
     if (!element) return;
     setIsExporting(true);

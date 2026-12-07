@@ -5,6 +5,7 @@ import { matchStudentClassAndMedium, fetchStudentsForClass, hasStudentFilledData
 import { getTeacherId } from "../lib/teacherIsolationHelper";
 import { Download, ArrowLeft, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import "./result.css";
 import { printReportContent } from '../utils/printHelper';
 
@@ -759,6 +760,7 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
 
 
   const handleDownloadMatrixPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     setDownloading(true);
     toast.info("अध्ययन निष्पत्ती संकलन तक्ता PDF तयार होत आहे...");
 
@@ -1075,6 +1077,7 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
   };
 
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     if (viewMode === "matrix") {
       return handleDownloadMatrixPdf();
     }

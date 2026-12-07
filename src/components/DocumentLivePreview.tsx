@@ -18,6 +18,7 @@ import {
 import { getBunnyStorageUrl } from "@/lib/bunny-auth-pdf";
 import { showToast as toast } from "@/lib/custom-toast";
 import { db } from "@/lib/firebase";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { doc, updateDoc, setDoc, getDoc, collection, getDocs } from "firebase/firestore";
 import { cleanThoughtText, getDefaultSuvicharForDate, isDefaultFallbackThought } from "@/lib/parse-diary-file";
 import {
@@ -2965,6 +2966,16 @@ export const DocumentLivePreview = forwardRef<DocumentLivePreviewRef, DocumentLi
   const handleLocalDownloadPdf = async () => {
     if (!isUnlocked && onRequirePayment) {
       onRequirePayment();
+      return;
+    }
+    const activeProfile = schoolProfile || getStoredSchoolProfile();
+    if (
+      !requirePdfProfileFields({
+        schoolName: activeProfile?.schoolName,
+        teacherName: activeProfile?.teacherName,
+        headmasterName: activeProfile?.headmasterName || activeProfile?.headmaster || activeProfile?.principalName,
+      })
+    ) {
       return;
     }
     if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {

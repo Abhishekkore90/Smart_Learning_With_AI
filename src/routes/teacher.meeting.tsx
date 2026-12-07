@@ -5,6 +5,7 @@ import { showToast as toast } from "@/lib/custom-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { uploadBlobToBunny } from "@/lib/bunnyStorage";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -1688,6 +1689,18 @@ function TeacherMeetingPage() {
 
   // PDF download handler (Enforces Desktop A4 layout and smart zero-cut multi-page pagination)
   const handlePrint = async () => {
+    if (
+      !requirePdfProfileFields({
+        schoolName,
+        headmasterName,
+        onMissing: () => {
+          setActiveTab("form");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        },
+      })
+    ) {
+      return;
+    }
     let tempContainer: HTMLElement | null = null;
     try {
       const element = document.getElementById("meeting-pdf-content");
@@ -2065,6 +2078,18 @@ function TeacherMeetingPage() {
 
   // Meeting Invitation PDF handler (Uses html2canvas-pro + jsPDF for single-page perfection)
   const handleDownloadInvitationPdf = async () => {
+    if (
+      !requirePdfProfileFields({
+        schoolName,
+        headmasterName,
+        onMissing: () => {
+          setActiveTab("form");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        },
+      })
+    ) {
+      return;
+    }
     let tempContainer: HTMLElement | null = null;
     try {
       const element = document.getElementById("invitation-pdf-content");

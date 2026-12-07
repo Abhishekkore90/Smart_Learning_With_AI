@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ArrowLeft, Loader2, RefreshCw, Download } from "lucide-react";
 import { toast } from "sonner";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { db } from "@/lib/firebase";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { getTeacherId } from "@/lib/teacherIsolationHelper";
@@ -468,6 +469,7 @@ export default function AnnualResultRegister({ initialClass, initialYear, initia
   const [downloading, setDownloading] = useState(false);
 
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     setDownloading(true);
     toast.info("वार्षिक निकाल पत्रक PDF तयार होत आहे...");
     try {

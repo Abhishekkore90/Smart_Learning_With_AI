@@ -4,6 +4,7 @@ import {
   useParams,
   useNavigate,
 } from "@tanstack/react-router";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Calendar,
@@ -2270,6 +2271,7 @@ function DailyAssemblyContent() {
   };
 
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     if (!formData) {
       toast.error("परिपाठ content सापडला नाही. कृपया पुन्हा प्रयत्न करा.");
       return;
@@ -4100,6 +4102,7 @@ function AnnualMonthlyPlanningEditor({
   ];
 
   const handleDownloadPDF = async (planType: string) => {
+    if (!requirePdfProfileFields()) return;
     const element = document.getElementById(`planning-pdf-content-${planType}`);
     if (!element) {
       toast.error("Failed to generate PDF: content element not found.");
@@ -5743,6 +5746,7 @@ function TeachingDiaryManager({
   };
 
   const handleDownload = () => {
+    if (!requirePdfProfileFields()) return;
     if (pageData?.pageUrl) {
       const link = document.createElement("a");
       link.href = pageData.pageUrl;

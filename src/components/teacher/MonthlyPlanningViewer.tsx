@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { ParsedTableCell, isColumnHeaderRow } from "@/lib/tableParser";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import {
   Table as TableIcon,
   Eye,
@@ -526,6 +527,7 @@ const splitGridByMonthBlocks = (grid: ParsedTableCell[][]): MonthBlock[] => {
   };
 
   const handleExportPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     try {
       setIsExportingPdf(true);
       toast.info("📄 महिनानिहाय A4 Landscape PDF तयार होत आहे...", { duration: 3000 });

@@ -17,7 +17,7 @@ interface ModuleDemoModalProps {
   onEnterSection?: () => void;
 }
 
-function PdfCanvasViewer({ pdfUrl, onFallback }: { pdfUrl: string; onFallback?: () => void }) {
+export function PdfCanvasViewer({ pdfUrl, onFallback }: { pdfUrl: string; onFallback?: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
   const [pageInfo, setPageInfo] = useState<{ total: number; shown: number } | null>(null);

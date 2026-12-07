@@ -6,6 +6,7 @@ import { db } from "@/lib/firebase";
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { showToast as toast } from "@/lib/custom-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { saveUnifiedSchoolProfileToFirestore } from "@/utils/schoolProfileHelper";
 import {
   Save,
   User,
@@ -18,6 +19,7 @@ import {
   MapPin,
   GraduationCap,
   ArrowLeft,
+  AlertTriangle,
 } from "lucide-react";
 
 export const Route = createFileRoute("/teacher/settings")({
@@ -29,6 +31,15 @@ function TeacherSettings() {
   const { user, profile, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  const searchParams =
+    typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const rawReturnTo = searchParams?.get("returnTo") || "";
+  const returnTo = rawReturnTo.startsWith("/") ? rawReturnTo : "";
+  const missingFields = (searchParams?.get("missing") || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -173,6 +184,11 @@ function TeacherSettings() {
     e.preventDefault();
     if (!user) return;
 
+    if (!formData.fullName.trim() || !formData.schoolName.trim() || !formData.principalName.trim()) {
+      toast.error("कृपया शिक्षकाचे नाव, शाळेचे नाव आणि मुख्याध्यापकांचे नाव तिन्ही माहिती भरा.");
+      return;
+    }
+
     setSaving(true);
     try {
       // Update or create in 'teachers' collection to keep it clean
@@ -243,10 +259,35 @@ function TeacherSettings() {
       localStorage.setItem("teacher_center", formData.center);
       localStorage.setItem("cce_academic_year", formData.academicYear);
 
-      toast.success("Profile updated successfully!");
+      await saveUnifiedSchoolProfileToFirestore(
+        {
+          schoolName: formData.schoolName.trim(),
+          teacherName: formData.fullName.trim(),
+          headmaster: formData.principalName.trim(),
+          udise: formData.udise.trim(),
+          kendra: formData.center.trim(),
+          centerName: formData.center.trim(),
+          taluka: formData.taluka.trim(),
+          jilha: formData.district.trim(),
+          district: formData.district.trim(),
+          address: formData.address.trim(),
+          phone: formData.phone.trim(),
+        },
+        user.uid
+      );
+
+      toast.success(
+        returnTo
+          ? "माहिती सेव्ह झाली! आता मागील पेजवर नेत आहोत..."
+          : "Profile updated successfully!"
+      );
       setTimeout(() => {
-        window.location.reload();
-      }, 1000);
+        if (returnTo) {
+          window.location.assign(returnTo);
+        } else {
+          window.location.reload();
+        }
+      }, 700);
     } catch (error) {
       console.error("Error updating profile:", error);
       toast.error("Failed to update profile. Please try again.");
@@ -294,6 +335,22 @@ function TeacherSettings() {
             </p>
           </div>
 
+          {(returnTo || missingFields.length > 0) && (
+            <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5 flex items-start gap-3 shadow-xs">
+              <AlertTriangle className="size-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-sm text-amber-950">
+                <p className="font-black">
+                  PDF डाउनलोड करण्यासाठी खालील माहिती भरणे अनिवार्य आहे:
+                </p>
+                <p className="text-xs sm:text-sm font-semibold text-amber-900">
+                  कृपया <strong>शिक्षकाचे नाव</strong>, <strong>मुख्याध्यापकांचे नाव</strong> आणि{" "}
+                  <strong>शाळेचे नाव</strong> भरून खालील <strong>Save Changes</strong> बटणावर क्लिक करा.
+                  माहिती सेव्ह होताच तुम्ही पुन्हा मागील पेजवर जाल आणि PDF डाउनलोड करू शकाल.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="bg-white rounded-[2rem] shadow-sm border border-slate-200 overflow-hidden">
             <div className="p-6 sm:p-10">
               <form onSubmit={handleSave} className="space-y-8">
@@ -337,7 +394,7 @@ function TeacherSettings() {
                   {/* Full Name / Teacher Name */}
                   <div className="space-y-2">
                     <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
-                      <User className="size-4 text-indigo-500" /> Full Name (शिक्षकाचे नाव)
+                      <User className="size-4 text-indigo-500" /> Full Name (शिक्षकाचे नाव) <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -345,22 +402,31 @@ function TeacherSettings() {
                       value={formData.fullName}
                       onChange={handleChange}
                       required
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                      className={`w-full px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all ${
+                        missingFields.includes("teacherName") && !formData.fullName.trim()
+                          ? "bg-amber-50 border-2 border-amber-400"
+                          : "bg-slate-50 border border-slate-200"
+                      }`}
                     />
                   </div>
 
                   {/* Principal Name */}
                   <div className="space-y-2">
                     <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
-                      <User className="size-4 text-indigo-500" /> Principal Name (मुख्याध्यापकांचे नाव)
+                      <User className="size-4 text-indigo-500" /> Principal Name (मुख्याध्यापकांचे नाव) <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       name="principalName"
                       value={formData.principalName}
                       onChange={handleChange}
+                      required
                       placeholder="मुख्याध्यापकांचे नाव"
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                      className={`w-full px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all ${
+                        missingFields.includes("headmasterName") && !formData.principalName.trim()
+                          ? "bg-amber-50 border-2 border-amber-400"
+                          : "bg-slate-50 border border-slate-200"
+                      }`}
                     />
                   </div>
 
@@ -412,7 +478,7 @@ function TeacherSettings() {
                   {/* School Name */}
                   <div className="space-y-2">
                     <label className="text-sm font-bold text-slate-700 flex items-center gap-2">
-                      <School className="size-4 text-indigo-500" /> School Name (शाळेचे नाव)
+                      <School className="size-4 text-indigo-500" /> School Name (शाळेचे नाव) <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -420,7 +486,11 @@ function TeacherSettings() {
                       value={formData.schoolName}
                       onChange={handleChange}
                       required
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                      className={`w-full px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all ${
+                        missingFields.includes("schoolName") && !formData.schoolName.trim()
+                          ? "bg-amber-50 border-2 border-amber-400"
+                          : "bg-slate-50 border border-slate-200"
+                      }`}
                     />
                   </div>
 

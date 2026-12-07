@@ -3,6 +3,7 @@ import { db } from "../lib/firebase";
 import { doc, getDoc, collection, getDocs, query, where } from "firebase/firestore";
 import { Download, ArrowLeft, Loader2, AlertCircle, FileText, Copy } from "lucide-react";
 import { toast } from "sonner";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { getDefaultSubjectsForClass, deduplicateAndNormalizeSubjects } from "@/data/cceSubjects";
 import { getTeacherId, matchStudentTeacherClassAndMedium } from "../lib/teacherIsolationHelper";
 import { fetchStudentsForClass, hasStudentFilledData, normalizeClassKey } from "./firestoreMarksHelper";
@@ -1045,6 +1046,7 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
   };
 
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     if (!printRef.current) return;
     setDownloading(true);
     toast.info("मूल्यांकन नोंदवही PDF तयार होत आहे, कृपया वाट पाहा...");

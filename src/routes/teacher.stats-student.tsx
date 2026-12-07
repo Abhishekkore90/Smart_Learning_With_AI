@@ -15,6 +15,7 @@ import {
 import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas-pro";
 import { useLanguage } from "@/hooks/use-language";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 
 export const Route = createFileRoute("/teacher/stats-student")({
   component: StudentPortfolioPage,
@@ -2618,6 +2619,7 @@ function StudentPortfolioPage() {
   ];
 
   const handleDownloadPDF = async () => {
+    if (!requirePdfProfileFields()) return;
     setDownloading(true);
     setIsPrinting(true);
 
@@ -2716,6 +2718,7 @@ function StudentPortfolioPage() {
   };
 
   const handlePrint = () => {
+    if (!requirePdfProfileFields()) return;
     window.print();
   };
 

@@ -216,6 +216,15 @@ function TeacherResultsPage() {
     localStorage.setItem("cce_selected_medium", selectedMedium);
   }, [selectedMedium]);
 
+  useEffect(() => {
+    const handleOpenSectionInfo = (e: Event) => {
+      e.preventDefault();
+      navigate({ to: "/teacher/result", search: { tab: "settings" } as any });
+    };
+    window.addEventListener("open-section-school-info", handleOpenSectionInfo);
+    return () => window.removeEventListener("open-section-school-info", handleOpenSectionInfo);
+  }, [navigate]);
+
   const teacherId = getTeacherId(user, profile);
 
   // Total teacher student count across ALL classes & mediums for per-student pricing

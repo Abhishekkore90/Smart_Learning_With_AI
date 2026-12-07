@@ -7,6 +7,7 @@ import { ArrowLeft, Languages, Eye, School, CheckCircle2, ChevronRight, Upload, 
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 // print-js is imported dynamically to avoid SSR "window is not defined" error
@@ -5016,6 +5017,7 @@ function TeacherSqafPage() {
   };
 
   const handleDownloadPdf = async () => {
+    if (!requirePdfProfileFields()) return;
     try {
       const toastId = toast.loading(selectedLang === "mr" ? "PDF तयार करत आहे..." : "Generating PDF...");
 
@@ -5131,6 +5133,7 @@ function TeacherSqafPage() {
   };
 
   const handleSavePdf = async () => {
+    if (!requirePdfProfileFields({ schoolName: certSchoolName })) return;
     const schoolName = certSchoolName;
     const udise = certUdise;
     const title = certLang === "mr" ? certTitleMr : certTitleEn;

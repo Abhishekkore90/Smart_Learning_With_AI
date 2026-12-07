@@ -1,6 +1,7 @@
 import * as pdfjsLib from "pdfjs-dist";
 import { jsPDF } from "jspdf";
 import { db } from "@/lib/firebase";
+import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { doc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
 import type {
   DocumentModel,
@@ -1013,6 +1014,17 @@ export async function exportDocumentToPdf(
   outputFilename: string = "document.pdf"
 ): Promise<void> {
   if (!model.pages || model.pages.length === 0) return;
+
+  const firstHb = model.pages[0]?.headerBoxData || model.headerBoxData;
+  if (
+    !requirePdfProfileFields({
+      schoolName: firstHb?.schoolName,
+      teacherName: firstHb?.teacherName,
+      headmasterName: firstHb?.headmasterName,
+    })
+  ) {
+    return;
+  }
 
   const firstPage = model.pages[0];
   const isLandscape = firstPage.width > firstPage.height;
