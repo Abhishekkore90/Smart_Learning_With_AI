@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { ModuleDemoModal } from "@/components/teacher/ModuleDemoModal";
 import { TEACHER_MODULE_DEMOS, ModuleDemoConfig } from "@/data/teacherDemosData";
+import { getCachedModulePricing, getTeacherAccessAndPayments } from "@/utils/firestoreReadCache";
 import {
   AreaChart,
   Area,
@@ -204,21 +205,25 @@ function TeacherDashboard() {
   const [grantedModules, setGrantedModules] = useState<string[]>([]);
   const [paidModules, setPaidModules] = useState<string[]>([]);
 
-  // 1. Fetch real-time module pricing from Firestore
+  // 1. Fetch cached module pricing once (replaces permanent full-collection onSnapshot)
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "cce_module_pricing"), (snap) => {
-      const map: Record<string, any> = {};
-      snap.docs.forEach((d) => {
-        map[d.id] = d.data();
-      });
-      setPricings(map);
-    });
-
-    return () => unsub();
+    let mounted = true;
+    getCachedModulePricing(db)
+      .then((map) => {
+        if (mounted) setPricings(map);
+      })
+      .catch((err) => console.warn("Pricing fetch warning:", err));
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  // 2. Fetch current teacher's granted access and paid records
+  // 2. Fetch ONLY current teacher's granted access and paid records (on-demand + cached)
   const teacherId = getTeacherId(user, profile) || "teacher_guest";
+  const teacherEmail =
+    user?.email ||
+    profile?.email ||
+    (typeof window !== "undefined" ? localStorage.getItem("teacher_email") || localStorage.getItem("user_email") : null);
   const userKeys = Array.from(
     new Set(
       [
@@ -227,8 +232,8 @@ function TeacherDashboard() {
         user?.email,
         profile?.id,
         profile?.email,
-        localStorage.getItem("teacher_email"),
-        localStorage.getItem("user_email"),
+        typeof window !== "undefined" ? localStorage.getItem("teacher_email") : null,
+        typeof window !== "undefined" ? localStorage.getItem("user_email") : null,
       ].filter((k): k is string => Boolean(k))
     )
   );
@@ -244,50 +249,21 @@ function TeacherDashboard() {
       setGrantedModules(["ALL"]);
       return;
     }
+    if (!user && !profile) {
+      return;
+    }
 
-    // Listen to admin grants
-    const unsubAccess = onSnapshot(collection(db, "teacher_module_access"), (snap) => {
-      const list: string[] = [];
-      snap.docs.forEach((docSnap) => {
-        const data = docSnap.data();
-        if (data && data.status === "GRANTED") {
-          const matches =
-            userKeys.includes(data.teacherId) ||
-            userKeys.includes(data.teacherEmail) ||
-            (data.id && userKeys.some((k) => data.id.startsWith(k)));
-          if (matches) {
-            list.push(data.moduleId);
-          }
-        }
-      });
-      setGrantedModules(list);
-    });
-
-    // Listen to payments
-    const unsubPayments = onSnapshot(collection(db, "teacher_module_payments"), (snap) => {
-      const paidList: string[] = [];
-      const now = Date.now();
-      snap.docs.forEach((docSnap) => {
-        const data = docSnap.data();
-        if (data && data.status === "SUCCESS") {
-          const matches =
-            userKeys.includes(data.teacherId) ||
-            userKeys.includes(data.teacherEmail) ||
-            (data.id && userKeys.some((k) => data.id.startsWith(k)));
-          if (matches) {
-            const expiresTime = data.expiresAt ? new Date(data.expiresAt).getTime() : 0;
-            if (!expiresTime || expiresTime > now) {
-              paidList.push(data.moduleId);
-            }
-          }
-        }
-      });
-      setPaidModules(paidList);
-    });
+    let mounted = true;
+    getTeacherAccessAndPayments(db, userKeys, teacherEmail)
+      .then(({ grantedModules: g, paidModules: p }) => {
+        if (!mounted) return;
+        setGrantedModules(g);
+        setPaidModules(p);
+      })
+      .catch((err) => console.warn("Access/payment fetch warning:", err));
 
     return () => {
-      unsubAccess();
-      unsubPayments();
+      mounted = false;
     };
   }, [user, profile, isAdmin]);
 

@@ -10,6 +10,7 @@ import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { showToast as toast } from "@/lib/custom-toast";
 import { saveUnifiedSchoolProfile, getUnifiedSchoolProfile } from "@/utils/schoolProfileHelper";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryGenerateServerPdfBlob, triggerPdfBlobDownload, getOptimalCanvasScale } from "@/utils/serverPdfHelper";
 
 import { uploadBlobToBunny } from "@/lib/bunnyStorage";
 import {
@@ -555,6 +556,19 @@ function TeacherMDMPage() {
       const monthName = marathiMonthName || "Report";
       const filename = `MDM_Monthly_Report_${monthName}_${reportYear || ""}.pdf`;
 
+      // Fast Path: Server-side Chromium PDF
+      const serverBlob = await tryGenerateServerPdfBlob(pages, {
+        filename,
+        landscape: true,
+        pageBreakPerElement: true,
+        extraCss: ".print-page { zoom: 1 !important; transform: none !important; margin: 0 auto !important; } .b-form-page { width: 100% !important; min-width: 0 !important; }",
+      });
+      if (serverBlob) {
+        await triggerPdfBlobDownload(serverBlob, filename);
+        toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
+        return;
+      }
+
       if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
         await document.fonts.ready;
       }
@@ -922,6 +936,19 @@ function TeacherMDMPage() {
 
         const pageElements = Array.from(element.querySelectorAll(".annual-page-container")) as HTMLElement[];
         if (pageElements.length > 0) {
+          // Fast Path: Server-side Chromium PDF
+          const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
+            filename,
+            landscape: true,
+            pageBreakPerElement: true,
+            extraCss: ".annual-page-container { zoom: 1 !important; transform: none !important; margin: 0 auto !important; }",
+          });
+          if (serverBlob) {
+            await triggerPdfBlobDownload(serverBlob, filename);
+            if (toastId) toast.dismiss(toastId);
+            toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
+            return;
+          }
           const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
           const pdfWidth = pdf.internal.pageSize.getWidth(); // 297mm
           const pdfHeight = pdf.internal.pageSize.getHeight(); // 210mm

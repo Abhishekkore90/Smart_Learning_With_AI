@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { uploadBlobToBunny } from "@/lib/bunnyStorage";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryGenerateServerPdfBlob, triggerPdfBlobDownload } from "@/utils/serverPdfHelper";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -2097,6 +2098,19 @@ function TeacherMeetingPage() {
 
       setIsGeneratingInvitationPdf(true);
       toast.info("सभेचे निमंत्रण पत्र PDF तयार होत आहे, कृपया प्रतीक्षा करा...");
+
+      const invFilename = `Meeting_Invitation_${selectedMonth || "Report"}.pdf`;
+      const serverBlob = await tryGenerateServerPdfBlob([element], {
+        filename: invFilename,
+        landscape: false,
+        pageBreakPerElement: false,
+        extraCss: ".server-pdf-page-unit > * { width: 794px !important; max-width: 794px !important; margin: 0 auto !important; }",
+      });
+      if (serverBlob) {
+        await triggerPdfBlobDownload(serverBlob, invFilename);
+        toast.success("सभेचे निमंत्रण पत्र PDF यशस्वीरित्या डाउनलोड झाले!");
+        return;
+      }
 
       // Ensure all custom fonts (Devanagari, Inter) are fully loaded
       if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {

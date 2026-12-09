@@ -53,6 +53,7 @@ import {
   addDoc,
   getDocs,
   deleteDoc,
+  limit,
   doc,
   query,
   orderBy,
@@ -154,20 +155,27 @@ function QuestionBankPage() {
 
   useEffect(() => {
     setMounted(true);
+    let active = true;
     const q = query(
       collection(db, "question_bank"),
       orderBy("createdAt", "desc"),
+      limit(200),
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-      setQuestions(data);
-    });
+    getDocs(q)
+      .then((snapshot) => {
+        if (!active) return;
+        const data = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setQuestions(data);
+      })
+      .catch((err) => console.warn("Question bank fetch warning:", err));
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleAddQuestion = async () => {

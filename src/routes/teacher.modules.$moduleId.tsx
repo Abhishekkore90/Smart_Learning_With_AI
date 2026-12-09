@@ -71,7 +71,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { AcademicPlanningSystem } from "@/components/teacher/AcademicPlanningSystem";
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
-import { doc, getDoc, setDoc, updateDoc, onSnapshot, collection } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection } from "firebase/firestore";
 import { showToast as toast } from "@/lib/custom-toast";
 import { uploadBlobToBunny } from "@/lib/bunnyStorage";
 import { TeacherHeader } from "@/components/teacher/TeacherHeader";
@@ -1544,24 +1544,25 @@ function AssemblyBookViewer() {
     const htmlLang = document.documentElement.lang || "en";
     setLang(htmlLang.startsWith("mr") ? "mr" : "en");
 
+    let active = true;
     setLoading(true);
-    const q = collection(db, "admin_assembly_books");
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
+    getDocs(collection(db, "admin_assembly_books"))
+      .then((snapshot) => {
+        if (!active) return;
         const list = snapshot.docs.map((doc) => ({
           id: doc.id,
           ...doc.data(),
         }));
         setBooks(list);
         setLoading(false);
-      },
-      (error) => {
+      })
+      .catch((error) => {
         console.error("Error loading assembly books:", error);
-        setLoading(false);
-      }
-    );
-    return () => unsubscribe();
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSelectBook = async (book: any) => {

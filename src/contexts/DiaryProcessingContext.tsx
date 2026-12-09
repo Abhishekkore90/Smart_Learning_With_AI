@@ -27,8 +27,19 @@ export const DiaryProcessingProvider: React.FC<{ children: React.ReactNode }> = 
   // sees the latest set of IDs currently being processed.
   const processingIdsRef = useRef<Set<string>>(new Set());
 
-  // Listen for active (non-terminal) jobs
+  const shouldListenDiaryJobs = () => {
+    if (typeof window === "undefined") return false;
+    const p = window.location.pathname || "";
+    return (
+      p.startsWith("/admin") ||
+      p.startsWith("/teacher/teaching-record") ||
+      sessionStorage.getItem("is_super_admin") === "true"
+    );
+  };
+
+  // Listen for active (non-terminal) jobs ONLY on diary/admin routes
   useEffect(() => {
+    if (!shouldListenDiaryJobs()) return;
     const q = query(
       collection(db, "teacher_diary_jobs"),
       where("status", "in", ["uploading", "splitting", "processing", "uploading_pages"])
@@ -67,8 +78,9 @@ export const DiaryProcessingProvider: React.FC<{ children: React.ReactNode }> = 
     return () => unsubscribe();
   }, []);
 
-  // Listen for failed jobs so the admin UI can display a retry button
+  // Listen for failed jobs ONLY on diary/admin routes
   useEffect(() => {
+    if (!shouldListenDiaryJobs()) return;
     const q = query(
       collection(db, "teacher_diary_jobs"),
       where("status", "==", "failed")

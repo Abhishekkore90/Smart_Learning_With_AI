@@ -294,6 +294,73 @@ export const HOMEWORK_APP_URL =
   "https://play.google.com/store/apps/details?id=com.spark.sgkbrainova";
 
 /**
+ * Returns HTML for the 3 clickable promo link buttons (WhatsApp Group, Website, Download App)
+ * to be placed right below the school information & student name on Page 1 of Homework PDFs.
+ */
+export const getHomeworkPromoLinksHtml = (): string => {
+  return `
+    <div class="hw-header-promo-links" data-hw-promo-links="true" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px 0; width: 100%; flex-basis: 100%; clear: both; box-sizing: border-box;">
+      <a href="${HOMEWORK_WHATSAPP_LINK}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WHATSAPP_LINK}" style="display: flex; align-items: center; justify-content: center; background-color: #25D366; border: 1px solid #16a34a; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all;">
+        WhatsApp Group: Click to Join
+      </a>
+      <a href="${HOMEWORK_WEBSITE_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WEBSITE_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #1e3a8a; border: 1px solid #1d4ed8; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all;">
+        Website: ${HOMEWORK_WEBSITE_LABEL}
+      </a>
+      <a href="${HOMEWORK_APP_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_APP_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #ea580c; border: 1px solid #c2410c; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all;">
+        Download App: Click Here
+      </a>
+    </div>
+  `;
+};
+
+/**
+ * Attaches clickable PDF URI link annotations over the `.hw-header-promo-links [data-hw-url]`
+ * buttons rendered inside `sourceElement` on the specified PDF page (default Page 1).
+ */
+export const attachHomeworkHeaderLinksToPdf = (
+  pdf: jsPDF | null,
+  sourceElement: HTMLElement | null,
+  pageNumber: number = 1
+): jsPDF | null => {
+  if (!pdf || !sourceElement) return pdf;
+  try {
+    const linkEls = Array.from(
+      sourceElement.querySelectorAll<HTMLElement>(".hw-header-promo-links [data-hw-url]")
+    );
+    if (linkEls.length === 0) return pdf;
+
+    const containerRect = sourceElement.getBoundingClientRect();
+    if (!containerRect.width || !containerRect.height) return pdf;
+
+    const totalPages = pdf.getNumberOfPages();
+    const targetPage = Math.min(Math.max(1, pageNumber), totalPages);
+    const originalPage = pdf.getCurrentPageInfo()?.pageNumber || 1;
+    pdf.setPage(targetPage);
+
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const scale = pdfWidth / containerRect.width;
+
+    for (const el of linkEls) {
+      const url = el.getAttribute("data-hw-url");
+      if (!url) continue;
+      const r = el.getBoundingClientRect();
+      const xPt = (r.left - containerRect.left) * scale;
+      const yPt = (r.top - containerRect.top) * scale;
+      const wPt = r.width * scale;
+      const hPt = r.height * scale;
+      if (wPt > 0 && hPt > 0) {
+        pdf.link(xPt, yPt, wPt, hPt, { url });
+      }
+    }
+
+    pdf.setPage(originalPage);
+  } catch (err) {
+    console.error("Error attaching header promo links to PDF:", err);
+  }
+  return pdf;
+};
+
+/**
  * Adds clickable footer link badges for WhatsApp, Website, and App on the LAST page of a homework PDF (ONE TIME ONLY).
  * Ensures the interactive link annotations (URI actions) are registered in the PDF dictionary
  * so that tapping or clicking on the buttons in any PDF reader directly opens the URLs.

@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryGenerateServerPdfBlob, triggerPdfBlobDownload } from "@/utils/serverPdfHelper";
 import {
   BookOpen,
   Calendar,
@@ -31,11 +32,12 @@ import {
   getHomeworkHeaderProfile,
   formatHomeworkFileName,
   addCanvasPagesToPdf,
-  addHomeworkFooterLinksToPdf,
+  attachHomeworkHeaderLinksToPdf,
   formatHomeworkDateToMarathi,
   HOMEWORK_WHATSAPP_LINK,
   HOMEWORK_WEBSITE_URL,
   HOMEWORK_WEBSITE_LABEL,
+  HOMEWORK_APP_URL,
 } from "@/utils/homeworkDocHelper";
 
 interface DailyHomeworkTemplateProps {
@@ -202,10 +204,22 @@ export function DailyHomeworkTemplate({
     try {
       setIsExporting(true);
       toast.info("वर्कशीट PDF तयार होत आहे...");
+      const filename = formatHomeworkFileName(homework.class, homework.homeworkDate, homework.homeworkCategory);
+      const serverBlob = await tryGenerateServerPdfBlob([worksheetRef.current], {
+        filename,
+        landscape: false,
+        pageBreakPerElement: false,
+        extraCss: ".server-pdf-page-unit > * { width: 794px !important; max-width: 794px !important; margin: 0 auto !important; box-shadow: none !important; }",
+      });
+      if (serverBlob) {
+        await triggerPdfBlobDownload(serverBlob, filename);
+        toast.success("गृहपाठ PDF यशस्वीरित्या डाउनलोड झाली!");
+        return;
+      }
       const canvas = await renderWorksheetToCanvas(worksheetRef.current);
 
       const pdf = addCanvasPagesToPdf(null, canvas, true);
-      addHomeworkFooterLinksToPdf(pdf);
+      attachHomeworkHeaderLinksToPdf(pdf, worksheetRef.current, 1);
       pdf.save(formatHomeworkFileName(homework.class, homework.homeworkDate, homework.homeworkCategory));
       toast.success("गृहपाठ PDF यशस्वीरित्या डाउनलोड झाली!");
     } catch (err: any) {
@@ -226,7 +240,7 @@ export function DailyHomeworkTemplate({
       const canvas = await renderWorksheetToCanvas(worksheetRef.current);
 
       const pdf = addCanvasPagesToPdf(null, canvas, true);
-      addHomeworkFooterLinksToPdf(pdf);
+      attachHomeworkHeaderLinksToPdf(pdf, worksheetRef.current, 1);
 
       const fileName = formatHomeworkFileName(homework.class, homework.homeworkDate, homework.homeworkCategory);
       const pdfBlob = pdf.output("blob");
@@ -506,6 +520,37 @@ export function DailyHomeworkTemplate({
                 <span>हजेरी क्र.: ______</span>
               </div>
             </div>
+
+            {/* Clickable WhatsApp, Website & App Links right below school info & student name */}
+            <div className="hw-header-promo-links mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] font-bold">
+              <a
+                href={HOMEWORK_WHATSAPP_LINK}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-hw-url={HOMEWORK_WHATSAPP_LINK}
+                className="flex items-center justify-center py-1.5 px-2 bg-[#25D366] hover:bg-[#20bd5a] text-white border border-[#16a34a] rounded-md text-center font-bold no-underline"
+              >
+                <span>WhatsApp Group: Click to Join</span>
+              </a>
+              <a
+                href={HOMEWORK_WEBSITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-hw-url={HOMEWORK_WEBSITE_URL}
+                className="flex items-center justify-center py-1.5 px-2 bg-[#1e3a8a] hover:bg-[#1e40af] text-white border border-[#1d4ed8] rounded-md text-center font-bold no-underline"
+              >
+                <span>Website: {HOMEWORK_WEBSITE_LABEL}</span>
+              </a>
+              <a
+                href={HOMEWORK_APP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-hw-url={HOMEWORK_APP_URL}
+                className="flex items-center justify-center py-1.5 px-2 bg-[#ea580c] hover:bg-[#c2410c] text-white border border-[#c2410c] rounded-md text-center font-bold no-underline"
+              >
+                <span>Download App: Click Here</span>
+              </a>
+            </div>
           </div>
 
           {/* Section 1: Marathi (भाषा) */}
@@ -673,26 +718,6 @@ export function DailyHomeworkTemplate({
               <span>वर्गशिक्षक स्वाक्षरी (Teacher's Sign)</span>
               <div className="mt-6 border-b border-slate-400 w-36 ml-auto" />
             </div>
-          </div>
-
-          {/* Clickable WhatsApp & Website Links on screen (ignored by html2canvas so it appears ONLY ONCE at the bottom of the PDF) */}
-          <div data-html2canvas-ignore="true" className="mt-6 pt-3.5 border-t border-dashed border-slate-300 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-bold print:hidden">
-            <a
-              href={HOMEWORK_WHATSAPP_LINK}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full sm:w-1/2 flex items-center justify-center gap-2 py-2 px-3 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-md shadow-sm transition-colors text-center font-bold no-underline"
-            >
-              <span>💬 WhatsApp ग्रुप जॉईन करा (Click Here)</span>
-            </a>
-            <a
-              href={HOMEWORK_WEBSITE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full sm:w-1/2 flex items-center justify-center gap-2 py-2 px-3 bg-[#1e3a8a] hover:bg-[#1e40af] text-white rounded-md shadow-sm transition-colors text-center font-bold no-underline"
-            >
-              <span>🌐 {HOMEWORK_WEBSITE_LABEL} (सराव व माहिती)</span>
-            </a>
           </div>
         </div>
       </div>

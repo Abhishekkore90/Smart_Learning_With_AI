@@ -44,6 +44,8 @@ import {
   orderBy,
   onSnapshot,
   where,
+  getDocs,
+  limit,
 } from "firebase/firestore";
 
 // React Router Dom wrapper imports for supporting legacy navigation inside result folder components
@@ -285,31 +287,35 @@ function TeacherResultsPage() {
         }
       });
 
-      const qUsers = query(collection(db, "users"), where("role", "==", "student"));
-      unsubUsers = onSnapshot(qUsers, (snapUsers) => {
+      const cleanUserKeys = Array.from(new Set(userKeys.filter(Boolean))).slice(0, 10);
+      const loadScopedStudents = async () => {
+        if (cleanUserKeys.length === 0) {
+          updateClassBreakdown(new Map(), new Map());
+          return;
+        }
+        const [snapUsers, snapStudents] = await Promise.all([
+          getDocs(query(collection(db, "users"), where("teacherId", "in", cleanUserKeys))),
+          getDocs(query(collection(db, "students"), where("teacherId", "in", cleanUserKeys))),
+        ]);
+
         const userStudentMap = new Map<string, string>();
         snapUsers.docs.forEach((docSnap) => {
           const data = docSnap.data();
-          const sTeacher = data.teacherId || data.createdById || data.userId;
-          if (sTeacher && userKeys.includes(sTeacher)) {
+          if (data.role === "student" || !data.role) {
             userStudentMap.set(docSnap.id, String(data.class || data.className || "इतर"));
           }
         });
 
-        const qStudents = query(collection(db, "students"));
-        unsubStudents = onSnapshot(qStudents, (snapStudents) => {
-          const studentDocsMap = new Map<string, string>();
-          snapStudents.docs.forEach((docSnap) => {
-            const data = docSnap.data();
-            const sTeacher = data.teacherId || data.createdById || data.userId;
-            if (sTeacher && userKeys.includes(sTeacher)) {
-              studentDocsMap.set(docSnap.id, String(data.class || data.className || "इतर"));
-            }
-          });
-
-          updateClassBreakdown(userStudentMap, studentDocsMap);
+        const studentDocsMap = new Map<string, string>();
+        snapStudents.docs.forEach((docSnap) => {
+          const data = docSnap.data();
+          studentDocsMap.set(docSnap.id, String(data.class || data.className || "इतर"));
         });
-      }, (e) => {
+
+        updateClassBreakdown(userStudentMap, studentDocsMap);
+      };
+
+      loadScopedStudents().catch((e) => {
         console.warn("Total teacher students error:", e);
       });
     } catch (e) {
@@ -411,19 +417,8 @@ function TeacherResultsPage() {
 
     syncCount();
 
-    const q1 = query(collection(db, "users"), where("role", "==", "student"));
-    const unsub1 = onSnapshot(q1, () => {
-      syncCount();
-    });
-
-    const unsub2 = onSnapshot(collection(db, "students"), () => {
-      syncCount();
-    });
-
     return () => {
       isSubscribed = false;
-      unsub1();
-      unsub2();
     };
   }, [selectedClass, selectedMedium, academicYear, teacherId]);
 
@@ -554,23 +549,30 @@ function TeacherResultsPage() {
     loadCceInfo();
   }, [selectedClass, academicYear, teacherId, selectedMedium]);
 
-  // Real-time custom upload list sync
+  // Load custom upload list ONLY when the upload tab is opened (capped at 50 docs)
   useEffect(() => {
     setMounted(true);
-    const q = query(collection(db, "results"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-      setResultsList(data);
-    }, (err: any) => {
-      console.error(err);
-      toast.error("Error fetching results: " + err.message);
-    });
+    if (activeTab !== "upload") return;
+    let active = true;
+    const q = query(collection(db, "results"), orderBy("createdAt", "desc"), limit(50));
+    getDocs(q)
+      .then((snapshot) => {
+        if (!active) return;
+        const data = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setResultsList(data);
+      })
+      .catch((err: any) => {
+        console.error(err);
+        toast.error("Error fetching results: " + err.message);
+      });
 
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
 
   // File Upload Handler (Base64 conversion)
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

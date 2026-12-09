@@ -12,6 +12,7 @@ import {
   query,
   where,
   orderBy,
+  limit,
 } from "firebase/firestore";
 import {
   ArrowLeft,
@@ -133,46 +134,56 @@ function AdminModulePaymentsPage() {
   const [addingTeacher, setAddingTeacher] = useState(false);
 
   useEffect(() => {
-    // 1. Fetch module pricing
-    const unsubPricing = onSnapshot(collection(db, "cce_module_pricing"), (snap) => {
-      const map: Record<string, ModulePricing> = {};
-      snap.docs.forEach((d) => {
-        const dData = d.data() as ModulePricing;
-        if (dData.features && Array.isArray(dData.features)) {
-          dData.features = dData.features.filter(
-            (f) => !f.toLowerCase().includes("cce") && !f.includes("CCE") && !f.includes("अन्लिमिटेड CCE")
-          );
-        }
-        map[d.id] = dData;
-      });
+    let active = true;
 
-      // Fill defaults if missing or update title
-      DEFAULT_MODULES.forEach((mod) => {
-        if (!map[mod.id]) {
-          map[mod.id] = {
-            id: mod.id,
-            title: mod.title,
-            price: mod.defaultPrice,
-            enabled: mod.defaultPrice > 0,
-            features: mod.id === "teaching-record" ? [
-              "१-दिवस पाठ टाचण पाहणे मोफत (Free Preview)",
-              "संपूर्ण १० दिवसांच्या एकत्रित फाईल्स ॲक्सेस",
-              "अमर्यादित PDF डाऊनलोड व प्रिंट सुविधा",
-              "संपूर्ण शैक्षणिक वर्ष २०२६-२७ (३१ मे पर्यंत) वैधता",
-            ] : [
-              "PDF & एक्सेल रिपोर्ट डाऊनलोड",
-              "सुरक्षित क्लाऊड बॅकअप",
-              "24/7 व्हॉट्सॲप आणि फोन सपोर्ट सुविधा",
-            ],
-            validityDays: 365,
-          };
-        } else {
-          map[mod.id].title = mod.title;
-        }
-      });
-      setPricings(map);
-      setLoading(false);
-    });
+    const loadAllAdminPaymentData = async () => {
+      try {
+        // 1. Fetch module pricing once
+        const pricingSnap = await getDocs(collection(db, "cce_module_pricing"));
+        if (!active) return;
+        const map: Record<string, ModulePricing> = {};
+        pricingSnap.docs.forEach((d) => {
+          const dData = d.data() as ModulePricing;
+          if (dData.features && Array.isArray(dData.features)) {
+            dData.features = dData.features.filter(
+              (f) => !f.toLowerCase().includes("cce") && !f.includes("CCE") && !f.includes("अन्लिमिटेड CCE")
+            );
+          }
+          map[d.id] = dData;
+        });
+
+        DEFAULT_MODULES.forEach((mod) => {
+          if (!map[mod.id]) {
+            map[mod.id] = {
+              id: mod.id,
+              title: mod.title,
+              price: mod.defaultPrice,
+              enabled: mod.defaultPrice > 0,
+              features: mod.id === "teaching-record" ? [
+                "१-दिवस पाठ टाचण पाहणे मोफत (Free Preview)",
+                "संपूर्ण १० दिवसांच्या एकत्रित फाईल्स ॲक्सेस",
+                "अमर्यादित PDF डाऊनलोड व प्रिंट सुविधा",
+                "संपूर्ण शैक्षणिक वर्ष २०२६-२७ (३१ मे पर्यंत) वैधता",
+              ] : [
+                "PDF & एक्सेल रिपोर्ट डाऊनलोड",
+                "सुरक्षित क्लाऊड बॅकअप",
+                "24/7 व्हॉट्सॲप आणि फोन सपोर्ट सुविधा",
+              ],
+              validityDays: 365,
+            };
+          } else {
+            map[mod.id].title = mod.title;
+          }
+        });
+        setPricings(map);
+        setLoading(false);
+      } catch (err) {
+        console.warn("Admin pricing fetch warning:", err);
+        if (active) setLoading(false);
+      }
+    };
+
+    loadAllAdminPaymentData();
 
     // 2. Fetch teacher payment records from teacher_module_payments, razorpay_transactions & digital_school_payments
     let modPayments: TeacherPaymentRecord[] = [];
@@ -228,53 +239,42 @@ function AdminModulePaymentsPage() {
       setPayments(merged);
     };
 
-    const unsubPayments = onSnapshot(collection(db, "teacher_module_payments"), (snap) => {
-      modPayments = snap.docs.map((d) => normalizeRecord(d.data(), d.id, "module"));
-      rebuildMergedPayments();
-    });
+    const loadCollections = async () => {
+      try {
+        const [snapPay, snapRzp, snapDigital, snapAccess, snapUsers, snapLogged] = await Promise.all([
+          getDocs(query(collection(db, "teacher_module_payments"), limit(200))),
+          getDocs(query(collection(db, "razorpay_transactions"), limit(200))),
+          getDocs(query(collection(db, "digital_school_payments"), limit(200))),
+          getDocs(query(collection(db, "teacher_module_access"), limit(200))),
+          getDocs(query(collection(db, "users"), limit(200))),
+          getDocs(query(collection(db, "logged_users"), limit(200))),
+        ]);
+        if (!active) return;
 
-    const unsubRzpTxns = onSnapshot(collection(db, "razorpay_transactions"), (snap) => {
-      rzpTransactions = snap.docs.map((d) => normalizeRecord(d.data(), d.id, "rzp"));
-      rebuildMergedPayments();
-    });
+        modPayments = snapPay.docs.map((d) => normalizeRecord(d.data(), d.id, "module"));
+        rzpTransactions = snapRzp.docs.map((d) => normalizeRecord(d.data(), d.id, "rzp"));
+        digitalPayments = snapDigital.docs.map((d) => normalizeRecord(d.data(), d.id, "digital"));
+        rebuildMergedPayments();
 
-    const unsubDigitalPayments = onSnapshot(collection(db, "digital_school_payments"), (snap) => {
-      digitalPayments = snap.docs.map((d) => normalizeRecord(d.data(), d.id, "digital"));
-      rebuildMergedPayments();
-    });
+        setAccessRecords(snapAccess.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setUsersTeachers(snapUsers.docs.map((d) => ({ id: d.id, ...d.data() })));
 
-    // 3. Fetch admin-granted access records
-    const unsubAccess = onSnapshot(collection(db, "teacher_module_access"), (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setAccessRecords(list);
-    });
+        const loggedList = snapLogged.docs.map((d) => ({ id: d.id, ...d.data() }));
+        loggedList.sort((a: any, b: any) => {
+          const aTime = a.lastLoginAt?.toMillis?.() || 0;
+          const bTime = b.lastLoginAt?.toMillis?.() || 0;
+          return bTime - aTime;
+        });
+        setLoggedUsers(loggedList);
+      } catch (err) {
+        console.warn("Admin payment collections fetch warning:", err);
+      }
+    };
 
-    // 4. Fetch all real registered users from users collection (teachers, users, admins)
-    const unsubUsers = onSnapshot(collection(db, "users"), (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setUsersTeachers(list);
-    });
-
-    // 5. Fetch logged_users collection (tracks every login)
-    const unsubLoggedUsers = onSnapshot(collection(db, "logged_users"), (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      // Sort by lastLoginAt descending
-      list.sort((a: any, b: any) => {
-        const aTime = a.lastLoginAt?.toMillis?.() || 0;
-        const bTime = b.lastLoginAt?.toMillis?.() || 0;
-        return bTime - aTime;
-      });
-      setLoggedUsers(list);
-    });
+    loadCollections();
 
     return () => {
-      unsubPricing();
-      unsubPayments();
-      unsubRzpTxns();
-      unsubDigitalPayments();
-      unsubAccess();
-      unsubUsers();
-      unsubLoggedUsers();
+      active = false;
     };
   }, []);
 

@@ -10,7 +10,8 @@ import {
   formatHomeworkFileName,
   isWordHomework,
   addCanvasPagesToPdf,
-  addHomeworkFooterLinksToPdf,
+  getHomeworkPromoLinksHtml,
+  attachHomeworkHeaderLinksToPdf,
   getHomeworkFooterHtml,
 } from "@/utils/homeworkDocHelper";
 
@@ -258,10 +259,12 @@ export async function directShareHomeworkPdfToWhatsApp({
             </div>
 
             <!-- Metadata Strip -->
-            <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; padding: 4px 0 10px 0; border-bottom: 1px solid #e2e8f0; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; padding: 4px 0 10px 0; border-bottom: 1px solid #e2e8f0; margin-bottom: 6px;">
               <div>विद्यार्थ्याचे नाव: ____________________________________</div>
               <div>वर्गशिक्षक: <strong>${teacherName}</strong></div>
             </div>
+
+            ${getHomeworkPromoLinksHtml()}
 
             <!-- Subjects Content -->
             <div style="margin-bottom: 16px;">
@@ -362,8 +365,8 @@ export async function directShareHomeworkPdfToWhatsApp({
       pdf = addCanvasPagesToPdf(null, canvas, true);
     }
 
-    // Ensure clickable WhatsApp and Website links are attached to all pages of the PDF
-    addHomeworkFooterLinksToPdf(pdf);
+    // Attach clickable WhatsApp, Website and App links over the header promo buttons on Page 1
+    attachHomeworkHeaderLinksToPdf(pdf, vmlPages[0] || container, 1);
 
     const blob = pdf.output("blob");
     const pdfFile = new File([blob], fileName, { type: "application/pdf" });

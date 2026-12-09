@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { tryGenerateServerPdfBlob, triggerPdfBlobDownload } from "@/utils/serverPdfHelper";
 
 export interface ProgressCallback {
   (current: number, total: number, message?: string): void;
@@ -125,6 +126,24 @@ export async function generateHpcPdf(
 
   if (pageElements.length === 0) {
     throw new Error("कोणतेही PDF पृष्ठ सापडले नाही.");
+  }
+
+  // Fast Path: Server-side Headless Chromium vector PDF (2-4s instead of 25-60s)
+  if (onProgress) {
+    onProgress(1, pageElements.length, `सर्व्हरवर जलद PDF तयार होत आहे (${pageElements.length} पाने)...`);
+  }
+  const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
+    filename,
+    landscape: false,
+    pageBreakPerElement: true,
+    extraCss:
+      ".pdf-page { width: 794px !important; min-width: 794px !important; max-width: 794px !important; height: 1123px !important; margin: 0 auto !important; overflow: hidden !important; box-shadow: none !important; }",
+  });
+  if (serverBlob) {
+    if (onProgress) {
+      onProgress(pageElements.length, pageElements.length, "PDF तयार झाले!");
+    }
+    return serverBlob;
   }
 
   const targetWidth = 794;
@@ -286,12 +305,14 @@ export async function generateHpcPdf(
 }
 
 export function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  triggerPdfBlobDownload(blob, filename).catch(() => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
 }

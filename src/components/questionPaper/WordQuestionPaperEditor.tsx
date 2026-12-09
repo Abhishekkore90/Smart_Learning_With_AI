@@ -39,9 +39,11 @@ import {
   getMarathiClassLabel,
   formatHomeworkFileName,
   addCanvasPagesToPdf,
-  addHomeworkFooterLinksToPdf,
+  getHomeworkPromoLinksHtml,
+  attachHomeworkHeaderLinksToPdf,
 } from "@/utils/homeworkDocHelper";
 import { getUnifiedSchoolProfile, saveUnifiedSchoolProfile, saveUnifiedSchoolProfileToFirestore } from "@/utils/schoolProfileHelper";
+import { tryGenerateServerPdfBlob, triggerPdfBlobDownload, getOptimalCanvasScale } from "@/utils/serverPdfHelper";
 import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 
@@ -1899,17 +1901,17 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         </div>
       `.trim()
       : `
-        <div style="display: flex !important; justify-content: space-between !important; align-items: center !important; padding: 7px 12px !important; background-color: #f1f5f9 !important; border-bottom: 1.5px solid #0f172a !important; font-size: ${line1FontSize} !important; color: #0f172a !important; gap: 8px !important; box-sizing: border-box !important;">
-          <div style="flex: 2.2 !important; text-align: left !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;">
+        <div class="hw-card-strip-1" style="display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background-color: #f1f5f9; border-bottom: 1.5px solid #0f172a; font-size: ${line1FontSize}; color: #0f172a; gap: 8px; box-sizing: border-box;">
+          <div class="hw-school-cell" style="flex: 2.2; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
             <strong style="font-weight: 800; color: #0f172a;">शाळेचे नाव : </strong><span contenteditable="true" style="font-weight: 700; color: #0f172a;">${displaySchool}</span>
           </div>
-          <div style="flex: 1 !important; text-align: center !important; white-space: nowrap !important;">
+          <div class="hw-meta-cell" style="flex: 1; text-align: center; white-space: nowrap;">
             <strong style="font-weight: 800; color: #334155;">केंद्र : </strong><span contenteditable="true" style="font-weight: 700; color: #0f172a;">${displayKendra}</span>
           </div>
-          <div style="flex: 1 !important; text-align: center !important; white-space: nowrap !important;">
+          <div class="hw-meta-cell" style="flex: 1; text-align: center; white-space: nowrap;">
             <strong style="font-weight: 800; color: #334155;">तालुका : </strong><span contenteditable="true" style="font-weight: 700; color: #0f172a;">${displayTaluka}</span>
           </div>
-          <div style="flex: 1 !important; text-align: right !important; white-space: nowrap !important;">
+          <div class="hw-meta-cell" style="flex: 1; text-align: right; white-space: nowrap;">
             <strong style="font-weight: 800; color: #334155;">जिल्हा : </strong><span contenteditable="true" style="font-weight: 700; color: #0f172a;">${displayDistrict}</span>
           </div>
         </div>
@@ -1917,19 +1919,19 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
     // Helper to format Header Card: Beautiful modern structured card format instead of an ugly grid table
     const headerCardHtml = `
-      <div data-header-field="hw-header-card" style="width: 100% !important; margin: 6px 0 10px 0 !important; border: 1.5px solid #0f172a !important; border-radius: 8px !important; overflow: hidden !important; background: #ffffff !important; box-sizing: border-box !important;">
+      <div data-header-field="hw-header-card" style="width: 100%; margin: 6px 0 10px 0; border: 1.5px solid #0f172a; border-radius: 8px; overflow: hidden; background: #ffffff; box-sizing: border-box;">
         <!-- Strip 1: School & Location Details (Adaptive) -->
         ${schoolLocationStripHtml}
 
         <!-- Strip 2: Day, Date, Class Session Details -->
-        <div style="display: flex !important; justify-content: space-between !important; align-items: center !important; padding: 6px 14px !important; background-color: #ffffff !important; font-size: 11.5pt !important; color: #0f172a !important; box-sizing: border-box !important;">
-          <div style="text-align: left !important; flex: 1 !important;">
+        <div class="hw-card-strip-2" style="display: flex; justify-content: space-between; align-items: center; padding: 6px 14px; background-color: #ffffff; font-size: 11.5pt; color: #0f172a; box-sizing: border-box;">
+          <div style="text-align: left; flex: 1;">
             <strong style="font-weight: 800; color: #0f172a;">वार : </strong><span contenteditable="true" style="font-weight: 700; color: #0f172a;">${escapeHtmlStr(activeDay)}</span>
           </div>
-          <div style="text-align: center !important; flex: 1.5 !important;">
+          <div style="text-align: center; flex: 1.5;">
             <strong style="font-weight: 800; color: #0f172a;">दिनांक : </strong><span contenteditable="true" style="font-weight: 700; color: #0f172a;">${escapeHtmlStr(activeDate)}</span>
           </div>
-          <div style="text-align: right !important; flex: 1 !important;">
+          <div style="text-align: right; flex: 1;">
             <strong style="font-weight: 800; color: #0f172a;">इयत्ता : </strong><span contenteditable="true" style="font-weight: 700; color: #0f172a;">${escapeHtmlStr(activeClass)}</span>
           </div>
         </div>
@@ -1944,9 +1946,9 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
     // Helper to format Line 3: विद्यार्थ्याचे नाव
     const line3Html = `
-      <p data-header-field="hw-line-3" style="width: 100% !important; margin: 5px 0 10px 0 !important; font-size: 12.5pt !important; line-height: 1.4 !important; color: #000000 !important; background: transparent !important; text-align: left !important;">
-        <strong style="font-weight: 800;">विद्यार्थ्याचे नाव : </strong><span contenteditable="true" style="font-weight: 700; color: #000000; margin-left: 4px;">${escapeHtmlStr(hwStudentName || "....................................................................................")}</span>
-      </p>
+      <div data-header-field="hw-line-3" style="width: 100% !important; margin: 5px 0 8px 0 !important; font-size: 12pt !important; line-height: 1.4 !important; color: #000000 !important; background: transparent !important; display: flex !important; align-items: baseline !important; gap: 6px !important; box-sizing: border-box !important;">
+        <strong style="font-weight: 800; white-space: nowrap; flex-shrink: 0;">विद्यार्थ्याचे नाव :</strong><span contenteditable="true" style="flex: 1; min-width: 100px; border-bottom: 1.5px dotted #475569; font-weight: 700; color: #000000; padding-bottom: 1px;">${hwStudentName ? escapeHtmlStr(hwStudentName) : "&nbsp;"}</span>
+      </div>
     `.trim();
 
     let updatedLine1 = false;
@@ -2023,6 +2025,12 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
       }
     }
 
+    // Remove any previously injected header promo links bar to prevent duplicates
+    containerRef.current.querySelectorAll(".hw-header-promo-links").forEach((el) => el.remove());
+
+    // Track the element after which the 3 promo link buttons should be placed
+    let studentAnchorEl: HTMLElement | null = null;
+
     // SECOND: Check for 2-column key-value student/school info tables (e.g., Diwali / Unhali Abhyas)
     // where left cell is label ("शाळेचे नाव", "इयत्ता व तुकडी", "विद्यार्थ्याचे नाव") and right cell is value.
     if (!updatedLine1 || !updatedLine2) {
@@ -2065,6 +2073,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
                 : '<span style="color: #64748b;">....................................</span>'
             }</span>`;
             updatedLine3 = true;
+            studentAnchorEl = tbl;
           } else if (labelTxt.includes("केंद्र") && activeKendra) {
             valueCell.innerHTML = `<span contenteditable="true" style="font-weight: 700; color: #0f172a; font-size: 11.5pt; display: block; padding: 2px 4px;">${escapeHtmlStr(activeKendra)}</span>`;
           } else if (labelTxt.includes("तालुका") && activeTaluka) {
@@ -2094,13 +2103,35 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         });
 
     for (const el of allStudentEls) {
-      el.innerHTML = `<strong style="font-size: 12.5pt; font-weight: 800; color: #000000;">विद्यार्थ्याचे नाव : </strong><span contenteditable="true" style="font-weight: 700; font-size: 12.5pt; color: #000000; margin-left: 4px;">${studentDisplay}</span>`;
+      el.innerHTML = `<div style="display: flex; align-items: baseline; gap: 6px; width: 100%;"><strong style="font-size: 11.5pt; font-weight: 800; color: #000000; white-space: nowrap; flex-shrink: 0;">विद्यार्थ्याचे नाव :</strong><span contenteditable="true" style="flex: 1; min-width: 100px; border-bottom: 1.5px dotted #475569; font-weight: 700; font-size: 11.5pt; color: #000000; padding-bottom: 1px;">${hwStudentName ? escapeHtmlStr(hwStudentName) : "&nbsp;"}</span></div>`;
       el.setAttribute("data-header-field", "hw-line-3");
-      el.style.fontSize = "12.5pt";
+      el.style.fontSize = "11.5pt";
       el.style.fontWeight = "700";
-      el.style.lineHeight = "1.5";
-      el.style.margin = "6px 0 10px 0";
+      el.style.lineHeight = "1.4";
+      el.style.margin = "6px 0 6px 0";
       updatedLine3 = true;
+      if (!studentAnchorEl) {
+        studentAnchorEl = el;
+      }
+    }
+
+    if (studentAnchorEl && studentAnchorEl.parentNode) {
+      let insertAfter: HTMLElement = studentAnchorEl;
+      while (
+        insertAfter.parentElement &&
+        insertAfter.parentElement !== containerRef.current &&
+        window.getComputedStyle(insertAfter.parentElement).display.includes("flex")
+      ) {
+        insertAfter = insertAfter.parentElement;
+      }
+      if (insertAfter.parentNode) {
+        const promoWrap = document.createElement("div");
+        promoWrap.innerHTML = getHomeworkPromoLinksHtml().trim();
+        const promoNode = promoWrap.firstElementChild;
+        if (promoNode) {
+          insertAfter.parentNode.insertBefore(promoNode, insertAfter.nextSibling);
+        }
+      }
     }
 
     // 1. If previously marked loose line elements exist, remove them (since headerCardHtml replaces both lines)
@@ -2404,6 +2435,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
     // 3. Clone the element
     const clone = pageEl.cloneNode(true) as HTMLElement;
+    clone.classList.add("pdf-export-clone");
     // Clean up any HTML footer buttons or ignored elements from clone before rasterization
     clone.querySelectorAll('[data-header-field="hw-footer-links"], [data-html2canvas-ignore="true"]').forEach((el) => el.remove());
     clone.style.width = `${targetWidthPx}px`;
@@ -2564,6 +2596,25 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         }
       }
 
+      const cleanTitle =
+        documentType === "homework"
+          ? formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate, homeworkCategory)
+          : `${(paperTitle || "question_paper").replace(/[/\\?%*:|"<>]/g, "_")}.pdf`;
+
+      // Fast Path: Server-side Chromium vector PDF (preserves exact layout + native clickable links)
+      const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
+        filename: cleanTitle,
+        landscape: false,
+        pageBreakPerElement: true,
+        extraCss:
+          ".server-pdf-page-unit > * { width: 794px !important; min-width: 794px !important; max-width: 794px !important; margin: 0 auto !important; box-shadow: none !important; transform: none !important; }",
+      });
+      if (serverBlob) {
+        await triggerPdfBlobDownload(serverBlob, cleanTitle);
+        toast.success("PDF यशस्वीरित्या डाउनलोड झाली!");
+        return;
+      }
+
       let pdf: jsPDF | null = null;
       for (let i = 0; i < pageElements.length; i++) {
         const pageEl = pageElements[i];
@@ -2573,7 +2624,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
       if (pdf) {
         if (documentType === "homework") {
-          addHomeworkFooterLinksToPdf(pdf);
+          attachHomeworkHeaderLinksToPdf(pdf, pageElements[0], 1);
         }
 
         const cleanTitle =
@@ -2638,6 +2689,25 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         }
       }
 
+      const cleanTitle =
+        documentType === "homework"
+          ? formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate, homeworkCategory)
+          : `${(paperTitle || "question_paper").replace(/[/\\?%*:|"<>]/g, "_")}.pdf`;
+
+      // Fast Path: Server-side Chromium vector PDF (preserves exact layout + native clickable links)
+      const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
+        filename: cleanTitle,
+        landscape: false,
+        pageBreakPerElement: true,
+        extraCss:
+          ".server-pdf-page-unit > * { width: 794px !important; min-width: 794px !important; max-width: 794px !important; margin: 0 auto !important; box-shadow: none !important; transform: none !important; }",
+      });
+      if (serverBlob) {
+        await triggerPdfBlobDownload(serverBlob, cleanTitle);
+        toast.success("PDF यशस्वीरित्या डाउनलोड झाली!");
+        return;
+      }
+
       let pdf: jsPDF | null = null;
       for (let i = 0; i < pageElements.length; i++) {
         const pg = pageElements[i];
@@ -2647,7 +2717,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
       if (pdf) {
         if (documentType === "homework") {
-          addHomeworkFooterLinksToPdf(pdf);
+          attachHomeworkHeaderLinksToPdf(pdf, pageElements[0], 1);
         }
 
         const blob = pdf.output("blob");
@@ -3020,6 +3090,106 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
       {/* Custom Styles for docx-preview & Mammoth inline editable container & printing */}
       <style>{`
+        @media (max-width: 640px) {
+          .docx-wrapper:not(.pdf-export-clone) .hw-card-strip-1,
+          .vml-page-wrapper:not(.pdf-export-clone) .hw-card-strip-1,
+          .word-doc-page:not(.pdf-export-clone) .hw-card-strip-1,
+          [data-header-field="hw-header-card"] .hw-card-strip-1 {
+            flex-wrap: wrap !important;
+            gap: 4px 10px !important;
+            padding: 6px 10px !important;
+            font-size: 9.5pt !important;
+          }
+          .pdf-export-clone [data-header-field="hw-header-card"] .hw-card-strip-1 {
+            flex-wrap: nowrap !important;
+          }
+          .docx-wrapper:not(.pdf-export-clone) .hw-card-strip-1 .hw-school-cell,
+          .vml-page-wrapper:not(.pdf-export-clone) .hw-card-strip-1 .hw-school-cell,
+          .word-doc-page:not(.pdf-export-clone) .hw-card-strip-1 .hw-school-cell,
+          [data-header-field="hw-header-card"] .hw-card-strip-1 .hw-school-cell {
+            flex: 1 1 100% !important;
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+            text-align: left !important;
+            border-bottom: 1px dashed #cbd5e1 !important;
+            padding-bottom: 4px !important;
+            margin-bottom: 2px !important;
+          }
+          .pdf-export-clone [data-header-field="hw-header-card"] .hw-card-strip-1 .hw-school-cell {
+            flex: 2.2 1 0% !important;
+            white-space: nowrap !important;
+            border-bottom: none !important;
+            padding-bottom: 0 !important;
+            margin-bottom: 0 !important;
+          }
+          .docx-wrapper:not(.pdf-export-clone) .hw-card-strip-1 .hw-meta-cell,
+          .vml-page-wrapper:not(.pdf-export-clone) .hw-card-strip-1 .hw-meta-cell,
+          .word-doc-page:not(.pdf-export-clone) .hw-card-strip-1 .hw-meta-cell,
+          [data-header-field="hw-header-card"] .hw-card-strip-1 .hw-meta-cell {
+            flex: 1 1 auto !important;
+            white-space: nowrap !important;
+            text-align: left !important;
+            font-size: 9pt !important;
+          }
+          .docx-wrapper:not(.pdf-export-clone) .hw-card-strip-2,
+          .vml-page-wrapper:not(.pdf-export-clone) .hw-card-strip-2,
+          .word-doc-page:not(.pdf-export-clone) .hw-card-strip-2,
+          [data-header-field="hw-header-card"] .hw-card-strip-2 {
+            flex-wrap: wrap !important;
+            gap: 4px 10px !important;
+            padding: 5px 10px !important;
+            font-size: 9.5pt !important;
+          }
+          .docx-wrapper:not(.pdf-export-clone) .hw-card-strip-2 > div,
+          .vml-page-wrapper:not(.pdf-export-clone) .hw-card-strip-2 > div,
+          .word-doc-page:not(.pdf-export-clone) .hw-card-strip-2 > div,
+          [data-header-field="hw-header-card"] .hw-card-strip-2 > div {
+            flex: 1 1 auto !important;
+            white-space: nowrap !important;
+            text-align: left !important;
+          }
+          .docx-wrapper:not(.pdf-export-clone) table,
+          .vml-page-wrapper:not(.pdf-export-clone) table,
+          .word-doc-page:not(.pdf-export-clone) table {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            table-layout: auto !important;
+            box-sizing: border-box !important;
+          }
+          .docx-wrapper:not(.pdf-export-clone) table col,
+          .vml-page-wrapper:not(.pdf-export-clone) table col,
+          .word-doc-page:not(.pdf-export-clone) table col {
+            width: auto !important;
+          }
+          .docx-wrapper:not(.pdf-export-clone) table td,
+          .docx-wrapper:not(.pdf-export-clone) table th,
+          .vml-page-wrapper:not(.pdf-export-clone) table td,
+          .vml-page-wrapper:not(.pdf-export-clone) table th,
+          .word-doc-page:not(.pdf-export-clone) table td,
+          .word-doc-page:not(.pdf-export-clone) table th {
+            max-width: 100% !important;
+            word-break: break-word !important;
+            overflow-wrap: anywhere !important;
+          }
+          .docx-wrapper:not(.pdf-export-clone) img,
+          .docx-wrapper:not(.pdf-export-clone) svg,
+          .vml-page-wrapper:not(.pdf-export-clone) img,
+          .vml-page-wrapper:not(.pdf-export-clone) svg,
+          .word-doc-page:not(.pdf-export-clone) img,
+          .word-doc-page:not(.pdf-export-clone) svg {
+            max-width: 100% !important;
+            height: auto !important;
+            box-sizing: border-box !important;
+          }
+          .docx-wrapper:not(.pdf-export-clone) table img,
+          .vml-page-wrapper:not(.pdf-export-clone) table img,
+          .word-doc-page:not(.pdf-export-clone) table img {
+            width: 100% !important;
+            object-fit: contain !important;
+          }
+        }
         /* Let docx-preview render exact Word pages without overriding borders or fonts */
         .docx-wrapper {
           background: transparent !important;

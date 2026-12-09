@@ -43,7 +43,8 @@ import {
   collection,
   query,
   orderBy,
-  onSnapshot,
+  getDocs,
+  limit,
 } from "firebase/firestore";
 import { getDefaultSubjectsForClass, areSubjectsEquivalent } from "@/data/cceSubjects";
 import type { QuestionPaperItem } from "@/types/documentEditor";
@@ -394,26 +395,49 @@ function QuestionPaperPage() {
     }
   }, [user?.uid]);
 
-  // Real-time listener for canonical admin_question_papers
+  // Fetch canonical admin_question_papers once with 5-minute session cache (no live full-collection listener)
   useEffect(() => {
+    let active = true;
+    const cacheKey = "sgk_cached_admin_qp_v1";
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.ts && Date.now() - parsed.ts < 5 * 60 * 1000 && Array.isArray(parsed.items)) {
+          setPaperList(parsed.items);
+          setLoading(false);
+          return;
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+
     setLoading(true);
-    const q = query(collection(db, "admin_question_papers"), orderBy("uploadedAt", "desc"));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
+    const q = query(collection(db, "admin_question_papers"), orderBy("uploadedAt", "desc"), limit(300));
+    getDocs(q)
+      .then((snapshot) => {
+        if (!active) return;
         const items = snapshot.docs.map((docSnap) => ({
           id: docSnap.id,
           ...docSnap.data(),
         })) as QuestionPaperItem[];
         setPaperList(items);
         setLoading(false);
-      },
-      (error) => {
-        console.error("Error listening to admin question papers:", error);
-        setLoading(false);
-      }
-    );
-    return () => unsubscribe();
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify({ items, ts: Date.now() }));
+        } catch {
+          // ignore storage quota
+        }
+      })
+      .catch((error) => {
+        console.error("Error fetching admin question papers:", error);
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Compute available subjects
@@ -493,47 +517,47 @@ function QuestionPaperPage() {
           )}
 
           {/* Banner */}
-          <div className="no-print bg-gradient-to-r from-blue-700 via-indigo-800 to-purple-900 rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-white shadow-xl relative overflow-hidden">
+          <div className="no-print bg-gradient-to-r from-blue-700 via-indigo-800 to-purple-900 rounded-2xl sm:rounded-3xl p-3 sm:p-8 text-white shadow-xl relative overflow-hidden">
             <div className="absolute top-0 right-0 size-80 bg-white/5 rounded-full blur-3xl pointer-events-none" />
-            <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-blue-200 text-xs font-bold uppercase tracking-wider backdrop-blur-md">
-                  <FileText className="size-3.5" /> आकारिक व संकलित मूल्यमापन पोर्टल
+            <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-2.5 sm:gap-4">
+              <div className="space-y-0.5 sm:space-y-1">
+                <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/15 text-blue-200 text-[10px] sm:text-xs font-bold uppercase tracking-wider backdrop-blur-md">
+                  <FileText className="size-3 sm:size-3.5" /> आकारिक व संकलित मूल्यमापन पोर्टल
                 </div>
-                <h1 className="text-xl sm:text-3xl font-black tracking-tight">
+                <h1 className="text-base sm:text-3xl font-black tracking-tight leading-snug sm:leading-tight">
                   आकारिक व संकलित मूल्यमापन (Formative & Summative Evaluation)
                 </h1>
-                <p className="text-xs sm:text-sm text-blue-100 max-w-2xl font-medium">
+                <p className="text-[11px] sm:text-sm text-blue-100 max-w-2xl font-medium leading-snug sm:leading-normal">
                   इयत्ता १ ली ते ८ वी प्रथम व द्वितीय सत्रासाठी आकारिक मूल्यमापन (तोंडी काम, प्रात्यक्षिक, उपक्रम, प्रकल्प, चाचणी, स्वाध्याय) व संकलित मूल्यमापन पहा, संपादित करा व प्रिंट काढा.
                 </p>
               </div>
 
               {/* Stepper indicator if not viewing document */}
               {!activePaper && (
-                <div className="flex items-center gap-1 sm:gap-2 bg-white/10 backdrop-blur-md p-1.5 sm:p-2 rounded-2xl border border-white/15 text-[11px] sm:text-xs font-bold overflow-x-auto touch-pan-x max-w-full shrink-0">
+                <div className="flex items-center gap-1 sm:gap-2 bg-white/10 backdrop-blur-md p-1 sm:p-2 rounded-xl sm:rounded-2xl border border-white/15 text-[10.5px] sm:text-xs font-bold overflow-x-auto touch-pan-x max-w-full shrink-0">
                   <button
                     onClick={() => setStep("medium")}
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0 ${step === "medium"
+                    className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition-all cursor-pointer shrink-0 ${step === "medium"
                         ? "bg-white text-blue-900 shadow-md font-black"
                         : "text-white/80 hover:text-white"
                       }`}
                   >
                     १. माध्यम
                   </button>
-                  <ChevronRight className="size-3.5 text-white/40 shrink-0" />
+                  <ChevronRight className="size-3 sm:size-3.5 text-white/40 shrink-0" />
                   <button
                     onClick={() => setStep("class")}
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0 ${step === "class"
+                    className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition-all cursor-pointer shrink-0 ${step === "class"
                         ? "bg-white text-blue-900 shadow-md font-black"
                         : "text-white/80 hover:text-white"
                       }`}
                   >
                     २. इयत्ता
                   </button>
-                  <ChevronRight className="size-3.5 text-white/40 shrink-0" />
+                  <ChevronRight className="size-3 sm:size-3.5 text-white/40 shrink-0" />
                   <button
                     onClick={() => setStep("list")}
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl transition-all cursor-pointer shrink-0 ${step === "list"
+                    className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition-all cursor-pointer shrink-0 ${step === "list"
                         ? "bg-white text-blue-900 shadow-md font-black"
                         : "text-white/80 hover:text-white"
                       }`}
@@ -545,17 +569,17 @@ function QuestionPaperPage() {
             </div>
 
             {/* School Name Quick Edit Strip */}
-            <div className="relative z-10 mt-4 pt-3.5 border-t border-white/20 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <div className="size-8 rounded-xl bg-white/15 text-amber-300 flex items-center justify-center shrink-0 border border-white/20 shadow-xs">
+            <div className="relative z-10 mt-2.5 sm:mt-4 pt-2.5 sm:pt-3.5 border-t border-white/20 flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-[11px] sm:text-xs">
+              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                <div className="hidden sm:flex size-8 rounded-xl bg-white/15 text-amber-300 items-center justify-center shrink-0 border border-white/20 shadow-xs">
                   <School className="size-4" />
                 </div>
-                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                  <span className="text-blue-200 text-[11px] font-bold uppercase tracking-wider">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2">
+                  <span className="text-blue-200 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider">
                     शाळा माहिती :
                   </span>
                   {schoolInfo.schoolName ? (
-                    <span className="font-extrabold text-white bg-white/20 px-2.5 py-0.5 rounded-lg border border-white/25 text-xs sm:text-sm">
+                    <span className="font-extrabold text-white bg-white/20 px-2 py-0.5 sm:px-2.5 rounded-lg border border-white/25 text-[11px] sm:text-sm leading-snug">
                       {schoolInfo.schoolName}
                       {schoolInfo.kendra ? ` • केंद्र: ${schoolInfo.kendra}` : ""}
                       {schoolInfo.taluka ? ` • तालुका: ${schoolInfo.taluka}` : ""}
@@ -575,9 +599,9 @@ function QuestionPaperPage() {
                   setTempSchoolInfo(schoolInfo);
                   setShowSchoolModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white/20 hover:bg-white/30 active:scale-95 text-white font-bold rounded-xl transition-all cursor-pointer border border-white/30 shadow-xs"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 bg-white/20 hover:bg-white/30 active:scale-95 text-white text-[11px] sm:text-xs font-bold rounded-xl transition-all cursor-pointer border border-white/30 shadow-xs"
               >
-                <Edit3 className="size-3.5 text-amber-300" />
+                <Edit3 className="size-3 sm:size-3.5 text-amber-300" />
                 <span>{schoolInfo.schoolName ? "शाळा व शिक्षक माहिती बदला (Edit)" : "+ शाळा माहिती भरा (Fill Details)"}</span>
               </button>
             </div>

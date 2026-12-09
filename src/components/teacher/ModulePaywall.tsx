@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { db } from "@/lib/firebase";
-import { doc, getDoc, setDoc, onSnapshot, collection } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, collection, query, where } from "firebase/firestore";
+import { getCachedModulePricing } from "@/utils/firestoreReadCache";
 import { useAuth } from "@/hooks/use-auth";
 // @ts-ignore
 import { getTeacherId } from "@/lib/teacherIsolationHelper";
@@ -172,180 +173,170 @@ export function ModulePaywall({
       return;
     }
 
+    let active = true;
     const checkAccess = async () => {
       setLoading(true);
       try {
-        // 1. Listen to pricing doc for this module
-        unsubPricing = onSnapshot(doc(db, "cce_module_pricing", moduleId), (snap) => {
-          let pData: ModulePricing;
-          if (snap.exists()) {
-            pData = snap.data() as ModulePricing;
-            if (pData.features && Array.isArray(pData.features)) {
-              pData.features = pData.features.filter(
-                (f) => !f.toLowerCase().includes("cce") && !f.includes("CCE") && !f.includes("अन्लिमिटेड CCE")
-              );
-            }
-          } else {
-            pData = {
-              id: moduleId,
-              title: defaultTitle || moduleId,
-              price: 149,
-              enabled: true,
-              features: [
-                "PDF & एक्सेल रिपोर्ट डाऊनलोड",
-                "सुरक्षित क्लाऊड बॅकअप",
-                "24/7 व्हॉट्सॲप आणि फोन सपोर्ट सुविधा",
-              ],
-              validityDays: 365,
-              upiId: "smartlearning@upi",
-            };
+        // 1. Fetch cached pricing map (0 extra reads if already fetched on dashboard)
+        const pricingMap = await getCachedModulePricing(db);
+        if (!active) return;
+
+        let pData: ModulePricing;
+        if (pricingMap && pricingMap[moduleId]) {
+          pData = { ...pricingMap[moduleId] } as ModulePricing;
+          if (pData.features && Array.isArray(pData.features)) {
+            pData.features = pData.features.filter(
+              (f) => !f.toLowerCase().includes("cce") && !f.includes("CCE") && !f.includes("अन्लिमिटेड CCE")
+            );
           }
+        } else {
+          pData = {
+            id: moduleId,
+            title: defaultTitle || moduleId,
+            price: 149,
+            enabled: true,
+            features: [
+              "PDF & एक्सेल रिपोर्ट डाऊनलोड",
+              "सुरक्षित क्लाऊड बॅकअप",
+              "24/7 व्हॉट्सॲप आणि फोन सपोर्ट सुविधा",
+            ],
+            validityDays: 365,
+            upiId: "smartlearning@upi",
+          };
+        }
 
-          setPricing(pData);
-          latestPricingRef.current = pData;
+        setPricing(pData);
+        latestPricingRef.current = pData;
 
-          const hasClassPrices =
-            pData.classPrices &&
-            Object.values(pData.classPrices).some((p) => typeof p === "number" && p > 0);
+        const hasClassPrices =
+          pData.classPrices &&
+          Object.values(pData.classPrices).some((p) => typeof p === "number" && p > 0);
 
-          if (
-            pData.enabled === false ||
-            (!hasClassPrices && pData.price === 0) ||
-            pData.monthlyPrice === 0 ||
-            pData.yearlyPrice === 0 ||
-            pData.perStudentPrice === 0
-          ) {
-            setIsUnlocked(true);
-            setLoading(false);
-          }
-        });
+        if (
+          pData.enabled === false ||
+          (!hasClassPrices && pData.price === 0) ||
+          pData.monthlyPrice === 0 ||
+          pData.yearlyPrice === 0 ||
+          pData.perStudentPrice === 0
+        ) {
+          setIsUnlocked(true);
+          setLoading(false);
+          return;
+        }
 
-        // 2. Listen to admin-granted access collection in real time
-        unsubAccess = onSnapshot(collection(db, "teacher_module_access"), (snap: any) => {
-          let granted = false;
-          let grantData: any = null;
+        const cleanKeys = Array.from(new Set(userKeys.filter(Boolean))).slice(0, 10);
+        const teacherEmail =
+          user?.email ||
+          profile?.email ||
+          (typeof window !== "undefined" ? localStorage.getItem("teacher_email") || localStorage.getItem("user_email") : null);
 
+        const isParipathMatch = (m1: string, m2: string) => {
+          const pariGroup = ["special-day", "paripath", "daily-assembly", "month-paripath"];
+          return pariGroup.includes(m1) && pariGroup.includes(m2);
+        };
+
+        // 2. Query admin-granted access scoped strictly to this teacher
+        const accessQueries = cleanKeys.length
+          ? [getDocs(query(collection(db, "teacher_module_access"), where("teacherId", "in", cleanKeys)))]
+          : [];
+        if (teacherEmail) {
+          accessQueries.push(
+            getDocs(query(collection(db, "teacher_module_access"), where("teacherEmail", "==", teacherEmail)))
+          );
+        }
+        const accessSnaps = await Promise.all(accessQueries);
+        if (!active) return;
+
+        let granted = false;
+        let grantData: any = null;
+        accessSnaps.forEach((snap) => {
           snap.docs.forEach((docSnap: any) => {
             const data = docSnap.data();
             if (data && data.status === "GRANTED") {
-              const matchesUser =
-                userKeys.includes(data.teacherId) ||
-                userKeys.includes(data.teacherEmail) ||
-                (data.id && userKeys.some((k) => data.id.startsWith(k)));
-
-              const isParipathMatch = (m1: string, m2: string) => {
-                const pariGroup = ["special-day", "paripath", "daily-assembly", "month-paripath"];
-                return pariGroup.includes(m1) && pariGroup.includes(m2);
-              };
-
               const matchesModule =
                 data.moduleId === "ALL" || data.moduleId === moduleId || isParipathMatch(data.moduleId, moduleId);
-
-              if (matchesUser && matchesModule) {
+              if (matchesModule) {
                 granted = true;
                 grantData = data;
               }
             }
           });
-
-          if (granted) {
-            setIsUnlocked(true);
-            setPaymentInfo({ ...grantData, grantedByAdmin: true });
-            setLoading(false);
-          } else {
-            // Check paid records if admin grant not found
-            checkPaidRecords();
-          }
         });
 
-        // 3. Helper to check user payments if admin grant doc not present
-        const checkPaidRecords = () => {
-          unsubPayment = onSnapshot(collection(db, "teacher_module_payments"), (snap: any) => {
-            let paid = false;
-            let paidData: any = null;
+        if (granted) {
+          setIsUnlocked(true);
+          setPaymentInfo({ ...grantData, grantedByAdmin: true });
+          setLoading(false);
+          return;
+        }
 
-            snap.docs.forEach((docSnap: any) => {
-              const data = docSnap.data();
-              if (data && data.status === "SUCCESS") {
-                const matchesUser =
-                  userKeys.includes(data.teacherId) ||
-                  userKeys.includes(data.teacherEmail) ||
-                  (data.id && userKeys.some((k) => data.id.startsWith(k)));
+        // 3. Query teacher_module_payments scoped strictly to this teacher
+        const paymentQueries = cleanKeys.length
+          ? [getDocs(query(collection(db, "teacher_module_payments"), where("teacherId", "in", cleanKeys)))]
+          : [];
+        if (teacherEmail) {
+          paymentQueries.push(
+            getDocs(query(collection(db, "teacher_module_payments"), where("teacherEmail", "==", teacherEmail)))
+          );
+        }
+        const paymentSnaps = await Promise.all(paymentQueries);
+        if (!active) return;
 
-                const isParipathMatch = (m1: string, m2: string) => {
-                  const pariGroup = ["special-day", "paripath", "daily-assembly", "month-paripath"];
-                  return pariGroup.includes(m1) && pariGroup.includes(m2);
-                };
+        let paid = false;
+        let paidData: any = null;
+        paymentSnaps.forEach((snap) => {
+          snap.docs.forEach((docSnap: any) => {
+            const data = docSnap.data();
+            if (data && data.status === "SUCCESS") {
+              const matchesModule =
+                data.moduleId === "ALL" || data.moduleId === moduleId || isParipathMatch(data.moduleId, moduleId);
 
-                const matchesModule =
-                  data.moduleId === "ALL" || data.moduleId === moduleId || isParipathMatch(data.moduleId, moduleId);
+              if (matchesModule) {
+                if (isMonthlyOptionModule) {
+                  const cutoff = isMdmModule ? 299 : 700;
+                  const isFullYear =
+                    data.paymentType === "FULL_YEAR" ||
+                    data.amount >= cutoff ||
+                    (!data.unlockedMonth && !data.unlockedMonths && !data.paymentType);
+                  const activeMonthCode =
+                    selectedMonth || targetMonth || String(new Date().getMonth() + 1).padStart(2, "0");
+                  const unlockedList =
+                    data.unlockedMonths || (data.unlockedMonth ? [data.unlockedMonth] : []);
 
-                if (matchesUser && matchesModule) {
-                  if (isMonthlyOptionModule) {
-                    const cutoff = isMdmModule ? 299 : 700;
-                    const isFullYear =
-                      data.paymentType === "FULL_YEAR" ||
-                      data.amount >= cutoff ||
-                      (!data.unlockedMonth && !data.unlockedMonths && !data.paymentType);
-                    const activeMonthCode =
-                      selectedMonth || targetMonth || String(new Date().getMonth() + 1).padStart(2, "0");
-                    const unlockedList =
-                      data.unlockedMonths || (data.unlockedMonth ? [data.unlockedMonth] : []);
-
-                    if (isFullYear || unlockedList.includes(activeMonthCode)) {
-                      paid = true;
-                      paidData = data;
-                    }
-                  } else if (data.expiresAt) {
-                    if (new Date(data.expiresAt) > new Date()) {
-                      paid = true;
-                      paidData = data;
-                    }
-                  } else {
+                  if (isFullYear || unlockedList.includes(activeMonthCode)) {
                     paid = true;
                     paidData = data;
                   }
+                } else if (data.expiresAt) {
+                  if (new Date(data.expiresAt) > new Date()) {
+                    paid = true;
+                    paidData = data;
+                  }
+                } else {
+                  paid = true;
+                  paidData = data;
                 }
               }
-            });
-
-            if (paid) {
-              setIsUnlocked(true);
-              setPaymentInfo(paidData);
-            } else {
-              const currentPricing = latestPricingRef.current;
-              const hasClassPrices =
-                currentPricing?.classPrices &&
-                Object.values(currentPricing.classPrices).some((p) => typeof p === "number" && p > 0);
-
-              const isPaywallOff =
-                currentPricing &&
-                (currentPricing.enabled === false ||
-                  (!hasClassPrices && currentPricing.price === 0) ||
-                  currentPricing.monthlyPrice === 0 ||
-                  currentPricing.yearlyPrice === 0 ||
-                  currentPricing.perStudentPrice === 0);
-
-              if (isPaywallOff) {
-                setIsUnlocked(true);
-              } else {
-                setIsUnlocked(false);
-              }
             }
-            setLoading(false);
           });
-        };
+        });
+
+        if (paid) {
+          setIsUnlocked(true);
+          setPaymentInfo(paidData);
+        } else {
+          setIsUnlocked(false);
+        }
+        setLoading(false);
       } catch (err) {
         console.error("Paywall access check error:", err);
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     checkAccess();
     return () => {
-      if (unsubPricing) unsubPricing();
-      if (unsubPayment) unsubPayment();
-      if (unsubAccess) unsubAccess();
+      active = false;
     };
   }, [moduleId, teacherId, user, profile]);
 

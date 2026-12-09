@@ -20,7 +20,8 @@ import { motion } from "framer-motion";
 import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot, doc } from "firebase/firestore";
+import { collection, query, where, getDocs, getDoc, doc } from "firebase/firestore";
+import { getTeacherId } from "@/lib/teacherIsolationHelper";
 // @ts-ignore
 import { matchStudentClassAndMedium } from "@/result/firestoreMarksHelper";
 import { CCEStudentList } from "@/components/teacher/CCEStudentList";
@@ -209,36 +210,50 @@ function TeacherHpcCardPage() {
     localStorage.setItem("cce_selected_medium", selectedMedium);
   }, [selectedMedium]);
 
-  // Real-time student count sync for all classes with current medium
+  // Teacher-scoped student count sync (one-time getDocs instead of full-DB onSnapshot)
   useEffect(() => {
-    const q = query(collection(db, "users"), where("role", "==", "student"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const raw = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      const counts: Record<string, number> = {};
-      let total = 0;
+    const teacherId = getTeacherId(user, profile);
+    if (!teacherId) return;
+    let active = true;
+    const q = query(collection(db, "users"), where("teacherId", "==", teacherId));
+    getDocs(q)
+      .then((snapshot) => {
+        if (!active) return;
+        const raw = snapshot.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((s: any) => !s.role || s.role === "student");
+        const counts: Record<string, number> = {};
+        let total = 0;
 
-      HPC_CLASSES.forEach((c) => {
-        const filtered = raw.filter((s: any) => matchStudentClassAndMedium(s, c.id, selectedMedium));
-        counts[c.id] = filtered.length;
-        total += filtered.length;
-      });
+        HPC_CLASSES.forEach((c) => {
+          const filtered = raw.filter((s: any) => matchStudentClassAndMedium(s, c.id, selectedMedium));
+          counts[c.id] = filtered.length;
+          total += filtered.length;
+        });
 
-      setClassCounts(counts);
-      setTotalAllStudents(total);
-    });
-    return () => unsubscribe();
-  }, [selectedMedium]);
+        setClassCounts(counts);
+        setTotalAllStudents(total);
+      })
+      .catch((err) => console.warn("HPC student count warning:", err));
+    return () => {
+      active = false;
+    };
+  }, [selectedMedium, user, profile]);
 
-  // Real-time listener for school_settings/general & local storage updates
+  // Load school_settings/general once + listen for local storage updates
   useEffect(() => {
-    const unsubSettings = onSnapshot(doc(db, "school_settings", "general"), (snap) => {
-      if (snap.exists() && snap.data().medium) {
-        const isSemi = String(snap.data().medium).toLowerCase().includes("semi");
-        const m = isSemi ? "semi" : "marathi";
-        setSelectedMedium(m);
-        localStorage.setItem("cce_selected_medium", m);
-      }
-    });
+    let active = true;
+    getDoc(doc(db, "school_settings", "general"))
+      .then((snap) => {
+        if (!active) return;
+        if (snap.exists() && snap.data().medium) {
+          const isSemi = String(snap.data().medium).toLowerCase().includes("semi");
+          const m = isSemi ? "semi" : "marathi";
+          setSelectedMedium(m);
+          localStorage.setItem("cce_selected_medium", m);
+        }
+      })
+      .catch(() => {});
 
     const handleCustomEvent = () => {
       const stored = localStorage.getItem("cce_selected_medium");
@@ -249,7 +264,7 @@ function TeacherHpcCardPage() {
     window.addEventListener("storage", handleCustomEvent);
 
     return () => {
-      unsubSettings();
+      active = false;
       window.removeEventListener("cce_settings_updated", handleCustomEvent);
       window.removeEventListener("storage", handleCustomEvent);
     };

@@ -160,6 +160,68 @@ function RootComponent() {
     document.getElementById("seo-prerender")?.remove();
   }, []);
 
+  // Global copy, selection, right-click, and shortcut protection
+  React.useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+      return Boolean(target.closest('[contenteditable="true"]'));
+    };
+
+    const handleCopyOrCut = (e: ClipboardEvent) => {
+      e.preventDefault();
+    };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+
+    const handleSelectOrDragStart = (e: Event) => {
+      if (e.type === "selectstart" && isEditableTarget(e.target)) return;
+      e.preventDefault();
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+
+      // Block F12 and DevTools shortcuts
+      if (
+        e.key === "F12" ||
+        (mod && e.shiftKey && (key === "i" || key === "j" || key === "c"))
+      ) {
+        e.preventDefault();
+        return;
+      }
+
+      // Block Copy, Cut, View Source, Save Page, and Select-All outside inputs
+      if (mod && (key === "c" || key === "x" || key === "u" || key === "s")) {
+        e.preventDefault();
+        return;
+      }
+      if (mod && key === "a" && !isEditableTarget(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    document.addEventListener("copy", handleCopyOrCut);
+    document.addEventListener("cut", handleCopyOrCut);
+    document.addEventListener("contextmenu", handleContextMenu);
+    document.addEventListener("selectstart", handleSelectOrDragStart);
+    document.addEventListener("dragstart", handleSelectOrDragStart);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("copy", handleCopyOrCut);
+      document.removeEventListener("cut", handleCopyOrCut);
+      document.removeEventListener("contextmenu", handleContextMenu);
+      document.removeEventListener("selectstart", handleSelectOrDragStart);
+      document.removeEventListener("dragstart", handleSelectOrDragStart);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

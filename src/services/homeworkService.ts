@@ -3,10 +3,18 @@ import {
   collection,
   query,
   orderBy,
-  onSnapshot,
+  getDocs,
+  limit,
   Unsubscribe,
 } from "firebase/firestore";
 import type { HomeworkItem } from "@/types/documentEditor";
+
+let cachedHomework: { items: HomeworkItem[]; ts: number } | null = null;
+const HOMEWORK_CACHE_TTL_MS = 2 * 60 * 1000;
+
+export function invalidateHomeworkCache(): void {
+  cachedHomework = null;
+}
 
 /**
  * Normalizes a homework record from admin_homework or legacy homework collection
@@ -85,52 +93,58 @@ export function subscribeToHomework(
     callback(combined);
   };
 
-  // 1. Canonical query: admin_homework
-  const qAdmin = query(collection(db, "admin_homework"), orderBy("uploadedAt", "desc"));
-  const unsubAdmin = onSnapshot(
-    qAdmin,
-    (snapshot) => {
-      adminItems = snapshot.docs.map((docSnap) =>
-        normalizeHomeworkItem(docSnap.data(), docSnap.id)
-      );
-      mergeAndNotify();
-    },
-    (err) => {
-      console.warn("admin_homework listener warning:", err);
-      // Try un-ordered fallback if index is missing
-      const qFallback = collection(db, "admin_homework");
-      onSnapshot(qFallback, (s) => {
-        adminItems = s.docs.map((docSnap) =>
-          normalizeHomeworkItem(docSnap.data(), docSnap.id)
-        );
-        mergeAndNotify();
-      });
-      if (onError) onError(err);
-    }
-  );
-
-  // 2. Legacy query: homework (fallback compatibility)
-  let unsubLegacy: Unsubscribe = () => {};
-  try {
-    const qLegacy = query(collection(db, "homework"));
-    unsubLegacy = onSnapshot(
-      qLegacy,
-      (snapshot) => {
-        legacyItems = snapshot.docs.map((docSnap) =>
-          normalizeHomeworkItem(docSnap.data(), docSnap.id)
-        );
-        mergeAndNotify();
-      },
-      (err) => {
-        console.info("Legacy homework collection not accessible or empty.");
-      }
-    );
-  } catch (e) {
-    // Ignore legacy query errors
+  let cancelled = false;
+  const now = Date.now();
+  if (cachedHomework && now - cachedHomework.ts < HOMEWORK_CACHE_TTL_MS) {
+    callback(cachedHomework.items);
+    return () => {
+      cancelled = true;
+    };
   }
 
+  const loadOnce = async () => {
+    try {
+      const qAdmin = query(collection(db, "admin_homework"), orderBy("uploadedAt", "desc"), limit(300));
+      let adminSnap;
+      try {
+        adminSnap = await getDocs(qAdmin);
+      } catch {
+        adminSnap = await getDocs(query(collection(db, "admin_homework"), limit(300)));
+      }
+      adminItems = adminSnap.docs.map((docSnap) =>
+        normalizeHomeworkItem(docSnap.data(), docSnap.id)
+      );
+    } catch (err) {
+      console.warn("admin_homework fetch warning:", err);
+      if (onError) onError(err);
+    }
+
+    try {
+      const legacySnap = await getDocs(query(collection(db, "homework"), limit(100)));
+      legacyItems = legacySnap.docs.map((docSnap) =>
+        normalizeHomeworkItem(docSnap.data(), docSnap.id)
+      );
+    } catch {
+      // Ignore legacy collection errors
+    }
+
+    if (cancelled) return;
+
+    const map = new Map<string, HomeworkItem>();
+    legacyItems.forEach((item) => map.set(item.id, item));
+    adminItems.forEach((item) => map.set(item.id, item));
+    const combined = Array.from(map.values()).sort((a, b) => {
+      const dateA = a.homeworkDate || a.uploadedAt;
+      const dateB = b.homeworkDate || b.uploadedAt;
+      return dateB.localeCompare(dateA);
+    });
+    cachedHomework = { items: combined, ts: Date.now() };
+    callback(combined);
+  };
+
+  loadOnce();
+
   return () => {
-    unsubAdmin();
-    unsubLegacy();
+    cancelled = true;
   };
 }
