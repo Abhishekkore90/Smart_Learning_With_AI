@@ -1,6 +1,5 @@
 import React, { useState, useRef } from "react";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
-import { tryGenerateServerPdfBlob, triggerPdfBlobDownload } from "@/utils/serverPdfHelper";
 import {
   BookOpen,
   Calendar,
@@ -204,18 +203,6 @@ export function DailyHomeworkTemplate({
     try {
       setIsExporting(true);
       toast.info("वर्कशीट PDF तयार होत आहे...");
-      const filename = formatHomeworkFileName(homework.class, homework.homeworkDate, homework.homeworkCategory);
-      const serverBlob = await tryGenerateServerPdfBlob([worksheetRef.current], {
-        filename,
-        landscape: false,
-        pageBreakPerElement: false,
-        extraCss: ".server-pdf-page-unit > * { width: 794px !important; max-width: 794px !important; margin: 0 auto !important; box-shadow: none !important; }",
-      });
-      if (serverBlob) {
-        await triggerPdfBlobDownload(serverBlob, filename);
-        toast.success("गृहपाठ PDF यशस्वीरित्या डाउनलोड झाली!");
-        return;
-      }
       const canvas = await renderWorksheetToCanvas(worksheetRef.current);
 
       const pdf = addCanvasPagesToPdf(null, canvas, true);

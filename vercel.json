@@ -22,10 +22,6 @@
       "destination": "/api/pdf-proxy"
     },
     {
-      "source": "/api/generate-pdf",
-      "destination": "/api/generate-pdf"
-    },
-    {
       "source": "/api/anthropic/(.*)",
       "destination": "https://api.anthropic.com/$1"
     },

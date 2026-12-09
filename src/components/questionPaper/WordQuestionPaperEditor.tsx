@@ -43,7 +43,6 @@ import {
   attachHomeworkHeaderLinksToPdf,
 } from "@/utils/homeworkDocHelper";
 import { getUnifiedSchoolProfile, saveUnifiedSchoolProfile, saveUnifiedSchoolProfileToFirestore } from "@/utils/schoolProfileHelper";
-import { tryGenerateServerPdfBlob, triggerPdfBlobDownload, getOptimalCanvasScale } from "@/utils/serverPdfHelper";
 import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 
@@ -2596,25 +2595,6 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         }
       }
 
-      const cleanTitle =
-        documentType === "homework"
-          ? formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate, homeworkCategory)
-          : `${(paperTitle || "question_paper").replace(/[/\\?%*:|"<>]/g, "_")}.pdf`;
-
-      // Fast Path: Server-side Chromium vector PDF (preserves exact layout + native clickable links)
-      const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
-        filename: cleanTitle,
-        landscape: false,
-        pageBreakPerElement: true,
-        extraCss:
-          ".server-pdf-page-unit > * { width: 794px !important; min-width: 794px !important; max-width: 794px !important; margin: 0 auto !important; box-shadow: none !important; transform: none !important; }",
-      });
-      if (serverBlob) {
-        await triggerPdfBlobDownload(serverBlob, cleanTitle);
-        toast.success("PDF यशस्वीरित्या डाउनलोड झाली!");
-        return;
-      }
-
       let pdf: jsPDF | null = null;
       for (let i = 0; i < pageElements.length; i++) {
         const pageEl = pageElements[i];
@@ -2687,25 +2667,6 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         } else {
           pageElements = [containerRef.current];
         }
-      }
-
-      const cleanTitle =
-        documentType === "homework"
-          ? formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate, homeworkCategory)
-          : `${(paperTitle || "question_paper").replace(/[/\\?%*:|"<>]/g, "_")}.pdf`;
-
-      // Fast Path: Server-side Chromium vector PDF (preserves exact layout + native clickable links)
-      const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
-        filename: cleanTitle,
-        landscape: false,
-        pageBreakPerElement: true,
-        extraCss:
-          ".server-pdf-page-unit > * { width: 794px !important; min-width: 794px !important; max-width: 794px !important; margin: 0 auto !important; box-shadow: none !important; transform: none !important; }",
-      });
-      if (serverBlob) {
-        await triggerPdfBlobDownload(serverBlob, cleanTitle);
-        toast.success("PDF यशस्वीरित्या डाउनलोड झाली!");
-        return;
       }
 
       let pdf: jsPDF | null = null;
