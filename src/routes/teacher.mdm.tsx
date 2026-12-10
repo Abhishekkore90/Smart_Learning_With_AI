@@ -8764,6 +8764,142 @@ function TeacherMDMPage() {
                       </p>
                     </div>
 
+                    {/* Top Cards: Individual Initial Stock Entry & Recent Initial Stock Logs */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                      {/* Left Column: Form Card */}
+                      <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <h3 className="font-bold text-base text-slate-800">
+                          {lang === "mr" ? "आरंभीची शिल्लक नोंदवा (पावती / नोंद निहाय)" : "Report Initial Stock Entry"}
+                        </h3>
+                        <div className="space-y-3">
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "साहित्य *" : "Material / Item *"}
+                            </label>
+                            <select
+                              value={openingItem}
+                              onChange={(e) => setOpeningItem(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            >
+                              <option value="">{lang === "mr" ? "साहित्य निवडा" : "Select Material"}</option>
+                              <option value="तांदूळ (kg)">तांदूळ (kg) - Rice</option>
+                              <option value="मूगडाळ (kg)">मूगडाळ (kg) - Moong Dal</option>
+                              <option value="तूरडाळ (kg)">तूरडाळ (kg) - Tur Dal</option>
+                              <option value="मसूरडाळ (kg)">मसूरडाळ (kg) - Masoor Dal</option>
+                              <option value="मटकी (kg)">मटकी (kg) - Moth Beans</option>
+                              <option value="अख्खा मूग (kg)">अख्खा मूग (kg) - Whole Moong</option>
+                              <option value="चवळी (kg)">चवळी (kg) - Cowpea</option>
+                              <option value="हरभरा (kg)">हरभरा (kg) - Chana</option>
+                              <option value="वाटाणा (kg)">वाटाणा (kg) - Peas</option>
+                              <option value="सोयाबीन वडी (kg)">सोयाबीन वडी (kg) - Soyabean Chunks</option>
+                              <option value="जिरे (kg)">जिरे (kg) - Cumin</option>
+                              <option value="मोहरी (kg)">मोहरी (kg) - Mustard</option>
+                              <option value="हळद (kg)">हळद (kg) - Turmeric</option>
+                              <option value="तिखट मसाला (kg)">तिखट मसाला (kg) - Chili Masala</option>
+                              <option value="कांदा लसूण मसाला (kg)">कांदा लसूण मसाला (kg) - Onion Garlic Masala</option>
+                              <option value="गरम मसाला (kg)">गरम मसाला (kg) - Garam Masala</option>
+                              <option value="तेल (kg)">तेल (kg) - Cooking Oil</option>
+                              <option value="मीठ (kg)">मीठ (kg) - Salt</option>
+                              <option value="गूळ / साखर (kg)">गूळ / साखर (kg) - Sugar / Jaggery</option>
+                              <option value="दूध / दूध पावडर (L)">दूध / दूध पावडर (L) - Milk</option>
+                              <option value="भाजीपाला (kg)">भाजीपाला (kg) - Vegetables</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "प्रमाण (kg) *" : "Quantity (kg) *"}
+                            </label>
+                            <input
+                              type="number"
+                              step="0.001"
+                              placeholder={lang === "mr" ? "प्रमाण (kg)" : "Quantity"}
+                              value={openingQty}
+                              onChange={(e) => setOpeningQty(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "दिनांक *" : "Date *"}
+                            </label>
+                            <input
+                              type="date"
+                              value={openingDate}
+                              onChange={(e) => setOpeningDate(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "शेरा / नोंदीचे तपशील" : "Remarks / Details"}
+                            </label>
+                            <textarea
+                              rows={2}
+                              placeholder={lang === "mr" ? "शेरा किंवा तपशील प्रविष्ट करा..." : "Enter remarks..."}
+                              value={openingRemark}
+                              onChange={(e) => setOpeningRemark(e.target.value)}
+                              className="w-full p-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 resize-y"
+                            />
+                          </div>
+                          <button
+                            onClick={handleSaveOpeningStockLog}
+                            disabled={saving}
+                            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                            {lang === "mr" ? "Save (जतन करा)" : "Save Record"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Right Column: Recent Initial Stock Logs Table */}
+                      <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <h3 className="font-bold text-base text-slate-800">
+                          {lang === "mr" ? "अलीकडील आरंभीची शिल्लक नोंदी" : "Recent Initial Stock Logs"}
+                        </h3>
+                        <div className="w-full overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold">
+                                <th className="p-2.5">{lang === "mr" ? "दिनांक" : "Date"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "साहित्य" : "Material"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "प्रमाण" : "Quantity"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "टीप" : "Remark"}</th>
+                                <th className="p-2.5 text-right"></th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {openingRecords.length === 0 ? (
+                                <tr>
+                                  <td colSpan={5} className="p-6 text-center text-slate-400 font-medium">
+                                    {lang === "mr" ? "कोणतीही आरंभीची शिल्लक नोंद उपलब्ध नाही." : "No initial stock records found."}
+                                  </td>
+                                </tr>
+                              ) : (
+                                openingRecords.map((r) => (
+                                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                                    <td className="p-2.5 font-medium">{r.date}</td>
+                                    <td className="p-2.5 font-bold text-slate-800">{r.item}</td>
+                                    <td className="p-2.5 font-extrabold text-emerald-700">+{r.qty} kg</td>
+                                    <td className="p-2.5 text-slate-600">{r.remark || "-"}</td>
+                                    <td className="p-2.5 text-right">
+                                      <button
+                                        onClick={() => handleDeleteOpeningStockLog(r.id)}
+                                        className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                                        title={lang === "mr" ? "हटवा" : "Delete"}
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+
                     {/* Table Container */}
                     <div className="bg-white rounded-2xl border border-emerald-200 shadow-md overflow-hidden">
                       {/* Header Title with Calendar Date Picker & Export Buttons */}
@@ -9127,141 +9263,6 @@ function TeacherMDMPage() {
                         </tbody>
                       </table>
                     </div>
-
-                  {/* Bottom Cards: Individual Initial Stock Entry & Recent Initial Stock Logs */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
-                    {/* Left Column: Form Card */}
-                    <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                      <h3 className="font-bold text-base text-slate-800">
-                        {lang === "mr" ? "आरंभीची शिल्लक नोंदवा (पावती / नोंद निहाय)" : "Report Initial Stock Entry"}
-                      </h3>
-                      <div className="space-y-3">
-                        <div>
-                          <label className="text-xs font-bold text-slate-600 block mb-1">
-                            {lang === "mr" ? "साहित्य *" : "Material / Item *"}
-                          </label>
-                          <select
-                            value={openingItem}
-                            onChange={(e) => setOpeningItem(e.target.value)}
-                            className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                          >
-                            <option value="">{lang === "mr" ? "साहित्य निवडा" : "Select Material"}</option>
-                            <option value="तांदूळ (kg)">तांदूळ (kg) - Rice</option>
-                            <option value="मूगडाळ (kg)">मूगडाळ (kg) - Moong Dal</option>
-                            <option value="तूरडाळ (kg)">तूरडाळ (kg) - Tur Dal</option>
-                            <option value="मसूरडाळ (kg)">मसूरडाळ (kg) - Masoor Dal</option>
-                            <option value="मटकी (kg)">मटकी (kg) - Moth Beans</option>
-                            <option value="अख्खा मूग (kg)">अख्खा मूग (kg) - Whole Moong</option>
-                            <option value="चवळी (kg)">चवळी (kg) - Cowpea</option>
-                            <option value="हरभरा (kg)">हरभरा (kg) - Chana</option>
-                            <option value="वाटाणा (kg)">वाटाणा (kg) - Peas</option>
-                            <option value="सोयाबीन वडी (kg)">सोयाबीन वडी (kg) - Soyabean Chunks</option>
-                            <option value="जिरे (kg)">जिरे (kg) - Cumin</option>
-                            <option value="मोहरी (kg)">मोहरी (kg) - Mustard</option>
-                            <option value="हळद (kg)">हळद (kg) - Turmeric</option>
-                            <option value="तिखट मसाला (kg)">तिखट मसाला (kg) - Chili Masala</option>
-                            <option value="मीठ (kg)">मीठ (kg) - Salt</option>
-                            <option value="गरम मसाला (kg)">गरम मसाला (kg) - Garam Masala</option>
-                            <option value="तेल (kg)">तेल (kg) - Cooking Oil</option>
-                            <option value="गूळ / साखर (kg)">गूळ / साखर (kg) - Sugar / Jaggery</option>
-                            <option value="दूध / दूध पावडर (L)">दूध / दूध पावडर (L) - Milk</option>
-                            <option value="भाजीपाला (kg)">भाजीपाला (kg) - Vegetables</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="text-xs font-bold text-slate-600 block mb-1">
-                            {lang === "mr" ? "प्रमाण (kg) *" : "Quantity (kg) *"}
-                          </label>
-                          <input
-                            type="number"
-                            step="0.001"
-                            placeholder={lang === "mr" ? "प्रमाण (kg)" : "Quantity"}
-                            value={openingQty}
-                            onChange={(e) => setOpeningQty(e.target.value)}
-                            className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-bold text-slate-600 block mb-1">
-                            {lang === "mr" ? "दिनांक *" : "Date *"}
-                          </label>
-                          <input
-                            type="date"
-                            value={openingDate}
-                            onChange={(e) => setOpeningDate(e.target.value)}
-                            className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs font-bold text-slate-600 block mb-1">
-                            {lang === "mr" ? "शेरा / नोंदीचे तपशील" : "Remarks / Details"}
-                          </label>
-                          <textarea
-                            rows={2}
-                            placeholder={lang === "mr" ? "शेरा किंवा तपशील प्रविष्ट करा..." : "Enter remarks..."}
-                            value={openingRemark}
-                            onChange={(e) => setOpeningRemark(e.target.value)}
-                            className="w-full p-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 resize-y"
-                          />
-                        </div>
-                        <button
-                          onClick={handleSaveOpeningStockLog}
-                          disabled={saving}
-                          className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-                        >
-                          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                          {lang === "mr" ? "Save (जतन करा)" : "Save Record"}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Right Column: Recent Initial Stock Logs Table */}
-                    <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                      <h3 className="font-bold text-base text-slate-800">
-                        {lang === "mr" ? "अलीकडील आरंभीची शिल्लक नोंदी" : "Recent Initial Stock Logs"}
-                      </h3>
-                      <div className="w-full overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold">
-                              <th className="p-2.5">{lang === "mr" ? "दिनांक" : "Date"}</th>
-                              <th className="p-2.5">{lang === "mr" ? "साहित्य" : "Material"}</th>
-                              <th className="p-2.5">{lang === "mr" ? "प्रमाण" : "Quantity"}</th>
-                              <th className="p-2.5">{lang === "mr" ? "टीप" : "Remark"}</th>
-                              <th className="p-2.5 text-right"></th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {openingRecords.length === 0 ? (
-                              <tr>
-                                <td colSpan={5} className="p-6 text-center text-slate-400 font-medium">
-                                  {lang === "mr" ? "कोणतीही आरंभीची शिल्लक नोंद उपलब्ध नाही." : "No initial stock records found."}
-                                </td>
-                              </tr>
-                            ) : (
-                              openingRecords.map((r) => (
-                                <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
-                                  <td className="p-2.5 font-medium">{r.date}</td>
-                                  <td className="p-2.5 font-bold text-slate-800">{r.item}</td>
-                                  <td className="p-2.5 font-extrabold text-emerald-700">+{r.qty} kg</td>
-                                  <td className="p-2.5 text-slate-600">{r.remark || "-"}</td>
-                                  <td className="p-2.5 text-right">
-                                    <button
-                                      onClick={() => handleDeleteOpeningStockLog(r.id)}
-                                      className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-                                      title={lang === "mr" ? "हटवा" : "Delete"}
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               )}
 
@@ -9280,6 +9281,142 @@ function TeacherMDMPage() {
                             ? "महिना निहाय प्राप्त साठा नोंदवा. एकूण उपलब्ध साठा = आरंभीची शिल्लक (+) आलेले साहित्य."
                             : "Record monthly received stock. Total Available Stock = Opening Stock + Received Stock."}
                         </p>
+                      </div>
+                    </div>
+
+                    {/* Top Cards: Individual Incoming Entry & Recent Incoming Stock Logs */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                      {/* Left Column: Form Card */}
+                      <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <h3 className="font-bold text-base text-slate-800">
+                          {lang === "mr" ? "साहित्य आवक नोंदवा (चालन / पावती निहाय)" : "Report Stock Received (Voucher Entry)"}
+                        </h3>
+                        <div className="space-y-3">
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "साहित्य *" : "Material / Item *"}
+                            </label>
+                            <select
+                              value={incItem}
+                              onChange={(e) => setIncItem(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            >
+                              <option value="">{lang === "mr" ? "साहित्य निवडा" : "Select Material"}</option>
+                              <option value="तांदूळ (kg)">तांदूळ (kg) - Rice</option>
+                              <option value="मूगडाळ (kg)">मूगडाळ (kg) - Moong Dal</option>
+                              <option value="तूरडाळ (kg)">तूरडाळ (kg) - Tur Dal</option>
+                              <option value="मसूरडाळ (kg)">मसूरडाळ (kg) - Masoor Dal</option>
+                              <option value="मटकी (kg)">मटकी (kg) - Moth Beans</option>
+                              <option value="अख्खा मूग (kg)">अख्खा मूग (kg) - Whole Moong</option>
+                              <option value="चवळी (kg)">चवळी (kg) - Cowpea</option>
+                              <option value="हरभरा (kg)">हरभरा (kg) - Chana</option>
+                              <option value="वाटाणा (kg)">वाटाणा (kg) - Peas</option>
+                              <option value="सोयाबीन वडी (kg)">सोयाबीन वडी (kg) - Soyabean Chunks</option>
+                              <option value="जिरे (kg)">जिरे (kg) - Cumin</option>
+                              <option value="मोहरी (kg)">मोहरी (kg) - Mustard</option>
+                              <option value="हळद (kg)">हळद (kg) - Turmeric</option>
+                              <option value="तिखट मसाला (kg)">तिखट मसाला (kg) - Chili Masala</option>
+                              <option value="कांदा लसूण मसाला (kg)">कांदा लसूण मसाला (kg) - Onion Garlic Masala</option>
+                              <option value="गरम मसाला (kg)">गरम मसाला (kg) - Garam Masala</option>
+                              <option value="तेल (kg)">तेल (kg) - Cooking Oil</option>
+                              <option value="मीठ (kg)">मीठ (kg) - Salt</option>
+                              <option value="गूळ / साखर (kg)">गूळ / साखर (kg) - Sugar / Jaggery</option>
+                              <option value="दूध / दूध पावडर (L)">दूध / दूध पावडर (L) - Milk</option>
+                              <option value="भाजीपाला (kg)">भाजीपाला (kg) - Vegetables</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "प्रमाण (kg) *" : "Quantity (kg) *"}
+                            </label>
+                            <input
+                              type="number"
+                              step="0.001"
+                              placeholder={lang === "mr" ? "प्रमाण (kg)" : "Quantity"}
+                              value={incQty}
+                              onChange={(e) => setIncQty(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "दिनांक *" : "Date *"}
+                            </label>
+                            <input
+                              type="date"
+                              value={incDate}
+                              onChange={(e) => setIncDate(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "शेरा / चालन क्रमांक" : "Remarks / Challan No"}
+                            </label>
+                            <textarea
+                              rows={2}
+                              placeholder={lang === "mr" ? "शेरा किंवा चालन क्र. प्रविष्ट करा..." : "Enter remarks or challan no..."}
+                              value={incRemark}
+                              onChange={(e) => setIncRemark(e.target.value)}
+                              className="w-full p-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 resize-y"
+                            />
+                          </div>
+                          <button
+                            onClick={handleSaveIncomingStock}
+                            disabled={saving}
+                            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                            {lang === "mr" ? "Save (जतन करा)" : "Save Record"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Right Column: Recent Incoming Stock Logs Table */}
+                      <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <h3 className="font-bold text-base text-slate-800">
+                          {lang === "mr" ? "अलीकडील साहित्य आवक नोंदी" : "Recent Stock Received Logs"}
+                        </h3>
+                        <div className="w-full overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold">
+                                <th className="p-2.5">{lang === "mr" ? "दिनांक" : "Date"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "साहित्य" : "Material"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "प्रमाण" : "Quantity"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "टीप / चालन क्र." : "Remark"}</th>
+                                <th className="p-2.5 text-right"></th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {incRecords.length === 0 ? (
+                                <tr>
+                                  <td colSpan={5} className="p-6 text-center text-slate-400 font-medium">
+                                    {lang === "mr" ? "कोणतीही साहित्य आवक नोंद उपलब्ध नाही." : "No stock received records found."}
+                                  </td>
+                                </tr>
+                              ) : (
+                                incRecords.map((r) => (
+                                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                                    <td className="p-2.5 font-medium">{r.date}</td>
+                                    <td className="p-2.5 font-bold text-slate-800">{r.item}</td>
+                                    <td className="p-2.5 font-extrabold text-blue-700">+{r.qty} kg</td>
+                                    <td className="p-2.5 text-slate-600">{r.remark || "-"}</td>
+                                    <td className="p-2.5 text-right">
+                                      <button
+                                        onClick={() => handleDeleteIncomingStock(r.id)}
+                                        className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                                        title={lang === "mr" ? "हटवा" : "Delete"}
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     </div>
 
@@ -9495,141 +9632,6 @@ function TeacherMDMPage() {
                       </div>
                       </A4DocumentMobileScaleWrapper>
                     </div>
-
-                    {/* Bottom Cards: Individual Incoming Entry & Recent Incoming Stock Logs */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
-                      {/* Left Column: Form Card */}
-                      <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                        <h3 className="font-bold text-base text-slate-800">
-                          {lang === "mr" ? "साहित्य आवक नोंदवा (चालन / पावती निहाय)" : "Report Stock Received (Voucher Entry)"}
-                        </h3>
-                        <div className="space-y-3">
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "साहित्य *" : "Material / Item *"}
-                            </label>
-                            <select
-                              value={incItem}
-                              onChange={(e) => setIncItem(e.target.value)}
-                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                            >
-                              <option value="">{lang === "mr" ? "साहित्य निवडा" : "Select Material"}</option>
-                              <option value="तांदूळ (kg)">तांदूळ (kg) - Rice</option>
-                              <option value="मूगडाळ (kg)">मूगडाळ (kg) - Moong Dal</option>
-                              <option value="तूरडाळ (kg)">तूरडाळ (kg) - Tur Dal</option>
-                              <option value="मसूरडाळ (kg)">मसूरडाळ (kg) - Masoor Dal</option>
-                              <option value="मटकी (kg)">मटकी (kg) - Moth Beans</option>
-                              <option value="अख्खा मूग (kg)">अख्खा मूग (kg) - Whole Moong</option>
-                              <option value="चवळी (kg)">चवळी (kg) - Cowpea</option>
-                              <option value="हरभरा (kg)">हरभरा (kg) - Chana</option>
-                              <option value="वाटाणा (kg)">वाटाणा (kg) - Peas</option>
-                              <option value="सोयाबीन वडी (kg)">सोयाबीन वडी (kg) - Soyabean Chunks</option>
-                              <option value="जिरे (kg)">जिरे (kg) - Cumin</option>
-                              <option value="मोहरी (kg)">मोहरी (kg) - Mustard</option>
-                              <option value="हळद (kg)">हळद (kg) - Turmeric</option>
-                              <option value="तिखट मसाला (kg)">तिखट मसाला (kg) - Chili Masala</option>
-                              <option value="मीठ (kg)">मीठ (kg) - Salt</option>
-                              <option value="गरम मसाला (kg)">गरम मसाला (kg) - Garam Masala</option>
-                              <option value="तेल (kg)">तेल (kg) - Cooking Oil</option>
-                              <option value="गूळ / साखर (kg)">गूळ / साखर (kg) - Sugar / Jaggery</option>
-                              <option value="दूध / दूध पावडर (L)">दूध / दूध पावडर (L) - Milk</option>
-                              <option value="भाजीपाला (kg)">भाजीपाला (kg) - Vegetables</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "प्रमाण (kg) *" : "Quantity (kg) *"}
-                            </label>
-                            <input
-                              type="number"
-                              step="0.001"
-                              placeholder={lang === "mr" ? "प्रमाण (kg)" : "Quantity"}
-                              value={incQty}
-                              onChange={(e) => setIncQty(e.target.value)}
-                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "दिनांक *" : "Date *"}
-                            </label>
-                            <input
-                              type="date"
-                              value={incDate}
-                              onChange={(e) => setIncDate(e.target.value)}
-                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "शेरा / चालन क्रमांक" : "Remarks / Challan No"}
-                            </label>
-                            <textarea
-                              rows={2}
-                              placeholder={lang === "mr" ? "शेरा किंवा चालन क्र. प्रविष्ट करा..." : "Enter remarks or challan no..."}
-                              value={incRemark}
-                              onChange={(e) => setIncRemark(e.target.value)}
-                              className="w-full p-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 resize-y"
-                            />
-                          </div>
-                          <button
-                            onClick={handleSaveIncomingStock}
-                            disabled={saving}
-                            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-                          >
-                            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                            {lang === "mr" ? "Save (जतन करा)" : "Save Record"}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Right Column: Recent Incoming Stock Logs Table */}
-                      <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                        <h3 className="font-bold text-base text-slate-800">
-                          {lang === "mr" ? "अलीकडील साहित्य आवक नोंदी" : "Recent Stock Received Logs"}
-                        </h3>
-                        <div className="w-full overflow-x-auto">
-                          <table className="w-full text-left text-xs border-collapse">
-                            <thead>
-                              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold">
-                                <th className="p-2.5">{lang === "mr" ? "दिनांक" : "Date"}</th>
-                                <th className="p-2.5">{lang === "mr" ? "साहित्य" : "Material"}</th>
-                                <th className="p-2.5">{lang === "mr" ? "प्रमाण" : "Quantity"}</th>
-                                <th className="p-2.5">{lang === "mr" ? "टीप / चालन क्र." : "Remark"}</th>
-                                <th className="p-2.5 text-right"></th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {incRecords.length === 0 ? (
-                                <tr>
-                                  <td colSpan={5} className="p-6 text-center text-slate-400 font-medium">
-                                    {lang === "mr" ? "कोणतीही साहित्य आवक नोंद उपलब्ध नाही." : "No stock received records found."}
-                                  </td>
-                                </tr>
-                              ) : (
-                                incRecords.map((r) => (
-                                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
-                                    <td className="p-2.5 font-medium">{r.date}</td>
-                                    <td className="p-2.5 font-bold text-slate-800">{r.item}</td>
-                                    <td className="p-2.5 font-extrabold text-blue-700">+{r.qty} kg</td>
-                                    <td className="p-2.5 text-slate-600">{r.remark || "-"}</td>
-                                    <td className="p-2.5 text-right">
-                                      <button
-                                        onClick={() => handleDeleteIncomingStock(r.id)}
-                                        className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-                                        title={lang === "mr" ? "हटवा" : "Delete"}
-                                      >
-                                        <Trash2 className="w-4 h-4" />
-                                      </button>
-                                    </td>
-                                  </tr>
-                                ))
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 )}
 
@@ -9648,6 +9650,143 @@ function TeacherMDMPage() {
                             ? "महिना निहाय लोकसहभाग नोंदवा. एकूण उपलब्ध साठा = मागील साठा (आरंभीची शिल्लक + साहित्य आवक) (+) लोकसहभाग."
                             : "Record monthly public contribution. Total Available Stock = Previous Stock (Opening + Received) + Loksahabhag."}
                         </p>
+                      </div>
+                    </div>
+
+                    {/* Top Cards: Individual Donation Entry & Recent Donation Entries */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                      {/* Left Column: Form Card */}
+                      <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <h3 className="font-bold text-base text-slate-800">
+                          {lang === "mr" ? "लोकसहभाग नोंदवा (देणगीदार निहाय)" : "Report Public Contribution (Donor Entry)"}
+                        </h3>
+                        <div className="space-y-3">
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "साहित्य *" : "Material / Item *"}
+                            </label>
+                            <select
+                              value={lokItem}
+                              onChange={(e) => setLokItem(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            >
+                              <option value="">{lang === "mr" ? "साहित्य निवडा" : "Select Material"}</option>
+                              <option value="तांदूळ (kg)">तांदूळ (kg) - Rice</option>
+                              <option value="मूगडाळ (kg)">मूगडाळ (kg) - Moong Dal</option>
+                              <option value="तूरडाळ (kg)">तूरडाळ (kg) - Tur Dal</option>
+                              <option value="मसूरडाळ (kg)">मसूरडाळ (kg) - Masoor Dal</option>
+                              <option value="मटकी (kg)">मटकी (kg) - Moth Beans</option>
+                              <option value="अख्खा मूग (kg)">अख्खा मूग (kg) - Whole Moong</option>
+                              <option value="चवळी (kg)">चवळी (kg) - Cowpea</option>
+                              <option value="हरभरा (kg)">हरभरा (kg) - Chana</option>
+                              <option value="वाटाणा (kg)">वाटाणा (kg) - Peas</option>
+                              <option value="सोयाबीन वडी (kg)">सोयाबीन वडी (kg) - Soyabean Chunks</option>
+                              <option value="जिरे (kg)">जिरे (kg) - Cumin</option>
+                              <option value="मोहरी (kg)">मोहरी (kg) - Mustard</option>
+                              <option value="हळद (kg)">हळद (kg) - Turmeric</option>
+                              <option value="तिखट मसाला (kg)">तिखट मसाला (kg) - Chili Masala</option>
+                              <option value="कांदा लसूण मसाला (kg)">कांदा लसूण मसाला (kg) - Onion Garlic Masala</option>
+                              <option value="गरम मसाला (kg)">गरम मसाला (kg) - Garam Masala</option>
+                              <option value="तेल (kg)">तेल (kg) - Cooking Oil</option>
+                              <option value="मीठ (kg)">मीठ (kg) - Salt</option>
+                              <option value="गूळ / साखर (kg)">गूळ / साखर (kg) - Sugar / Jaggery</option>
+                              <option value="दूध / दूध पावडर (L)">दूध / दूध पावडर (L) - Milk</option>
+                              <option value="भाजीपाला (kg)">भाजीपाला (kg) - Vegetables</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "प्रमाण (kg) *" : "Quantity (kg) *"}
+                            </label>
+                            <input
+                              type="number"
+                              step="0.001"
+                              placeholder="प्रमाण (kg)"
+                              value={lokQty}
+                              onChange={(e) => setLokQty(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "दिनांक *" : "Date *"}
+                            </label>
+                            <input
+                              type="date"
+                              value={lokDate}
+                              onChange={(e) => setLokDate(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "शेरा" : "Remarks / Details"}
+                            </label>
+                            <textarea
+                              rows={2}
+                              placeholder={lang === "mr" ? "शेरा" : "Enter remarks..."}
+                              value={lokRemark}
+                              onChange={(e) => setLokRemark(e.target.value)}
+                              className="w-full p-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 resize-y"
+                            />
+                          </div>
+                          <button
+                            onClick={handleSaveLoksahabhag}
+                            disabled={saving}
+                            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                            {lang === "mr" ? "Save (जतन करा)" : "Save Record"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Right Column: Recent Entries Table */}
+                      <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <h3 className="font-bold text-base text-slate-800">
+                          {lang === "mr" ? "अलीकडील लोकसहभाग नोंदी" : "Recent Contribution Logs"}
+                        </h3>
+                        <div className="w-full overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold">
+                                <th className="p-2.5">{lang === "mr" ? "दिनांक" : "Date"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "साहित्य" : "Material"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "प्रमाण" : "Quantity"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "टीप" : "Remark"}</th>
+                                <th className="p-2.5 text-right"></th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {lokRecords.length === 0 ? (
+                                <tr>
+                                  <td colSpan={5} className="p-6 text-center text-slate-400 font-medium">
+                                    {lang === "mr" ? "कोणतीही लोकसहभाग नोंद उपलब्ध नाही." : "No public contribution records found."}
+                                  </td>
+                                </tr>
+                              ) : (
+                                lokRecords.map((r) => (
+                                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                                    <td className="p-2.5 font-medium">{r.date}</td>
+                                    <td className="p-2.5 font-bold text-slate-800">{r.item}</td>
+                                    <td className="p-2.5 font-bold text-emerald-600">+{r.qty} kg</td>
+                                    <td className="p-2.5 text-slate-500">{r.remark || "-"}</td>
+                                    <td className="p-2.5 text-right">
+                                      <button
+                                        onClick={() => handleDeleteLoksahabhag(r.id)}
+                                        className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                                        title="Delete"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     </div>
 
@@ -9929,142 +10068,6 @@ function TeacherMDMPage() {
                       </div>
                       </A4DocumentMobileScaleWrapper>
                     </div>
-
-                    {/* Bottom Cards: Individual Donation Entry & Recent Donation Entries */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
-                      {/* Left Column: Form Card */}
-                      <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                        <h3 className="font-bold text-base text-slate-800">
-                          {lang === "mr" ? "लोकसहभाग नोंदवा (देणगीदार निहाय)" : "Report Public Contribution (Donor Entry)"}
-                        </h3>
-                        <div className="space-y-3">
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "साहित्य *" : "Material / Item *"}
-                            </label>
-                            <select
-                              value={lokItem}
-                              onChange={(e) => setLokItem(e.target.value)}
-                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                            >
-                              <option value="">{lang === "mr" ? "साहित्य निवडा" : "Select Material"}</option>
-                              <option value="तांदूळ (kg)">तांदूळ (kg) - Rice</option>
-                              <option value="मूगडाळ (kg)">मूगडाळ (kg) - Moong Dal</option>
-                              <option value="तूरडाळ (kg)">तूरडाळ (kg) - Tur Dal</option>
-                              <option value="मसूरडाळ (kg)">मसूरडाळ (kg) - Masoor Dal</option>
-                              <option value="मटकी (kg)">मटकी (kg) - Moth Beans</option>
-                              <option value="अख्खा मूग (kg)">अख्खा मूग (kg) - Whole Moong</option>
-                              <option value="चवळी (kg)">चवळी (kg) - Cowpea</option>
-                              <option value="हरभरा (kg)">हरभरा (kg) - Chana</option>
-                              <option value="वाटाणा (kg)">वाटाणा (kg) - Peas</option>
-                              <option value="सोयाबीन वडी (kg)">सोयाबीन वडी (kg) - Soyabean Chunks</option>
-                              <option value="जिरे (kg)">जिरे (kg) - Cumin</option>
-                              <option value="मोहरी (kg)">मोहरी (kg) - Mustard</option>
-                              <option value="हळद (kg)">हळद (kg) - Turmeric</option>
-                              <option value="तिखट मसाला (kg)">तिखट मसाला (kg) - Chili Masala</option>
-                              <option value="मीठ (kg)">मीठ (kg) - Salt</option>
-                              <option value="गरम मसाला (kg)">गरम मसाला (kg) - Garam Masala</option>
-                              <option value="तेल (kg)">तेल (kg) - Cooking Oil</option>
-                              <option value="गूळ / साखर (kg)">गूळ / साखर (kg) - Sugar / Jaggery</option>
-                              <option value="दूध / दूध पावडर (L)">दूध / दूध पावडर (L) - Milk</option>
-                              <option value="भाजीपाला (kg)">भाजीपाला (kg) - Vegetables</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "प्रमाण (kg) *" : "Quantity (kg) *"}
-                            </label>
-                            <input
-                              type="number"
-                              step="0.001"
-                              placeholder="प्रमाण (kg)"
-                              value={lokQty}
-                              onChange={(e) => setLokQty(e.target.value)}
-                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "दिनांक *" : "Date *"}
-                            </label>
-                            <input
-                              type="date"
-                              value={lokDate}
-                              onChange={(e) => setLokDate(e.target.value)}
-                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "शेरा" : "Remarks / Details"}
-                            </label>
-                            <textarea
-                              rows={2}
-                              placeholder={lang === "mr" ? "शेरा" : "Enter remarks..."}
-                              value={lokRemark}
-                              onChange={(e) => setLokRemark(e.target.value)}
-                              className="w-full p-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 resize-y"
-                            />
-                          </div>
-                          <button
-                            onClick={handleSaveLoksahabhag}
-                            disabled={saving}
-                            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-                          >
-                            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                            {lang === "mr" ? "Save (जतन करा)" : "Save Record"}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Right Column: Recent Entries Table */}
-                      <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                        <h3 className="font-bold text-base text-slate-800">
-                          {lang === "mr" ? "अलीकडील लोकसहभाग नोंदी" : "Recent Contribution Logs"}
-                        </h3>
-                        <div className="w-full overflow-x-auto">
-                          <table className="w-full text-left text-xs border-collapse">
-                            <thead>
-                              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold">
-                                <th className="p-2.5">{lang === "mr" ? "दिनांक" : "Date"}</th>
-                                <th className="p-2.5">{lang === "mr" ? "साहित्य" : "Material"}</th>
-                                <th className="p-2.5">{lang === "mr" ? "प्रमाण" : "Quantity"}</th>
-                                <th className="p-2.5">{lang === "mr" ? "टीप" : "Remark"}</th>
-                                <th className="p-2.5 text-right"></th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {lokRecords.length === 0 ? (
-                                <tr>
-                                  <td colSpan={5} className="p-6 text-center text-slate-400 font-medium">
-                                    {lang === "mr" ? "कोणतीही लोकसहभाग नोंद उपलब्ध नाही." : "No public contribution records found."}
-                                  </td>
-                                </tr>
-                              ) : (
-                                lokRecords.map((r) => (
-                                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
-                                    <td className="p-2.5 font-medium">{r.date}</td>
-                                    <td className="p-2.5 font-bold text-slate-800">{r.item}</td>
-                                    <td className="p-2.5 font-bold text-emerald-600">+{r.qty} kg</td>
-                                    <td className="p-2.5 text-slate-500">{r.remark || "-"}</td>
-                                    <td className="p-2.5 text-right">
-                                      <button
-                                        onClick={() => handleDeleteLoksahabhag(r.id)}
-                                        className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
-                                        title="Delete"
-                                      >
-                                        <Trash2 className="w-4 h-4" />
-                                      </button>
-                                    </td>
-                                  </tr>
-                                ))
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 )}
 
@@ -10083,6 +10086,140 @@ function TeacherMDMPage() {
                             ? "महिना निहाय खराब साठा नोंदवा. एकूण शिल्लक साठा = लोकसहभाग नंतरचा साठा (-) खराब साठा."
                             : "Record monthly damaged stock. Total Remaining Stock = Stock after Loksahabhag - Damaged Stock."}
                         </p>
+                      </div>
+                    </div>
+
+                    {/* Top Cards: Individual Damaged Entry & Recent Damaged Logs */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                      {/* Left Column: Form Card */}
+                      <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <h3 className="font-bold text-base text-slate-800">
+                          {lang === "mr" ? "खराब साठा नोंदवा (वैयक्तिक नोंद)" : "Report Damaged Stock (Individual Log)"}
+                        </h3>
+                        <div className="space-y-3">
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "साहित्य *" : "Material / Item *"}
+                            </label>
+                            <select
+                              value={damagedItem}
+                              onChange={(e) => setDamagedItem(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            >
+                              <option value="">{lang === "mr" ? "साहित्य निवडा" : "Select Material"}</option>
+                              <option value="तांदूळ (kg)">तांदूळ (kg) - Rice</option>
+                              <option value="मूगडाळ (kg)">मूगडाळ (kg) - Moong Dal</option>
+                              <option value="तूरडाळ (kg)">तूरडाळ (kg) - Tur Dal</option>
+                              <option value="मसूरडाळ (kg)">मसूरडाळ (kg) - Masoor Dal</option>
+                              <option value="मटकी (kg)">मटकी (kg) - Moth Beans</option>
+                              <option value="अख्खा मूग (kg)">अख्खा मूग (kg) - Whole Moong</option>
+                              <option value="चवळी (kg)">चवळी (kg) - Cowpea</option>
+                              <option value="हरभरा (kg)">हरभरा (kg) - Chana</option>
+                              <option value="वाटाणा (kg)">वाटाणा (kg) - Peas</option>
+                              <option value="सोयाबीन वडी (kg)">सोयाबीन वडी (kg) - Soyabean Chunks</option>
+                              <option value="जिरे (kg)">जिरे (kg) - Cumin</option>
+                              <option value="मोहरी (kg)">मोहरी (kg) - Mustard</option>
+                              <option value="हळद (kg)">हळद (kg) - Turmeric</option>
+                              <option value="तिखट मसाला (kg)">तिखट मसाला (kg) - Chili Masala</option>
+                              <option value="कांदा लसूण मसाला (kg)">कांदा लसूण मसाला (kg) - Onion Garlic Masala</option>
+                              <option value="गरम मसाला (kg)">गरम मसाला (kg) - Garam Masala</option>
+                              <option value="तेल (kg)">तेल (kg) - Cooking Oil</option>
+                              <option value="मीठ (kg)">मीठ (kg) - Salt</option>
+                              <option value="गूळ / साखर (kg)">गूळ / साखर (kg) - Sugar / Jaggery</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "प्रमाण (kg) *" : "Quantity (kg) *"}
+                            </label>
+                            <input
+                              type="number"
+                              step="0.001"
+                              placeholder="प्रमाण (kg)"
+                              value={damagedQty}
+                              onChange={(e) => setDamagedQty(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "दिनांक *" : "Date *"}
+                            </label>
+                            <input
+                              type="date"
+                              value={damagedDate}
+                              onChange={(e) => setDamagedDate(e.target.value)}
+                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-bold text-slate-600 block mb-1">
+                              {lang === "mr" ? "कारण" : "Reason / Remarks"}
+                            </label>
+                            <textarea
+                              rows={3}
+                              placeholder={lang === "mr" ? "कारण प्रविष्ट करा..." : "Enter reason..."}
+                              value={damagedReason}
+                              onChange={(e) => setDamagedReason(e.target.value)}
+                              className="w-full p-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 resize-none"
+                            />
+                          </div>
+                          <button
+                            onClick={handleSaveDamagedStock}
+                            disabled={saving}
+                            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                            {lang === "mr" ? "Save (जतन करा)" : "Save Record"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Right Column: Recent Entries Table */}
+                      <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <h3 className="font-bold text-base text-slate-800">
+                          {lang === "mr" ? "अलीकडील खराब साठा नोंदी" : "Recent Damaged Stock Logs"}
+                        </h3>
+                        <div className="w-full overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold">
+                                <th className="p-2.5">{lang === "mr" ? "दिनांक" : "Date"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "साहित्य" : "Material"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "प्रमाण" : "Quantity"}</th>
+                                <th className="p-2.5">{lang === "mr" ? "कारण" : "Reason"}</th>
+                                <th className="p-2.5 text-right">{lang === "mr" ? "कृती" : "Action"}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {damagedRecords.length === 0 ? (
+                                <tr>
+                                  <td colSpan={5} className="p-6 text-center text-slate-400 font-medium">
+                                    {lang === "mr" ? "कोणतीही खराब साठा नोंद उपलब्ध नाही." : "No damaged stock records found."}
+                                  </td>
+                                </tr>
+                              ) : (
+                                damagedRecords.map((r) => (
+                                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                                    <td className="p-2.5 font-medium">{r.date}</td>
+                                    <td className="p-2.5 font-bold text-slate-800">{r.item}</td>
+                                    <td className="p-2.5 font-bold text-rose-600">-{r.qty} kg</td>
+                                    <td className="p-2.5 text-slate-600">{r.reason || "-"}</td>
+                                    <td className="p-2.5 text-right">
+                                      <button
+                                        onClick={() => handleDeleteDamagedStock(r.id)}
+                                        title={lang === "mr" ? "हटवा" : "Delete"}
+                                        className="p-1 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                      >
+                                        <Trash2 className="size-4 text-rose-500 hover:text-rose-700" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     </div>
 
@@ -10392,139 +10529,6 @@ function TeacherMDMPage() {
                         </table>
                       </div>
                       </A4DocumentMobileScaleWrapper>
-                    </div>
-
-                    {/* Bottom Cards: Individual Damaged Entry & Recent Damaged Logs */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
-                      {/* Left Column: Form Card */}
-                      <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                        <h3 className="font-bold text-base text-slate-800">
-                          {lang === "mr" ? "खराब साठा नोंदवा (वैयक्तिक नोंद)" : "Report Damaged Stock (Individual Log)"}
-                        </h3>
-                        <div className="space-y-3">
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "साहित्य *" : "Material / Item *"}
-                            </label>
-                            <select
-                              value={damagedItem}
-                              onChange={(e) => setDamagedItem(e.target.value)}
-                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                            >
-                              <option value="">{lang === "mr" ? "साहित्य निवडा" : "Select Material"}</option>
-                              <option value="तांदूळ (kg)">तांदूळ (kg) - Rice</option>
-                              <option value="मूगडाळ (kg)">मूगडाळ (kg) - Moong Dal</option>
-                              <option value="तूरडाळ (kg)">तूरडाळ (kg) - Tur Dal</option>
-                              <option value="मसूरडाळ (kg)">मसूरडाळ (kg) - Masoor Dal</option>
-                              <option value="मटकी (kg)">मटकी (kg) - Moth Beans</option>
-                              <option value="अख्खा मूग (kg)">अख्खा मूग (kg) - Whole Moong</option>
-                              <option value="चवळी (kg)">चवळी (kg) - Cowpea</option>
-                              <option value="हरभरा (kg)">हरभरा (kg) - Chana</option>
-                              <option value="वाटाणा (kg)">वाटाणा (kg) - Peas</option>
-                              <option value="सोयाबीन वडी (kg)">सोयाबीन वडी (kg) - Soyabean Chunks</option>
-                              <option value="जिरे (kg)">जिरे (kg) - Cumin</option>
-                              <option value="मोहरी (kg)">मोहरी (kg) - Mustard</option>
-                              <option value="हळद (kg)">हळद (kg) - Turmeric</option>
-                              <option value="तिखट मसाला (kg)">तिखट मसाला (kg) - Chili Masala</option>
-                              <option value="मीठ (kg)">मीठ (kg) - Salt</option>
-                              <option value="गरम मसाला (kg)">गरम मसाला (kg) - Garam Masala</option>
-                              <option value="तेल (kg)">तेल (kg) - Cooking Oil</option>
-                              <option value="गूळ / साखर (kg)">गूळ / साखर (kg) - Sugar / Jaggery</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "प्रमाण (kg) *" : "Quantity (kg) *"}
-                            </label>
-                            <input
-                              type="number"
-                              step="0.001"
-                              placeholder="प्रमाण (kg)"
-                              value={damagedQty}
-                              onChange={(e) => setDamagedQty(e.target.value)}
-                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "दिनांक *" : "Date *"}
-                            </label>
-                            <input
-                              type="date"
-                              value={damagedDate}
-                              onChange={(e) => setDamagedDate(e.target.value)}
-                              className="w-full h-10 px-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">
-                              {lang === "mr" ? "कारण" : "Reason / Remarks"}
-                            </label>
-                            <textarea
-                              rows={3}
-                              placeholder={lang === "mr" ? "कारण प्रविष्ट करा..." : "Enter reason..."}
-                              value={damagedReason}
-                              onChange={(e) => setDamagedReason(e.target.value)}
-                              className="w-full p-3 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 resize-none"
-                            />
-                          </div>
-                          <button
-                            onClick={handleSaveDamagedStock}
-                            disabled={saving}
-                            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-                          >
-                            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                            {lang === "mr" ? "Save (जतन करा)" : "Save Record"}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Right Column: Recent Entries Table */}
-                      <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                        <h3 className="font-bold text-base text-slate-800">
-                          {lang === "mr" ? "अलीकडील खराब साठा नोंदी" : "Recent Damaged Stock Logs"}
-                        </h3>
-                        <div className="w-full overflow-x-auto">
-                          <table className="w-full text-left text-xs border-collapse">
-                            <thead>
-                              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-bold">
-                                <th className="p-2.5">{lang === "mr" ? "दिनांक" : "Date"}</th>
-                                <th className="p-2.5">{lang === "mr" ? "साहित्य" : "Material"}</th>
-                                <th className="p-2.5">{lang === "mr" ? "प्रमाण" : "Quantity"}</th>
-                                <th className="p-2.5">{lang === "mr" ? "कारण" : "Reason"}</th>
-                                <th className="p-2.5 text-right">{lang === "mr" ? "कृती" : "Action"}</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {damagedRecords.length === 0 ? (
-                                <tr>
-                                  <td colSpan={5} className="p-6 text-center text-slate-400 font-medium">
-                                    {lang === "mr" ? "कोणतीही खराब साठा नोंद उपलब्ध नाही." : "No damaged stock records found."}
-                                  </td>
-                                </tr>
-                              ) : (
-                                damagedRecords.map((r) => (
-                                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
-                                    <td className="p-2.5 font-medium">{r.date}</td>
-                                    <td className="p-2.5 font-bold text-slate-800">{r.item}</td>
-                                    <td className="p-2.5 font-bold text-rose-600">-{r.qty} kg</td>
-                                    <td className="p-2.5 text-slate-600">{r.reason || "-"}</td>
-                                    <td className="p-2.5 text-right">
-                                      <button
-                                        onClick={() => handleDeleteDamagedStock(r.id)}
-                                        title={lang === "mr" ? "हटवा" : "Delete"}
-                                        className="p-1 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                      >
-                                        <Trash2 className="size-4 text-rose-500 hover:text-rose-700" />
-                                      </button>
-                                    </td>
-                                  </tr>
-                                ))
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 )}
