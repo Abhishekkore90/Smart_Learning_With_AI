@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { uploadBlobToBunny } from "@/lib/bunnyStorage";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { getOptimalCanvasScale } from "@/utils/fastPdfHelper";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -1839,7 +1840,7 @@ function TeacherMeetingPage() {
       const { jsPDF } = await import("jspdf");
 
       const canvas = await html2canvas(clone, {
-        scale: 2,
+        scale: getOptimalCanvasScale(1.5),
         useCORS: true,
         logging: false,
         backgroundColor: "#fdfcf7",
@@ -2131,7 +2132,7 @@ function TeacherMeetingPage() {
       await new Promise((resolve) => setTimeout(resolve, 150));
 
       const canvas = await html2canvas(clone, {
-        scale: 2,
+        scale: getOptimalCanvasScale(1.5),
         useCORS: true,
         logging: false,
         backgroundColor: "#ffffff",

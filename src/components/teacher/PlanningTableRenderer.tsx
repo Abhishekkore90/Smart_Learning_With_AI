@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { getOptimalCanvasScale } from "@/utils/fastPdfHelper";
 import {
   PlanningDocumentRecord,
   PlanningCategory,
@@ -2898,7 +2899,7 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
         await new Promise((resolve) => setTimeout(resolve, 30));
 
         const pageCanvas = await html2canvas(pageDiv, {
-          scale: 1.75,
+          scale: getOptimalCanvasScale(1.5),
           useCORS: true,
           logging: false,
           backgroundColor: "#ffffff",
@@ -3995,7 +3996,7 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
             const canvasHeight = Math.ceil(pageDiv.getBoundingClientRect().height || pageDiv.offsetHeight || 1350);
 
             const c = await html2canvas(pageDiv, {
-              scale: 1.75,
+              scale: getOptimalCanvasScale(1.5),
               useCORS: false,
               logging: false,
               backgroundColor: "#ffffff",

@@ -43,6 +43,7 @@ import {
   attachHomeworkHeaderLinksToPdf,
 } from "@/utils/homeworkDocHelper";
 import { getUnifiedSchoolProfile, saveUnifiedSchoolProfile, saveUnifiedSchoolProfileToFirestore } from "@/utils/schoolProfileHelper";
+import { getOptimalCanvasScale, tryGenerateServerPdfBlob, triggerPdfBlobDownload } from "@/utils/fastPdfHelper";
 import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 
@@ -2508,9 +2509,9 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         ? standardA4HeightPx
         : Math.max(clone.offsetHeight, clone.scrollHeight, captureContainer.scrollHeight, standardA4HeightPx);
 
-      // 6. Capture with high-DPI desktop scale
+      // 6. Capture with optimal scale for fast mobile & crisp desktop rendering
       const canvas = await html2canvas(clone, {
-        scale: 2,
+        scale: getOptimalCanvasScale(1.6),
         useCORS: true,
         allowTaint: true,
         logging: false,
@@ -2595,6 +2596,23 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         }
       }
 
+      const cleanTitle =
+        documentType === "homework"
+          ? formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate, homeworkCategory)
+          : `${(paperTitle || "question_paper").replace(/[/\\?%*:|"<>]/g, "_")}.pdf`;
+
+      // Option B: Fast server-side Chromium PDF when configured (links in <a> tags are natively clickable!)
+      const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
+        filename: cleanTitle,
+        landscape: false,
+        pageBreakPerElement: vmlPages.length > 0,
+      });
+      if (serverBlob) {
+        await triggerPdfBlobDownload(serverBlob, cleanTitle);
+        toast.success("PDF यशस्वीरित्या डाउनलोड झाली!");
+        return;
+      }
+
       let pdf: jsPDF | null = null;
       for (let i = 0; i < pageElements.length; i++) {
         const pageEl = pageElements[i];
@@ -2606,11 +2624,6 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         if (documentType === "homework") {
           attachHomeworkHeaderLinksToPdf(pdf, pageElements[0], 1);
         }
-
-        const cleanTitle =
-          documentType === "homework"
-            ? formatHomeworkFileName(homeworkClass || paperTitle, homeworkDate, homeworkCategory)
-            : `${(paperTitle || "question_paper").replace(/[/\\?%*:|"<>]/g, "_")}.pdf`;
 
         // Support Android WebView native download bridge if present, fallback to standard pdf.save
         const win = window as any;

@@ -4,6 +4,7 @@ import { doc, getDoc, collection, getDocs, query, where } from "firebase/firesto
 import { Download, ArrowLeft, Loader2, AlertCircle, Copy, FileText, User } from "lucide-react";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { getOptimalCanvasScale } from "@/utils/fastPdfHelper";
 import "./result.css";
 
 import { matchStudentClassAndMedium, fetchStudentsForClass, hasStudentFilledData } from "./firestoreMarksHelper";
@@ -1085,7 +1086,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
         );
 
         const canvas = await html2canvas(clone, {
-          scale: 3.0,
+          scale: getOptimalCanvasScale(1.6),
           useCORS: true,
           allowTaint: true,
           logging: false,
@@ -1104,7 +1105,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
           sandbox.parentNode.removeChild(sandbox);
         }
 
-        const imgData = canvas.toDataURL("image/png");
+        const imgData = canvas.toDataURL("image/jpeg", 0.9);
 
         if (i > 0) {
           pdf.addPage("a4", orientation);

@@ -4,6 +4,7 @@ import { doc, getDoc, collection, getDocs, query, where } from "firebase/firesto
 import { Download, ArrowLeft, Loader2, AlertCircle, FileText, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { getOptimalCanvasScale } from "@/utils/fastPdfHelper";
 import { getDefaultSubjectsForClass, deduplicateAndNormalizeSubjects } from "@/data/cceSubjects";
 import { getTeacherId, matchStudentTeacherClassAndMedium } from "../lib/teacherIsolationHelper";
 import { fetchStudentsForClass, hasStudentFilledData, normalizeClassKey } from "./firestoreMarksHelper";
@@ -1215,7 +1216,7 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
         );
 
         const canvas = await html2canvas(clone, {
-          scale: 3.0,
+          scale: getOptimalCanvasScale(1.6),
           useCORS: true,
           allowTaint: true,
           logging: false,
@@ -1234,7 +1235,7 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
           sandbox.parentNode.removeChild(sandbox);
         }
 
-        const imgData = canvas.toDataURL("image/png");
+        const imgData = canvas.toDataURL("image/jpeg", 0.9);
 
         if (isLegal) {
           if (!pdf) {
@@ -1242,7 +1243,7 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
           } else {
             pdf.addPage("legal", "landscape");
           }
-          pdf.addImage(imgData, "PNG", 2, 2, 351.6, 211.9, undefined, "FAST");
+          pdf.addImage(imgData, "JPEG", 2, 2, 351.6, 211.9, undefined, "FAST");
         } else if (isLandscape) {
           if (!pdf) {
             pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });

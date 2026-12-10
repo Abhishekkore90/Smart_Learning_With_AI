@@ -190,6 +190,30 @@ if (fs.existsSync(clientPath)) {
 
   // (Zip creation disabled as requested)
 
+  // Copy pdf-server/ (excluding node_modules) into dist folders for Hostinger/VPS deployment
+  const pdfServerSrc = path.resolve(__dirname, 'pdf-server');
+  if (fs.existsSync(pdfServerSrc)) {
+    const copyPdfServer = (destRoot) => {
+      const destPdfDir = path.join(destRoot, 'pdf-server');
+      if (!fs.existsSync(destPdfDir)) {
+        fs.mkdirSync(destPdfDir, { recursive: true });
+      }
+      fs.readdirSync(pdfServerSrc).forEach((entry) => {
+        if (entry === 'node_modules' || entry === '.git') return;
+        copyRecursiveSync(path.join(pdfServerSrc, entry), path.join(destPdfDir, entry));
+      });
+    };
+    copyPdfServer(distPath);
+    if (rootDistExists) {
+      try {
+        copyPdfServer(rootDistPath);
+      } catch (e) {
+        console.warn('Post-build: Failed to copy pdf-server to root dist:', e.message);
+      }
+    }
+    console.log('Post-build: Copied pdf-server/ into dist folders');
+  }
+
   console.log('Post-build: Success! Subproject dist/ and Root dist/ folders are now vercel-friendly.');
 } else {
   console.log('Post-build: dist/client directory not found, skipping flattening.');

@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { tryGenerateServerPdfBlob } from "@/utils/fastPdfHelper";
 
 export interface ProgressCallback {
   (current: number, total: number, message?: string): void;
@@ -125,6 +126,19 @@ export async function generateHpcPdf(
 
   if (pageElements.length === 0) {
     throw new Error("कोणतेही PDF पृष्ठ सापडले नाही.");
+  }
+
+  // Option B: Fast server-side Chromium PDF when configured (preserves exact .pdf-page HTML)
+  onProgress?.(1, pageElements.length, "सर्व्हरवरून वेगवान PDF तयार होत आहे...");
+  const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
+    filename,
+    landscape: false,
+    pageBreakPerElement: true,
+    extraCss: ".pdf-page { width: 794px !important; min-height: 1123px !important; margin: 0 auto !important; zoom: 1 !important; transform: none !important; }",
+  });
+  if (serverBlob) {
+    onProgress?.(pageElements.length, pageElements.length, "PDF तयार झाली!");
+    return serverBlob;
   }
 
   const targetWidth = 794;

@@ -10,7 +10,7 @@ import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { showToast as toast } from "@/lib/custom-toast";
 import { saveUnifiedSchoolProfile, getUnifiedSchoolProfile } from "@/utils/schoolProfileHelper";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
-import { tryGenerateServerPdfBlob, triggerPdfBlobDownload, getOptimalCanvasScale } from "@/utils/serverPdfHelper";
+import { getOptimalCanvasScale, tryGenerateServerPdfBlob, triggerPdfBlobDownload } from "@/utils/fastPdfHelper";
 
 import { uploadBlobToBunny } from "@/lib/bunnyStorage";
 import {
@@ -556,7 +556,7 @@ function TeacherMDMPage() {
       const monthName = marathiMonthName || "Report";
       const filename = `MDM_Monthly_Report_${monthName}_${reportYear || ""}.pdf`;
 
-      // Fast Path: Server-side Chromium PDF
+      // Option B: Fast server-side Chromium PDF when configured
       const serverBlob = await tryGenerateServerPdfBlob(pages, {
         filename,
         landscape: true,
@@ -590,7 +590,7 @@ function TeacherMDMPage() {
         const exactContentHeight = isBForm ? 1293 : undefined;
 
         const canvas = await html2canvas(pageEl, {
-          scale: 2.2,
+          scale: getOptimalCanvasScale(1.5),
           useCORS: true,
           logging: false,
           backgroundColor: "#ffffff",
@@ -936,7 +936,7 @@ function TeacherMDMPage() {
 
         const pageElements = Array.from(element.querySelectorAll(".annual-page-container")) as HTMLElement[];
         if (pageElements.length > 0) {
-          // Fast Path: Server-side Chromium PDF
+          // Option B: Fast server-side Chromium PDF when configured
           const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
             filename,
             landscape: true,
@@ -960,7 +960,7 @@ function TeacherMDMPage() {
           for (let i = 0; i < pageElements.length; i++) {
             const pageEl = pageElements[i];
             const canvas = await html2canvas(pageEl, {
-              scale: 2.5,
+              scale: getOptimalCanvasScale(1.5),
               useCORS: true,
               logging: false,
               backgroundColor: "#ffffff",
@@ -1021,7 +1021,7 @@ function TeacherMDMPage() {
 
 
         const canvas = await html2canvas(element, {
-          scale: 2.5,
+          scale: getOptimalCanvasScale(1.5),
           useCORS: true,
           logging: false,
           backgroundColor: "#ffffff",
@@ -1531,7 +1531,7 @@ function TeacherMDMPage() {
         filename: "MDM_Quantity_Report.pdf",
         image: { type: "jpeg" as const, quality: 0.98 },
         html2canvas: {
-          scale: 2,
+          scale: getOptimalCanvasScale(1.5),
           useCORS: true,
           logging: false,
           onclone: (clonedDoc: any) => {
@@ -1591,7 +1591,7 @@ function TeacherMDMPage() {
         filename: "MDM_Menu_Report.pdf",
         image: { type: "jpeg" as const, quality: 0.98 },
         html2canvas: {
-          scale: 2,
+          scale: getOptimalCanvasScale(1.5),
           useCORS: true,
           logging: false,
           onclone: (clonedDoc: any) => {
@@ -1651,7 +1651,7 @@ function TeacherMDMPage() {
         filename: "MDM_Incoming_Report.pdf",
         image: { type: "jpeg" as const, quality: 0.98 },
         html2canvas: {
-          scale: 2,
+          scale: getOptimalCanvasScale(1.5),
           useCORS: true,
           logging: false,
           onclone: (clonedDoc: any) => {
@@ -1882,7 +1882,7 @@ function TeacherMDMPage() {
         pageEl.style.overflow = "hidden";
 
         const canvas = await html2canvas(pageEl, {
-          scale: 2.5,
+          scale: getOptimalCanvasScale(1.5),
           useCORS: true,
           logging: false,
           backgroundColor: "#ffffff",
@@ -2198,7 +2198,7 @@ function TeacherMDMPage() {
 
 
       const canvas = await html2canvas(element, {
-        scale: 2,
+        scale: getOptimalCanvasScale(1.5),
         useCORS: true,
         logging: false,
         backgroundColor: "#ffffff",
@@ -2301,7 +2301,7 @@ function TeacherMDMPage() {
 
 
       const canvas = await html2canvas(element, {
-        scale: 2,
+        scale: getOptimalCanvasScale(1.5),
         useCORS: true,
         logging: false,
         backgroundColor: "#ffffff",
@@ -3857,7 +3857,7 @@ function TeacherMDMPage() {
 
 
       const canvas = await html2canvas(element, {
-        scale: 2,
+        scale: getOptimalCanvasScale(1.5),
         useCORS: true,
         logging: false,
         backgroundColor: "#ffffff",
