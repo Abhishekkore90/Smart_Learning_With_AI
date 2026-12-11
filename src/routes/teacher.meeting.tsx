@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { uploadBlobToBunny } from "@/lib/bunnyStorage";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
-import { getOptimalCanvasScale } from "@/utils/fastPdfHelper";
+import { getOptimalCanvasScale, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -1835,6 +1835,21 @@ function TeacherMeetingPage() {
       let capturedBounds: ElementBound[] = [];
       let capturedRootHeight = 0;
 
+      const pdfCommNameFast = selectedPastMeeting?.committeeName || selectedCommittee?.name || "समिती";
+      const pdfMonthNameFast = getResolvedMonthName(selectedPastMeeting, selectedMonth, selectedPastMeeting?.date);
+      const safeCommNameFast = pdfCommNameFast.replace(/[/\\?%*:|"<>]/g, "_");
+      const fastReportFilename = `${safeCommNameFast}_इतिवृत्त_${pdfMonthNameFast ? `माहे_${pdfMonthNameFast}` : "नोंदवही"}.pdf`;
+      if (
+        await tryDownloadServerPdf(clone, {
+          filename: fastReportFilename,
+          landscape: false,
+          marginMm: 10,
+        })
+      ) {
+        toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
+        return;
+      }
+
       // 9. Capture high-resolution raster image of the desktop-rendered register
       const { default: html2canvas } = await import("html2canvas-pro");
       const { jsPDF } = await import("jspdf");
@@ -2130,6 +2145,18 @@ function TeacherMeetingPage() {
 
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       await new Promise((resolve) => setTimeout(resolve, 150));
+
+      const fastInvFilename = `${currentCommName}_सभा_निमंत्रण.pdf`;
+      if (
+        await tryDownloadServerPdf(clone, {
+          filename: fastInvFilename,
+          landscape: false,
+          marginMm: 0,
+        })
+      ) {
+        toast.success("निमंत्रण पत्र PDF डाऊनलोड झाली! मोबाईल स्टोरेजमध्ये सेव्ह झाली.");
+        return;
+      }
 
       const canvas = await html2canvas(clone, {
         scale: getOptimalCanvasScale(1.5),

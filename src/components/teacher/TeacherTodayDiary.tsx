@@ -4,6 +4,7 @@ import { doc, getDoc, collection, getDocs, writeBatch, setDoc } from "firebase/f
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import { 
   Calendar as CalendarIcon, 
   BookOpen, 
@@ -1862,6 +1863,19 @@ export const TeacherTodayDiary: React.FC<Props> = ({
         selectedClass || todayDiary.className || activeProfile.className,
         activeDate || todayDiary.displayDate
       )}.pdf`;
+
+      if (
+        await tryDownloadServerPdf(container, {
+          filename: fileName,
+          landscape: false,
+          marginMm: 0,
+        })
+      ) {
+        if (document.body.contains(wrapper)) document.body.removeChild(wrapper);
+        toast.dismiss(toastId);
+        toast.success("✅ फाईल यशस्वीरित्या डाऊनलोड झाली!");
+        return;
+      }
 
       const pdfOptions = {
         margin: [0, 0, 0, 0],

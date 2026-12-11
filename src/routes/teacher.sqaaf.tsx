@@ -12,6 +12,7 @@ import { db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { getUnifiedSchoolProfile, saveUnifiedSchoolProfile } from "@/utils/schoolProfileHelper";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryGenerateServerPdfBlob, tryDownloadServerPdf, triggerPdfBlobDownload } from "@/utils/fastPdfHelper";
 // Helper function to extract public Google Drive photos from single file links and folder links
 async function fetchGoogleDriveImages(url: string): Promise<{ src: string }[]> {
   try {
@@ -6264,6 +6265,18 @@ function TeacherSqaafPage() {
     container.style.backgroundColor = "white";
     document.body.appendChild(container);
 
+    const manualFilename = `SQAAF_Summary_Manual_${new Date().toISOString().slice(0, 10)}.pdf`;
+    if (
+      await tryDownloadServerPdf(container, {
+        filename: manualFilename,
+        landscape: false,
+        marginMm: 10,
+      })
+    ) {
+      document.body.removeChild(container);
+      return;
+    }
+
     const html2pdf = (await import("html2pdf.js")).default;
     const worker = html2pdf().set({
       margin: [10, 10, 10, 10],
@@ -8269,6 +8282,25 @@ function TeacherSqaafPage() {
               }));
             }
 
+            const summaryFilename = `SQAAF_Summary_${(schoolName || "School").replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`;
+            const serverSummaryBlob = await tryGenerateServerPdfBlob(renderContainer, {
+              filename: summaryFilename,
+              landscape: true,
+              marginMm: 2,
+            });
+            if (serverSummaryBlob) {
+              if (action === "download") {
+                await triggerPdfBlobDownload(serverSummaryBlob, summaryFilename);
+                if (toastId) toast.dismiss(toastId);
+                toast.success(pdfLang === "mr" ? "PDF डाउनलोड झाली!" : "PDF downloaded!");
+              } else {
+                const blobUrl = URL.createObjectURL(serverSummaryBlob);
+                setPreviewPdfUrl(blobUrl);
+                if (toastId) toast.dismiss(toastId);
+              }
+              return;
+            }
+
             const canvas = await html2canvas(renderContainer, {
               scale: 1.6,
               useCORS: true,
@@ -8464,6 +8496,17 @@ function TeacherSqaafPage() {
     `;
 
     printContainer.innerHTML = html;
+
+    const certFilename = `SQAAF_Certificate_${schoolName.replace(/\s+/g, "_") || "School"}.pdf`;
+    if (
+      await tryDownloadServerPdf(printContainer, {
+        filename: certFilename,
+        landscape: false,
+        marginMm: 0,
+      })
+    ) {
+      return;
+    }
 
     const html2pdf = (await import("html2pdf.js")).default;
     const pdfOptions = {

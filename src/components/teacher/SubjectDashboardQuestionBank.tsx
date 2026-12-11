@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useCallback } from "react";
 import * as XLSX from "xlsx";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import {
   Upload,
   Download,
@@ -353,6 +354,20 @@ export default function SubjectDashboardQuestionBank({
       container.style.left = "-9999px";
       container.style.width = "1200px";
       document.body.appendChild(container);
+
+      const dashQbFilename = `प्रश्नपेढी_${metadata.subject}_${metadata.std}.pdf`;
+      if (
+        await tryDownloadServerPdf(container, {
+          filename: dashQbFilename,
+          landscape: true,
+          marginMm: 5,
+        })
+      ) {
+        document.body.removeChild(container);
+        setIsExportingPdf(false);
+        toast.success("🎉 प्रश्नपेढी PDF यशस्वीरित्या डाउनलोड झाली!");
+        return;
+      }
 
       const html2pdfModule = await import("html2pdf.js");
       const html2pdf = html2pdfModule.default || html2pdfModule;

@@ -7,6 +7,7 @@ import { getTeacherId } from "@/lib/teacherIsolationHelper";
 import { DEFAULT_MARATHI_SUBJECTS_MAP, getDefaultSubjectsForClass, deduplicateAndNormalizeSubjects } from "@/data/cceSubjects";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 
 // Default Class Definitions
 const INITIAL_CLASSES = [
@@ -583,6 +584,19 @@ export default function GradeWise({ initialClass, initialYear, initialTerm, onBa
       tempContainer.style.zIndex = "-9999";
       tempContainer.appendChild(clone);
       document.body.appendChild(tempContainer);
+
+      if (
+        await tryDownloadServerPdf(clone, {
+          filename: `श्रेणीनिहाय_निकाल_संकलन_प्रपत्र_${academicYear}.pdf`,
+          landscape: true,
+          marginMm: 4,
+        })
+      ) {
+        document.body.removeChild(tempContainer);
+        toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
+        setDownloading(false);
+        return;
+      }
 
       const canvas = await html2canvas(clone, {
         scale: 3,

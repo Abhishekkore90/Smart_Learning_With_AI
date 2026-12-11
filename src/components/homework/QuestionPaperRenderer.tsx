@@ -22,6 +22,7 @@ import { QUESTION_PAPER_PRESETS } from "@/data/questionPaperPresets";
 import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 import { addHomeworkFooterLinksToPdf } from "@/utils/homeworkDocHelper";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 
 interface QuestionPaperRendererProps {
   initialData?: QuestionPaperData;
@@ -89,6 +90,17 @@ export function QuestionPaperRenderer({
       setIsExporting(true);
       toast.info("प्रश्नपत्रिका PDF तयार होत आहे...");
       const element = paperContainerRef.current;
+      if (
+        await tryDownloadServerPdf(element, {
+          filename: `${paperData.subject}_${paperData.standard}_चाचणी.pdf`,
+          landscape: false,
+          marginMm: 0,
+        })
+      ) {
+        toast.success("प्रश्नपत्रिका PDF डाऊनलोड झाली!");
+        return;
+      }
+
       const canvas = await html2canvas(element, {
         scale: 2,
         useCORS: true,

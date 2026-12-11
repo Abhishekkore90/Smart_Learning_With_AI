@@ -188,3 +188,17 @@ export async function tryGenerateServerPdfBlob(
     return null;
   }
 }
+
+/**
+ * Convenience wrapper for Option B: attempts server-side Chromium PDF generation and
+ * immediately triggers download if successful. Returns `true` if handled, `false` to fall back.
+ */
+export async function tryDownloadServerPdf(
+  elements: HTMLElement | HTMLElement[],
+  options: ServerPdfOptions & { filename: string }
+): Promise<boolean> {
+  const blob = await tryGenerateServerPdfBlob(elements, options);
+  if (!blob) return false;
+  await triggerPdfBlobDownload(blob, options.filename);
+  return true;
+}

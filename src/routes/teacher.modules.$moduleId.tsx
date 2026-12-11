@@ -5,6 +5,7 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryGenerateServerPdfBlob, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Calendar,
@@ -2262,6 +2263,15 @@ function DailyAssemblyContent() {
     };
 
     try {
+      const serverBlob = await tryGenerateServerPdfBlob(tempDiv, {
+        filename: fileName,
+        landscape: false,
+        marginMm: 10,
+      });
+      if (serverBlob) {
+        return { pdfBlob: serverBlob, fileName };
+      }
+
       const pdfBlob = await html2pdfFn().set(opt).from(tempDiv).outputPdf("blob");
       return { pdfBlob, fileName };
     } finally {
@@ -4142,6 +4152,18 @@ function AnnualMonthlyPlanningEditor({
 
       // Allow browser to fully lay out the cloned element before capturing
       await new Promise((resolve) => setTimeout(resolve, 400));
+
+      const planningFilename = `${planType === "annual" ? "Annual" : "Monthly"}_Planning_${selectedClass}_${selectedMedium?.replace(" ", "_")}.pdf`;
+      if (
+        await tryDownloadServerPdf(clone, {
+          filename: planningFilename,
+          landscape: false,
+          marginMm: 0,
+        })
+      ) {
+        toast.success('PDF Downloaded Successfully!');
+        return;
+      }
 
       const opt = {
         margin: 0,

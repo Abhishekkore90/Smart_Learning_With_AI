@@ -48,7 +48,7 @@ import { toast } from "sonner";
 import { getDefaultSubjectsForClass } from "@/data/cceSubjects";
 import { uploadFileWithProgress, deleteUploadedFile } from "@/lib/upload";
 import { extractTextFromFile } from "@/lib/contentExtractor";
-import { subscribeToHomework } from "@/services/homeworkService";
+import { subscribeToHomework, refreshHomework } from "@/services/homeworkService";
 import type { HomeworkItem, DailyHomeworkVariables, HomeworkCategory } from "@/types/documentEditor";
 import type { QuestionPaperData } from "@/types/questionPaper";
 import { QUESTION_PAPER_PRESETS } from "@/data/questionPaperPresets";
@@ -459,6 +459,8 @@ function AdminHomeworkPage() {
         uploadedBy: "admin",
       });
 
+      await refreshHomework();
+
       toast.success(
         isVacation
           ? `${categoryLabel} यशस्वीरित्या प्रकाशित झाला!`
@@ -515,6 +517,7 @@ function AdminHomeworkPage() {
       }
 
       await purgeDocumentAndAllEdits("homework", id);
+      await refreshHomework();
       toast.success("गृहपाठ डेटाबेसमधून यशस्वीरीत्या हटवला गेला.");
     } catch (err: any) {
       toast.error("हटवताना त्रुटी आली: " + err.message);

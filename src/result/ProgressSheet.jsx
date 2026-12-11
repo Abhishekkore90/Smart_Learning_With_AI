@@ -4,7 +4,7 @@ import { doc, getDoc, collection, getDocs, query, where } from "firebase/firesto
 import { Download, ArrowLeft, Loader2, AlertCircle, Copy, FileText, User } from "lucide-react";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
-import { getOptimalCanvasScale } from "@/utils/fastPdfHelper";
+import { getOptimalCanvasScale, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import "./result.css";
 
 import { matchStudentClassAndMedium, fetchStudentsForClass, hasStudentFilledData } from "./firestoreMarksHelper";
@@ -976,6 +976,18 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
 
       const isPortrait = layoutMode === "portrait";
       const orientation = isPortrait ? "portrait" : "landscape";
+
+      if (
+        await tryDownloadServerPdf(pageElements, {
+          filename: `प्रगती_पत्रक_${layoutMode}_${selectedClass}_${academicYear}.pdf`,
+          landscape: !isPortrait,
+          pageBreakPerElement: true,
+        })
+      ) {
+        setDownloadProgress({ current: pageElements.length, total: pageElements.length });
+        toast.success(`प्रगती पत्रक PDF यशस्वीरित्या डाऊनलोड झाली! (एकूण ${pageElements.length} पाने)`);
+        return;
+      }
       const pdfWidth = isPortrait ? 210 : 297;
       const pdfHeight = isPortrait ? 297 : 210;
 

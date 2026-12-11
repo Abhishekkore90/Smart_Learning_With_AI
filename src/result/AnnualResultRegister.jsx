@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { ArrowLeft, Loader2, RefreshCw, Download } from "lucide-react";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import { db } from "@/lib/firebase";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { getTeacherId } from "@/lib/teacherIsolationHelper";
@@ -598,6 +599,18 @@ export default function AnnualResultRegister({ initialClass, initialYear, initia
       tempContainer.style.zIndex = "-9999";
       tempContainer.appendChild(clone);
       document.body.appendChild(tempContainer);
+
+      if (
+        await tryDownloadServerPdf(clone, {
+          filename: `वार्षिक_निकाल_पत्रक_${selectedClass}_${academicYear}.pdf`,
+          landscape: true,
+          marginMm: 4,
+        })
+      ) {
+        document.body.removeChild(tempContainer);
+        toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
+        return;
+      }
 
       const canvas = await html2canvas(clone, {
         scale: 3,

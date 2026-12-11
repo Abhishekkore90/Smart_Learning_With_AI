@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { showToast as toast } from "@/lib/custom-toast";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 
 interface TeacherStatisticsEditorProps {
   data: any;
@@ -180,6 +181,18 @@ export function TeacherStatisticsEditor({
       }
       if (typeof html2pdfFn !== "function") {
         throw new Error("html2pdf library is not loaded properly.");
+      }
+
+      const portfolioFilename = `Teacher_Portfolio_${mergedData.teacherName.replace(/\s+/g, "_") || "Workbook"}.pdf`;
+      if (
+        await tryDownloadServerPdf(element, {
+          filename: portfolioFilename,
+          landscape: false,
+          marginMm: 0,
+        })
+      ) {
+        toast.success("PDF यशस्वीरित्या डाउनलोड झाली!");
+        return;
       }
 
       const opt = {

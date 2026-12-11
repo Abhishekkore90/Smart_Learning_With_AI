@@ -1,19 +1,62 @@
 import { db } from "@/lib/firebase";
 import {
   collection,
-  query,
-  orderBy,
   getDocs,
-  limit,
   Unsubscribe,
 } from "firebase/firestore";
 import type { HomeworkItem } from "@/types/documentEditor";
 
 let cachedHomework: { items: HomeworkItem[]; ts: number } | null = null;
 const HOMEWORK_CACHE_TTL_MS = 2 * 60 * 1000;
+const activeListeners = new Set<{
+  callback: (items: HomeworkItem[]) => void;
+  onError?: (error: any) => void;
+}>();
 
 export function invalidateHomeworkCache(): void {
   cachedHomework = null;
+}
+
+async function fetchAndBroadcastHomework(): Promise<HomeworkItem[]> {
+  let adminItems: HomeworkItem[] = [];
+  let legacyItems: HomeworkItem[] = [];
+
+  try {
+    const adminSnap = await getDocs(collection(db, "admin_homework"));
+    adminItems = adminSnap.docs.map((docSnap) =>
+      normalizeHomeworkItem(docSnap.data(), docSnap.id)
+    );
+  } catch (err) {
+    console.warn("admin_homework fetch warning:", err);
+    activeListeners.forEach((l) => l.onError?.(err));
+  }
+
+  try {
+    const legacySnap = await getDocs(collection(db, "homework"));
+    legacyItems = legacySnap.docs.map((docSnap) =>
+      normalizeHomeworkItem(docSnap.data(), docSnap.id)
+    );
+  } catch {
+    // Ignore legacy collection errors
+  }
+
+  const map = new Map<string, HomeworkItem>();
+  legacyItems.forEach((item) => map.set(item.id, item));
+  adminItems.forEach((item) => map.set(item.id, item));
+  const combined = Array.from(map.values()).sort((a, b) => {
+    const dateA = a.homeworkDate || a.uploadedAt;
+    const dateB = b.homeworkDate || b.uploadedAt;
+    return dateB.localeCompare(dateA);
+  });
+
+  cachedHomework = { items: combined, ts: Date.now() };
+  activeListeners.forEach((l) => l.callback(combined));
+  return combined;
+}
+
+export async function refreshHomework(): Promise<HomeworkItem[]> {
+  invalidateHomeworkCache();
+  return fetchAndBroadcastHomework();
 }
 
 /**
@@ -72,79 +115,17 @@ export function subscribeToHomework(
   callback: (items: HomeworkItem[]) => void,
   onError?: (error: any) => void
 ): Unsubscribe {
-  let adminItems: HomeworkItem[] = [];
-  let legacyItems: HomeworkItem[] = [];
+  const listener = { callback, onError };
+  activeListeners.add(listener);
 
-  const mergeAndNotify = () => {
-    const map = new Map<string, HomeworkItem>();
-    // Legacy items first
-    for (const item of legacyItems) {
-      map.set(item.id, item);
-    }
-    // Admin items override legacy
-    for (const item of adminItems) {
-      map.set(item.id, item);
-    }
-    const combined = Array.from(map.values()).sort((a, b) => {
-      const dateA = a.homeworkDate || a.uploadedAt;
-      const dateB = b.homeworkDate || b.uploadedAt;
-      return dateB.localeCompare(dateA);
-    });
-    callback(combined);
-  };
-
-  let cancelled = false;
   const now = Date.now();
   if (cachedHomework && now - cachedHomework.ts < HOMEWORK_CACHE_TTL_MS) {
     callback(cachedHomework.items);
-    return () => {
-      cancelled = true;
-    };
+  } else {
+    fetchAndBroadcastHomework();
   }
 
-  const loadOnce = async () => {
-    try {
-      const qAdmin = query(collection(db, "admin_homework"), orderBy("uploadedAt", "desc"), limit(300));
-      let adminSnap;
-      try {
-        adminSnap = await getDocs(qAdmin);
-      } catch {
-        adminSnap = await getDocs(query(collection(db, "admin_homework"), limit(300)));
-      }
-      adminItems = adminSnap.docs.map((docSnap) =>
-        normalizeHomeworkItem(docSnap.data(), docSnap.id)
-      );
-    } catch (err) {
-      console.warn("admin_homework fetch warning:", err);
-      if (onError) onError(err);
-    }
-
-    try {
-      const legacySnap = await getDocs(query(collection(db, "homework"), limit(100)));
-      legacyItems = legacySnap.docs.map((docSnap) =>
-        normalizeHomeworkItem(docSnap.data(), docSnap.id)
-      );
-    } catch {
-      // Ignore legacy collection errors
-    }
-
-    if (cancelled) return;
-
-    const map = new Map<string, HomeworkItem>();
-    legacyItems.forEach((item) => map.set(item.id, item));
-    adminItems.forEach((item) => map.set(item.id, item));
-    const combined = Array.from(map.values()).sort((a, b) => {
-      const dateA = a.homeworkDate || a.uploadedAt;
-      const dateB = b.homeworkDate || b.uploadedAt;
-      return dateB.localeCompare(dateA);
-    });
-    cachedHomework = { items: combined, ts: Date.now() };
-    callback(combined);
-  };
-
-  loadOnce();
-
   return () => {
-    cancelled = true;
+    activeListeners.delete(listener);
   };
 }

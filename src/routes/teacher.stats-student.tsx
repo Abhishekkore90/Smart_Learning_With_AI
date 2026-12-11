@@ -16,6 +16,7 @@ import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas-pro";
 import { useLanguage } from "@/hooks/use-language";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 
 export const Route = createFileRoute("/teacher/stats-student")({
   component: StudentPortfolioPage,
@@ -2644,6 +2645,18 @@ function StudentPortfolioPage() {
     setDownloadProgress({ current: 0, total: sheets.length });
 
     try {
+      const sheetArr = Array.from(sheets) as HTMLElement[];
+      if (
+        await tryDownloadServerPdf(sheetArr, {
+          filename: "Vidyarthi_Sanchay_Nond_Patrak.pdf",
+          landscape: false,
+          pageBreakPerElement: true,
+        })
+      ) {
+        setDownloadProgress({ current: sheetArr.length, total: sheetArr.length });
+        return;
+      }
+
       const pdf = new jsPDF({
         orientation: "portrait",
         unit: "mm",

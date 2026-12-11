@@ -78,14 +78,14 @@ export const processRazorpayPayment = async (options: RazorpayPaymentOptions) =>
     name: "Smart Learning With AI",
     description: `${options.moduleTitle} मॉड्यूल अनलॉक`,
     image: "https://cdn-icons-png.flaticon.com/512/2991/2991148.png",
-    handler: function (response: any) {
+    handler: async function (response: any) {
       if (response && response.razorpay_payment_id) {
         const paymentId = String(response.razorpay_payment_id);
         const orderId = response.razorpay_order_id || generatedOrderId || "";
-        // Log every individual Razorpay transaction immutably so overwritten module docs never lose payment history
+        // Log every individual Razorpay transaction immutably before onSuccess redirect
         try {
           const currentUser = auth?.currentUser;
-          setDoc(
+          await setDoc(
             doc(db, "razorpay_transactions", paymentId),
             {
               id: paymentId,
@@ -103,7 +103,7 @@ export const processRazorpayPayment = async (options: RazorpayPaymentOptions) =>
               paidAt: new Date().toISOString(),
             },
             { merge: true }
-          ).catch((e) => console.warn("Could not log razorpay transaction:", e));
+          );
         } catch (logErr) {
           console.warn("Razorpay transaction log skipped:", logErr);
         }

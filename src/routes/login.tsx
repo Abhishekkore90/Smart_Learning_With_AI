@@ -351,6 +351,7 @@ function UnifiedLoginPortal() {
           lastLoginAt: serverTimestamp(),
           loginCount: (userData.loginCount || 0) + 1,
           role: "teacher",
+          provider: "manual",
         }, { merge: true });
       } catch (_e) {
         // Non-critical: don't block login if logging fails

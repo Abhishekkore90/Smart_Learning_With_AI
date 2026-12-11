@@ -4,6 +4,7 @@ import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { useState, useEffect, useRef } from "react";
 import { db } from "@/lib/firebase";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import { collection, query, where, onSnapshot, doc, getDoc, addDoc, deleteDoc, setDoc } from "firebase/firestore";
 import {
   Calendar,
@@ -1091,6 +1092,17 @@ function ClassTimetablePage() {
         } catch (e) {}
       }
       await new Promise((resolve) => setTimeout(resolve, 300));
+
+      if (
+        await tryDownloadServerPdf(clone, {
+          filename: `${selectedClass}_Timetable.pdf`,
+          landscape: true,
+          marginMm: 5,
+        })
+      ) {
+        toast.success("वेळापत्रक PDF यशस्वीरित्या डाऊनलोड झाली!");
+        return;
+      }
 
       // 3. Capture with html2canvas-pro with explicit desktop windowWidth
       let html2canvas: any;

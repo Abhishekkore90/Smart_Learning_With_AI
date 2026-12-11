@@ -129,15 +129,40 @@ export async function generateHpcPdf(
   }
 
   // Option B: Fast server-side Chromium PDF when configured (preserves exact .pdf-page HTML)
-  onProgress?.(1, pageElements.length, "सर्व्हरवरून वेगवान PDF तयार होत आहे...");
-  const serverBlob = await tryGenerateServerPdfBlob(pageElements, {
-    filename,
-    landscape: false,
-    pageBreakPerElement: true,
-    extraCss: ".pdf-page { width: 794px !important; min-height: 1123px !important; margin: 0 auto !important; zoom: 1 !important; transform: none !important; }",
-  });
+  const totalCount = pageElements.length;
+  let simulatedPage = Math.max(1, Math.round(totalCount * 0.05));
+  onProgress?.(simulatedPage, totalCount, "सर्व्हरवरून वेगवान PDF तयार होत आहे...");
+
+  let progressTimer: ReturnType<typeof setInterval> | null = null;
+  if (onProgress) {
+    progressTimer = setInterval(() => {
+      const cap = Math.max(simulatedPage, Math.floor(totalCount * 0.92));
+      if (simulatedPage < cap) {
+        const remaining = cap - simulatedPage;
+        const step = Math.max(1, Math.ceil(remaining * 0.14));
+        simulatedPage = Math.min(cap, simulatedPage + step);
+        onProgress(simulatedPage, totalCount, "सर्व्हरवरून वेगवान PDF तयार होत आहे...");
+      }
+    }, 250);
+  }
+
+  let serverBlob: Blob | null = null;
+  try {
+    serverBlob = await tryGenerateServerPdfBlob(pageElements, {
+      filename,
+      landscape: false,
+      pageBreakPerElement: true,
+      extraCss: ".pdf-page { width: 794px !important; min-height: 1123px !important; margin: 0 auto !important; zoom: 1 !important; transform: none !important; }",
+    });
+  } finally {
+    if (progressTimer) {
+      clearInterval(progressTimer);
+      progressTimer = null;
+    }
+  }
+
   if (serverBlob) {
-    onProgress?.(pageElements.length, pageElements.length, "PDF तयार झाली!");
+    onProgress?.(totalCount, totalCount, "PDF तयार झाली!");
     return serverBlob;
   }
 

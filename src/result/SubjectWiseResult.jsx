@@ -6,6 +6,7 @@ import { getTeacherId } from "../lib/teacherIsolationHelper";
 import { Download, ArrowLeft, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import "./result.css";
 import { printReportContent } from '../utils/printHelper';
 
@@ -1018,6 +1019,20 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
         return;
       }
 
+      const termLabel = selectedTerm === "sem1" ? "प्रथम_सत्र" : "द्वितीय_सत्र";
+      const targetFilename = `अध्ययन_निष्पत्ती_संकलन_तक्ता_${selectedClass}_${academicYear}.pdf`;
+      if (
+        await tryDownloadServerPdf(Array.from(pageElements), {
+          filename: targetFilename,
+          landscape: false,
+          pageBreakPerElement: true,
+          marginMm: 4,
+        })
+      ) {
+        toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
+        return;
+      }
+
       const html2canvas = (await import("html2canvas")).default;
       const { jsPDF } = await import("jspdf");
 
@@ -1114,6 +1129,20 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
       container.style.pointerEvents = "none";
       container.style.display = "block";
       container.classList.add("cce-pdf-generating");
+
+      const termLabel = selectedTerm === "sem1" ? "प्रथम_सत्र" : "द्वितीय_सत्र";
+      const targetFilename = `अध्ययन_निष्पत्ती_संकलन_तक्ता_${selectedClass}_${academicYear}.pdf`;
+      if (
+        await tryDownloadServerPdf(Array.from(pageElements), {
+          filename: targetFilename,
+          landscape: false,
+          pageBreakPerElement: true,
+          marginMm: 4,
+        })
+      ) {
+        toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
+        return;
+      }
 
       const html2canvas = (await import("html2canvas")).default;
       const { jsPDF } = await import("jspdf");
@@ -1449,6 +1478,19 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
         try {
           await document.fonts.ready;
         } catch (e) {}
+      }
+
+      const fastFilename = `अध्ययन_निष्पत्ती_प्रगतीदर्शक_${selectedClass}_${academicYear}.pdf`;
+      if (
+        await tryDownloadServerPdf(Array.from(pageElements), {
+          filename: fastFilename,
+          landscape: false,
+          pageBreakPerElement: true,
+          marginMm: 5,
+        })
+      ) {
+        toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
+        return;
       }
 
       const pdf = new jsPDF({

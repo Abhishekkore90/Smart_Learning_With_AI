@@ -1360,33 +1360,70 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
     if (!updatedSchool) {
       const allTextEls = containerRef.current.querySelectorAll<HTMLElement>("p, td, span, div");
       for (const el of Array.from(allTextEls)) {
+        if (!el.isConnected || el.closest(".qp-school-name-block")) continue;
         const text = el.textContent || "";
-        if (el.children.length === 0 && (text.includes("शाळेचे नाव") || /school\s*name/i.test(text))) {
+        if (
+          (el.children.length === 0 ||
+            ((el.tagName === "TD" || el.tagName === "TH") &&
+              !el.querySelector("table") &&
+              !Array.from(el.children).some((c) => (c.textContent || "").includes("शाळेचे नाव") || /school\s*name/i.test(c.textContent || "")))) &&
+          (text.includes("शाळेचे नाव") || /school\s*name/i.test(text))
+        ) {
           const isEng = /school/i.test(text);
           const labelText = isEng ? "SCHOOL NAME -" : "शाळेचे नाव :";
-          if (cleanSchool) {
-            const clean = cleanSchool.replace(/^(?:शाळेचे\s*नाव|school\s*name)\s*[:\-–—]?\s*/i, "").trim();
-            el.innerHTML = `
-              <div style="display: flex; flex-direction: column; width: 100%; max-width: 100%; overflow: visible; font-size: inherit; line-height: 1.3;">
-                <div class="qp-school-name-block" style="display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; overflow: visible;">
-                  <strong style="white-space: nowrap; color: #0f172a; font-size: inherit; font-weight: 700;">${labelText} </strong>
-                  <span class="qp-school-text" style="font-weight: 700; color: #0f172a; margin-left: 4px; font-size: inherit; white-space: normal; word-break: break-word;">${escapeHtmlStr(clean)}</span>
+          const clean = cleanSchool
+            ? cleanSchool.replace(/^(?:शाळेचे\s*नाव|school\s*name)\s*[:\-–—]?\s*/i, "").trim()
+            : "";
+
+          const headerInnerHtml = clean
+            ? `
+              <div style="display: flex; flex-direction: column; width: 100%; max-width: 100%; overflow: visible; font-size: inherit; line-height: 1.35; padding: 2px 4px; box-sizing: border-box;">
+                <div class="qp-school-name-block" style="display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; overflow: visible; flex-wrap: wrap;">
+                  <strong style="white-space: nowrap; color: #0f172a; font-size: inherit; font-weight: 800;">${labelText} </strong>
+                  <span class="qp-school-text" style="font-weight: 800; color: #0f172a; margin-left: 4px; font-size: inherit; white-space: normal; word-break: break-word;">${escapeHtmlStr(clean)}</span>
                 </div>
-                ${subInfoHtml ? `<div style="display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 2px; font-size: inherit; overflow: visible;">${subInfoHtml}</div>` : ""}
+                ${subInfoHtml ? `<div style="display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 3px; font-size: inherit; overflow: visible;">${subInfoHtml}</div>` : ""}
+              </div>
+            `
+            : `
+              <div style="display: flex; flex-direction: column; width: 100%; overflow: visible; font-size: inherit; line-height: 1.35; padding: 2px 4px; box-sizing: border-box;">
+                <div class="qp-school-name-block" style="display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; overflow: visible;">
+                  <strong style="white-space: nowrap; color: #0f172a; font-size: inherit; font-weight: 800;">${labelText} </strong>....................................................
+                </div>
+                ${subInfoHtml ? `<div style="display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 3px; font-size: inherit; overflow: visible;">${subInfoHtml}</div>` : ""}
               </div>
             `;
+
+          // If this is a multi-column table row (e.g. शाळेचे नाव | केंद्र : | तालुका : | जिल्हा :),
+          // merge the row into one clean full-width cell so empty columns don't remain on the right.
+          const tr = el.closest("tr") as HTMLTableRowElement | null;
+          const rowText = tr ? tr.textContent || "" : "";
+          if (
+            tr &&
+            tr.cells.length >= 2 &&
+            (rowText.includes("केंद्र") || rowText.includes("तालुका") || rowText.includes("जिल्हा") || /center|taluka|dist/i.test(rowText))
+          ) {
+            const tbl = tr.closest("table") as HTMLTableElement | null;
+            if (tbl && tbl.rows.length === 1) {
+              tbl.outerHTML = `<div style="width: 100%; margin: 4px 0 6px 0;">${headerInnerHtml}</div>`;
+            } else {
+              const totalColSpan = Array.from(tr.cells).reduce((sum, c) => sum + (c.colSpan || 1), 0);
+              while (tr.cells.length > 1) {
+                tr.deleteCell(1);
+              }
+              const firstCell = tr.cells[0];
+              firstCell.colSpan = totalColSpan;
+              firstCell.style.width = "100%";
+              firstCell.style.textAlign = "center";
+              firstCell.style.verticalAlign = "middle";
+              firstCell.style.padding = "6px 8px";
+              firstCell.style.border = "none";
+              firstCell.innerHTML = headerInnerHtml;
+            }
           } else {
-            el.innerHTML = `
-              <div style="display: flex; flex-direction: column; width: 100%; overflow: visible; font-size: inherit; line-height: 1.3;">
-                <div class="qp-school-name-block" style="display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; overflow: visible;">
-                  <strong style="white-space: nowrap; color: #0f172a; font-size: inherit; font-weight: 700;">${labelText} </strong>....................................................
-                </div>
-                ${subInfoHtml ? `<div style="display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 2px; font-size: inherit; overflow: visible;">${subInfoHtml}</div>` : ""}
-              </div>
-            `;
+            el.innerHTML = headerInnerHtml;
           }
           updatedSchool = true;
-          break;
         }
       }
     }

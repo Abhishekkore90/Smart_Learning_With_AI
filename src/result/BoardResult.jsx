@@ -4,7 +4,7 @@ import { doc, getDoc, collection, getDocs, query, where } from "firebase/firesto
 import { Download, ArrowLeft, Loader2, AlertCircle, FileText, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
-import { getOptimalCanvasScale } from "@/utils/fastPdfHelper";
+import { getOptimalCanvasScale, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import { getDefaultSubjectsForClass, deduplicateAndNormalizeSubjects } from "@/data/cceSubjects";
 import { getTeacherId, matchStudentTeacherClassAndMedium } from "../lib/teacherIsolationHelper";
 import { fetchStudentsForClass, hasStudentFilledData, normalizeClassKey } from "./firestoreMarksHelper";
@@ -1096,6 +1096,22 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
       }
 
       setDownloadProgress({ current: 0, total: pdfPages.length });
+
+      const termLabelFast = selectedTerm === "sem1" ? "प्रथम_सत्र" : "द्वितीय_सत्र";
+      const anyLandscape = pdfPages.some(
+        (p) => p.classList.contains("pdf-page-landscape") || p.getAttribute("data-orientation") === "landscape"
+      );
+      if (
+        await tryDownloadServerPdf(pdfPages, {
+          filename: `CCE_मूल्यांकन_नोंदवही_${selectedClass}_${termLabelFast}_${academicYear}.pdf`,
+          landscape: anyLandscape,
+          pageBreakPerElement: true,
+        })
+      ) {
+        setDownloadProgress({ current: pdfPages.length, total: pdfPages.length });
+        toast.success("PDF यशस्वीरित्या थेट डाऊनलोड झाली!");
+        return;
+      }
 
       let pdf = null;
 

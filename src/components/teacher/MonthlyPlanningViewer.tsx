@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { ParsedTableCell, isColumnHeaderRow } from "@/lib/tableParser";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import {
   Table as TableIcon,
   Eye,
@@ -570,6 +571,40 @@ const splitGridByMonthBlocks = (grid: ParsedTableCell[][]): MonthBlock[] => {
       const pdfPageHeight = 277; // A4 portrait height (297mm - 20mm margins: 10mm top, 10mm bottom)
 
       const monthEls = Array.from(container.querySelectorAll(".month-card-container")) as HTMLElement[];
+
+      const toDevanagariDigitsFast = (str: string | number): string => {
+        const devanagariDigits = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
+        return String(str).replace(/[0-9]/g, (w) => devanagariDigits[parseInt(w, 10)]);
+      };
+      const devYearFast = toDevanagariDigitsFast("2026-27");
+      const classNameMrFast = formatMarathiClassName(title || fileName || "1st");
+      const subjCandidate = (subjectName || "").trim();
+      const fastSubj = (
+        subjCandidate &&
+        subjCandidate !== "all" &&
+        subjCandidate !== "सर्व विषय" &&
+        !subjCandidate.includes("All Subjects") &&
+        !/^(जून|जुलै|ऑगस्ट|सप्टेंबर|ऑक्टेंबर|नोव्हेंबर|डिसेंबर|जानेवारी|फेब्रुवारी|मार्च|एप्रिल|मे)$/i.test(subjCandidate)
+          ? subjCandidate
+          : ""
+      ).replace(/\s+/g, "_");
+      const fastExportFileName = fastSubj
+        ? `इयत्ता_${classNameMrFast}_${fastSubj}_मासिक_नियोजन_${devYearFast}.pdf`
+        : `इयत्ता_${classNameMrFast}_संपूर्ण_मासिक_नियोजन_${devYearFast}.pdf`;
+
+      if (
+        monthEls.length > 0 &&
+        (await tryDownloadServerPdf(monthEls, {
+          filename: fastExportFileName,
+          landscape: false,
+          pageBreakPerElement: true,
+          marginMm: 10,
+        }))
+      ) {
+        if (container.parentNode) container.parentNode.removeChild(container);
+        toast.success("🎉 महिनानिहाय PDF यशस्वीरित्या डाउनलोड झाली!");
+        return;
+      }
 
       for (let i = 0; i < monthEls.length; i++) {
         const monthEl = monthEls[i];

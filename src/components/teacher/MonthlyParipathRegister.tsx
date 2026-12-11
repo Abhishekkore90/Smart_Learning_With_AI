@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import {
   Printer,
   Download,
@@ -806,6 +807,33 @@ export function MonthlyParipathRegister() {
       // Select each of the 3 page chunk containers
       const chunkEls = element.querySelectorAll(".page-chunk-box");
       if (!chunkEls || chunkEls.length === 0) return;
+
+      // Try fast server-side Chromium PDF first on cloned chunk nodes
+      const serverChunkEls: HTMLElement[] = [];
+      for (let i = 0; i < chunkEls.length; i++) {
+        const clonedChunk = (chunkEls[i] as HTMLElement).cloneNode(true) as HTMLElement;
+        clonedChunk.querySelectorAll(".non-printable").forEach((el: any) => el.remove());
+        clonedChunk.querySelectorAll("textarea, input").forEach((ta: any) => {
+          const div = document.createElement("div");
+          div.textContent = ta.value || "";
+          const isCenter = ta.classList.contains("text-center") || ta.style.textAlign === "center";
+          div.style.cssText = `font-family: 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 10.5px; font-weight: 600; line-height: 1.3; white-space: pre-wrap; word-break: break-word; text-align: ${isCenter ? "center" : "left"}; color: #1e293b; width: 100%; padding: 2px;`;
+          ta.parentNode?.replaceChild(div, ta);
+        });
+        serverChunkEls.push(clonedChunk);
+      }
+      if (
+        serverChunkEls.length > 0 &&
+        (await tryDownloadServerPdf(serverChunkEls, {
+          filename: `Masik_Paripath_${MARATHI_MONTHS[selectedMonthIndex]}_${selectedYear}.pdf`,
+          landscape: true,
+          pageBreakPerElement: true,
+          marginMm: 5,
+        }))
+      ) {
+        toast.success("PDF यशस्वीरित्या डाउनलोड झाली!");
+        return;
+      }
 
       const pdf = new jsPDF({
         orientation: "landscape",

@@ -118,6 +118,76 @@ export default defineConfig({
             }
           });
 
+          // Fetch captured Razorpay payments for Admin panel (keeps secret on server)
+          server.middlewares.use('/api/get_razorpay_payments', async (req: any, res: any) => {
+            res.setHeader('Content-Type', 'application/json');
+            if (req.method === 'OPTIONS') {
+              res.statusCode = 200;
+              res.end();
+              return;
+            }
+            if (req.method !== 'GET') {
+              res.statusCode = 405;
+              res.end(JSON.stringify({ error: 'Method Not Allowed' }));
+              return;
+            }
+            const expectedToken = process.env.ADMIN_PAYMENT_TOKEN || 'sgk_admin_rzp_2026_lock';
+            const providedToken = String(req.headers['x-admin-token'] || '');
+            if (!providedToken || providedToken !== expectedToken) {
+              res.statusCode = 403;
+              res.end(JSON.stringify({ error: 'Unauthorized: Admin access required' }));
+              return;
+            }
+            try {
+              const keyId = process.env.RAZORPAY_LIVE_KEY_ID || 'rzp_live_TRgZXfPjk5xEuo';
+              const keySecret = process.env.RAZORPAY_LIVE_KEY_SECRET || 'jYgzCW21ajQTQMbbk9YWYIlK';
+              const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+              const urlObj = new URL(req.url || '/', 'http://localhost');
+              const count = Math.min(100, Math.max(1, Number(urlObj.searchParams.get('count') || 100)));
+              let skip = Math.max(0, Number(urlObj.searchParams.get('skip') || 0));
+              const fetchAll = !urlObj.searchParams.has('skip');
+
+              const captured: any[] = [];
+              for (let page = 0; page < 10; page++) {
+                const rzpRes = await fetch(`https://api.razorpay.com/v1/payments?count=${count}&skip=${skip}`, {
+                  method: 'GET',
+                  headers: { Authorization: `Basic ${authHeader}` },
+                });
+                const data: any = await rzpRes.json().catch(() => ({}));
+                if (!rzpRes.ok) {
+                  res.statusCode = rzpRes.status || 502;
+                  res.end(JSON.stringify({ error: data?.error?.description || 'Failed to fetch Razorpay payments' }));
+                  return;
+                }
+                const items = Array.isArray(data?.items) ? data.items : [];
+                for (const p of items) {
+                  if (p && p.status === 'captured') {
+                    captured.push({
+                      id: p.id || '',
+                      order_id: p.order_id || '',
+                      amount: Number(p.amount) || 0,
+                      currency: p.currency || 'INR',
+                      status: 'captured',
+                      method: p.method || 'upi',
+                      email: p.email || '',
+                      contact: p.contact || '',
+                      description: p.description || '',
+                      created_at: Number(p.created_at) || 0,
+                      notes: p.notes || {},
+                    });
+                  }
+                }
+                if (!fetchAll || items.length < count) break;
+                skip += count;
+              }
+              res.statusCode = 200;
+              res.end(JSON.stringify({ ok: true, items: captured, total: captured.length }));
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ error: err?.message || 'Internal Server Error' }));
+            }
+          });
+
           // Dev proxy for /api/pdf-proxy and /pdf-proxy.php
           server.middlewares.use((req: any, res: any, next: any) => {
             if (req.url && (req.url.startsWith('/api/pdf-proxy') || req.url.startsWith('/pdf-proxy.php'))) {

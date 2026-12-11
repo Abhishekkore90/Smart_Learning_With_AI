@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { ParsedTableResult, ParsedTableCell, isSubjectHeaderRow, isColumnHeaderRow } from "@/lib/tableParser";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
+import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import {
   Table as TableIcon,
   Eye,
@@ -634,6 +635,18 @@ export const PlanningTableViewer: React.FC<PlanningTableViewerProps> = ({
           ? `इयत्ता_${classNameMr}_${realSubj}_वार्षिक_नियोजन_${devYear}.pdf`
           : `इयत्ता_${classNameMr}_संपूर्ण_वार्षिक_नियोजन_${devYear}.pdf`);
 
+
+      if (
+        await tryDownloadServerPdf(container, {
+          filename: exportFileName,
+          landscape: true,
+          marginMm: 8,
+        })
+      ) {
+        setIsExportingPdf(false);
+        toast.success("🎉 विषयनिहाय PDF यशस्वीरित्या डाउनलोड झाली!");
+        return;
+      }
 
       const opt = {
         margin: [8, 8, 8, 8],

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
-import { getOptimalCanvasScale } from "@/utils/fastPdfHelper";
+import { getOptimalCanvasScale, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import {
   PlanningDocumentRecord,
   PlanningCategory,
@@ -2878,6 +2878,26 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
 
       toast.info(`⚡ एकूण ${generatedPages.length} पाने तयार केली जात आहेत... (Rendering ${generatedPages.length} Pages)`);
 
+      const fastQbClass = formatMarathiClassName(record?.classId || record?.fileName || "1st");
+      const fastQbLesson =
+        selectedQuestionBankLesson !== "all"
+          ? `_${selectedQuestionBankLesson.replace(/[/\\?%*:|"<>]/g, "_")}`
+          : "_सर्व_२४_पाठ";
+      const fastQbFilename = `इयत्ता_${fastQbClass}_प्रश्नपेढी_${resolvedSubjectName || "मराठी"}${fastQbLesson}_२०२६-२७.pdf`;
+      if (
+        await tryDownloadServerPdf(generatedPages, {
+          filename: fastQbFilename,
+          landscape: true,
+          pageBreakPerElement: true,
+          marginMm: 8,
+        })
+      ) {
+        if (tempContainer.parentNode) document.body.removeChild(tempContainer);
+        setPdfProgress({ current: generatedPages.length, total: generatedPages.length, percent: 100, status: "PDF तयार झाली!" });
+        toast.success("🎉 प्रश्नपेढी PDF यशस्वीरित्या डाऊनलोड झाली!");
+        return;
+      }
+
       // ── Render each generated page directly with html2canvas (Zero text cutting, Fast & Reliable!) ──
       for (let p = 0; p < generatedPages.length; p++) {
         const pageDiv = generatedPages[p];
@@ -3066,6 +3086,28 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
       if (subjectSections.length === 0) {
         toast.error("विषय तक्ता आढळला नाही.");
         setIsGeneratingPdf(false);
+        return;
+      }
+
+      const fastPlanClass = formatMarathiClassName(record?.classId || record?.fileName || "1st");
+      const fastPlanSubj = getRealSubjectName().replace(/\s+/g, "_");
+      const fastPlanFilename = isMonthly
+        ? (fastPlanSubj
+          ? `इयत्ता_${fastPlanClass}_${fastPlanSubj}_मासिक_नियोजन_२०२६-२७.pdf`
+          : `इयत्ता_${fastPlanClass}_संपूर्ण_मासिक_नियोजन_२०२६-२७.pdf`)
+        : (fastPlanSubj
+          ? `इयत्ता_${fastPlanClass}_${fastPlanSubj}_वार्षिक_नियोजन_२०२६-२७.pdf`
+          : `इयत्ता_${fastPlanClass}_संपूर्ण_वार्षिक_नियोजन_२०२६-२७.pdf`);
+      if (
+        await tryDownloadServerPdf(subjectSections, {
+          filename: fastPlanFilename,
+          landscape: false,
+          pageBreakPerElement: true,
+          marginMm: 10,
+        })
+      ) {
+        setPdfProgress({ current: 100, total: 100, percent: 100, status: "PDF तयार झाली!" });
+        toast.success("🎉 PDF यशस्वीरित्या डाऊनलोड झाली!");
         return;
       }
 

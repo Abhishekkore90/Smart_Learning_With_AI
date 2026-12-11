@@ -87,6 +87,7 @@ interface UniqueTeacher {
   teacherName: string;
   teacherEmail?: string;
   teacherPhone?: string;
+  loginProvider?: "google" | "facebook" | "manual";
 }
 
 const DEFAULT_MODULES: { id: string; title: string; defaultPrice: number }[] = [
@@ -123,6 +124,7 @@ function AdminModulePaymentsPage() {
   // Access grant state
   const [accessRecords, setAccessRecords] = useState<any[]>([]);
   const [usersTeachers, setUsersTeachers] = useState<any[]>([]);
+  const [teachersList, setTeachersList] = useState<any[]>([]);
   const [accessSearchTerm, setAccessSearchTerm] = useState("");
   
   // Selected Teacher Modal State
@@ -134,6 +136,15 @@ function AdminModulePaymentsPage() {
   const [addingTeacher, setAddingTeacher] = useState(false);
 
   useEffect(() => {
+    const isAdmin =
+      typeof window !== "undefined" &&
+      (sessionStorage.getItem("is_super_admin") === "true" ||
+        localStorage.getItem("is_super_admin") === "true");
+    if (!isAdmin) {
+      navigate({ to: "/admin/login" });
+      return;
+    }
+
     let active = true;
 
     const loadAllAdminPaymentData = async () => {
@@ -185,10 +196,11 @@ function AdminModulePaymentsPage() {
 
     loadAllAdminPaymentData();
 
-    // 2. Fetch teacher payment records from teacher_module_payments, razorpay_transactions & digital_school_payments
+    // 2. Fetch teacher payment records from teacher_module_payments, razorpay_transactions, digital_school_payments & direct Razorpay API
     let modPayments: TeacherPaymentRecord[] = [];
     let rzpTransactions: TeacherPaymentRecord[] = [];
     let digitalPayments: TeacherPaymentRecord[] = [];
+    let razorpayDirectPayments: TeacherPaymentRecord[] = [];
 
     const normalizeRecord = (raw: any, docId: string, source: string): TeacherPaymentRecord => {
       const paidAtRaw = raw.paidAt || raw.createdAt || raw.timestamp;
@@ -230,8 +242,9 @@ function AdminModulePaymentsPage() {
         }
       };
 
-      // Prefer immutable razorpay_transactions first, then digital_school_payments, then teacher_module_payments
+      // Prefer immutable razorpay_transactions first, then direct Razorpay captured payments, then digital_school_payments & teacher_module_payments
       pushList(rzpTransactions);
+      pushList(razorpayDirectPayments);
       pushList(digitalPayments);
       pushList(modPayments);
 
@@ -241,23 +254,80 @@ function AdminModulePaymentsPage() {
 
     const loadCollections = async () => {
       try {
-        const [snapPay, snapRzp, snapDigital, snapAccess, snapUsers, snapLogged] = await Promise.all([
-          getDocs(query(collection(db, "teacher_module_payments"), limit(200))),
-          getDocs(query(collection(db, "razorpay_transactions"), limit(200))),
-          getDocs(query(collection(db, "digital_school_payments"), limit(200))),
-          getDocs(query(collection(db, "teacher_module_access"), limit(200))),
-          getDocs(query(collection(db, "users"), limit(200))),
-          getDocs(query(collection(db, "logged_users"), limit(200))),
-        ]);
+        const fetchUsersPromise = getDocs(
+          query(collection(db, "users"), where("role", "!=", "student"))
+        ).catch(() => getDocs(collection(db, "users")));
+
+        const isLocal =
+          typeof window !== "undefined" &&
+          (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+        const rzpApiUrl = isLocal
+          ? "/api/get_razorpay_payments?count=100"
+          : "https://sgkbrainova.com/get_razorpay_payments.php?count=100";
+        const adminToken =
+          (import.meta as any).env?.VITE_ADMIN_PAYMENT_TOKEN || "sgk_admin_rzp_2026_lock";
+
+        const fetchRazorpayDirectPromise = fetch(rzpApiUrl, {
+          method: "GET",
+          headers: { "X-Admin-Token": adminToken },
+        })
+          .then(async (r) => (r.ok ? r.json() : { items: [] }))
+          .catch(() => ({ items: [] }));
+
+        const [snapPay, snapRzp, snapDigital, snapAccess, snapUsers, snapTeachers, snapLogged, rzpDirectRes] =
+          await Promise.all([
+            getDocs(collection(db, "teacher_module_payments")),
+            getDocs(collection(db, "razorpay_transactions")),
+            getDocs(collection(db, "digital_school_payments")),
+            getDocs(collection(db, "teacher_module_access")),
+            fetchUsersPromise,
+            getDocs(collection(db, "teachers")),
+            getDocs(collection(db, "logged_users")),
+            fetchRazorpayDirectPromise,
+          ]);
         if (!active) return;
 
         modPayments = snapPay.docs.map((d) => normalizeRecord(d.data(), d.id, "module"));
         rzpTransactions = snapRzp.docs.map((d) => normalizeRecord(d.data(), d.id, "rzp"));
         digitalPayments = snapDigital.docs.map((d) => normalizeRecord(d.data(), d.id, "digital"));
+
+        const directItems = Array.isArray(rzpDirectRes?.items) ? rzpDirectRes.items : [];
+        razorpayDirectPayments = directItems
+          .filter((item: any) => item && item.status === "captured")
+          .map((item: any) => {
+            const rawCreated = item.created_at;
+            const paidAt =
+              typeof rawCreated === "number"
+                ? new Date(rawCreated * 1000).toISOString()
+                : typeof rawCreated === "string" && rawCreated
+                  ? /^\d+$/.test(rawCreated)
+                    ? new Date(Number(rawCreated) * 1000).toISOString()
+                    : rawCreated
+                  : "";
+            return {
+              id: item.id || "",
+              teacherId: item.notes?.teacherId || item.email || item.contact || item.id || "razorpay",
+              teacherName: item.notes?.teacherName || item.email || item.contact || "Razorpay User",
+              teacherEmail: item.email || item.notes?.teacherEmail || "",
+              teacherPhone: item.contact || item.notes?.teacherPhone || "",
+              moduleId: item.notes?.moduleId || "",
+              moduleTitle: item.notes?.moduleTitle || item.description || "Razorpay Payment",
+              amount: Math.round((Number(item.amount) || 0) / 100),
+              razorpayPaymentId: item.id || "",
+              razorpayOrderId: item.order_id || "",
+              paymentMethod: item.method ? `RAZORPAY (${String(item.method).toUpperCase()})` : "RAZORPAY",
+              utrNumber: "",
+              status: "SUCCESS",
+              paidAt,
+              expiresAt: "",
+            };
+          });
+
         rebuildMergedPayments();
 
         setAccessRecords(snapAccess.docs.map((d) => ({ id: d.id, ...d.data() })));
         setUsersTeachers(snapUsers.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setTeachersList(snapTeachers.docs.map((d) => ({ id: d.id, ...d.data() })));
 
         const loggedList = snapLogged.docs.map((d) => ({ id: d.id, ...d.data() }));
         loggedList.sort((a: any, b: any) => {
@@ -363,12 +433,11 @@ function AdminModulePaymentsPage() {
     setSaving(false);
   };
 
-  // Compile list of unique real teachers & users from Firestore users collection
+  // Compile list of ALL unique real teachers & logged-in users (from users, teachers, and logged_users)
   const teacherMap = new Map<string, UniqueTeacher>();
   const uniqueTeachersMap = new Map<string, UniqueTeacher>();
 
-  // 1. Add ONLY real registered users from Firestore users collection (excluding CCE students & dummy entries)
-  usersTeachers.forEach((u) => {
+  const addAccountToTeacherMap = (u: any, fromLoggedUsers = false) => {
     // Exclude student accounts added in CCE or having student role/IDs/teacherId
     const isStudent =
       u.role === "student" ||
@@ -382,8 +451,9 @@ function AdminModulePaymentsPage() {
     const email = (u.email || "").trim().toLowerCase();
     const phone = (u.phone || u.phoneNumber || u.mobile || "").trim();
 
-    // Verify it's a genuine registered account from Firebase (must have valid email/phone or explicit teacher role)
+    // Verify it's a genuine registered/logged-in account (email, phone, teacher role, or logged_users entry)
     const isRealUser =
+      fromLoggedUsers ||
       (email !== "" && email.includes("@")) ||
       phone !== "" ||
       u.role === "teacher" ||
@@ -394,20 +464,62 @@ function AdminModulePaymentsPage() {
 
     const id = u.uid || u.id;
     const uniqueKey = (email || id || "").toLowerCase().trim();
-    if (!uniqueKey || uniqueTeachersMap.has(uniqueKey)) return;
+    if (!uniqueKey) return;
 
-    const name = u.displayName || u.name || u.teacherName || u.fullName || u.schoolName || (email ? email.split("@")[0] : id);
+    const name =
+      u.displayName ||
+      u.name ||
+      u.teacherName ||
+      u.fullName ||
+      u.schoolName ||
+      (email ? email.split("@")[0] : id);
+
+    const rawProvider = String(u.provider || "").toLowerCase().trim();
+    const resolvedProvider: "google" | "facebook" | "manual" | undefined =
+      rawProvider === "google" || rawProvider === "facebook" || rawProvider === "manual"
+        ? (rawProvider as "google" | "facebook" | "manual")
+        : fromLoggedUsers
+        ? "manual"
+        : undefined;
+
+    const existing =
+      uniqueTeachersMap.get(uniqueKey) ||
+      (id ? teacherMap.get(id) : undefined) ||
+      (email ? teacherMap.get(email) : undefined);
+
+    if (existing) {
+      if (name && (!existing.teacherName || existing.teacherName === existing.teacherId)) {
+        existing.teacherName = name;
+      }
+      if (phone && !existing.teacherPhone) {
+        existing.teacherPhone = phone;
+      }
+      if ((u.email || "").trim() && !existing.teacherEmail) {
+        existing.teacherEmail = u.email.trim();
+      }
+      if (resolvedProvider && (!existing.loginProvider || fromLoggedUsers)) {
+        existing.loginProvider = resolvedProvider;
+      }
+      return;
+    }
+
     const teacherObj: UniqueTeacher = {
       teacherId: id || email,
       teacherName: name,
       teacherEmail: u.email || (id && id.includes("@") ? id : ""),
       teacherPhone: phone,
+      loginProvider: resolvedProvider,
     };
 
     uniqueTeachersMap.set(uniqueKey, teacherObj);
     if (id) teacherMap.set(id, teacherObj);
     if (email) teacherMap.set(email, teacherObj);
-  });
+  };
+
+  // 1. Merge users (non-students), teachers collection, and all logged_users (Google, Facebook, Email, UDISE)
+  usersTeachers.forEach((u) => addAccountToTeacherMap(u, false));
+  teachersList.forEach((u) => addAccountToTeacherMap(u, false));
+  loggedUsers.forEach((u) => addAccountToTeacherMap(u, true));
 
   // 2. Enhance metadata for existing real users from access & payment logs (without creating fake users)
   accessRecords.forEach((a) => {
@@ -443,8 +555,11 @@ function AdminModulePaymentsPage() {
   });
 
   const filteredPayments = payments.filter((p) => {
-    // Exclude UPI QR payments as requested by admin
-    const isUpiQr = p.paymentMethod === "UPI_QR" || (typeof p.utrNumber === "string" && p.utrNumber.trim() !== "");
+    // Exclude manual UPI QR payments (never exclude actual Razorpay pay_ transactions)
+    const hasRazorpayId = String(p.razorpayPaymentId || "").startsWith("pay_");
+    const isUpiQr =
+      p.paymentMethod === "UPI_QR" ||
+      (!hasRazorpayId && typeof p.utrNumber === "string" && p.utrNumber.trim() !== "");
     if (isUpiQr) return false;
 
     const statusUpper = String(p.status || "SUCCESS").toUpperCase();
@@ -764,7 +879,7 @@ function AdminModulePaymentsPage() {
                               {teacher.teacherEmail || teacher.teacherPhone || teacher.teacherId}
                             </p>
 
-                            <div className="mt-1.5 flex items-center gap-2">
+                            <div className="mt-1.5 flex items-center gap-2 flex-wrap">
                               {allGranted ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
                                   <Sparkles className="size-3" /> सर्व {DEFAULT_MODULES.length} मॉड्यूल्स मोफत ॲक्टिव्ह
@@ -776,6 +891,22 @@ function AdminModulePaymentsPage() {
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">
                                   <Lock className="size-3" /> कोणताच ॲक्सेस नाही (Locked)
+                                </span>
+                              )}
+
+                              {teacher.loginProvider === "google" && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-50 text-sky-700 border border-sky-200">
+                                  Google
+                                </span>
+                              )}
+                              {teacher.loginProvider === "facebook" && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                  Facebook
+                                </span>
+                              )}
+                              {teacher.loginProvider === "manual" && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200">
+                                  Manual
                                 </span>
                               )}
                             </div>
