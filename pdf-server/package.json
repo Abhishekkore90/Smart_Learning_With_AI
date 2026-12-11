@@ -10,6 +10,8 @@
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.2",
+    "mupdf": "^1.28.6",
+    "pdf-lib": "^1.17.1",
     "playwright": "^1.50.1"
   }
 }

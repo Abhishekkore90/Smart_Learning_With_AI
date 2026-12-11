@@ -1,9 +1,56 @@
 const express = require("express");
 const cors = require("cors");
 const { chromium } = require("playwright");
+const { PDFDocument } = require("pdf-lib");
 
 const app = express();
 const PORT = process.env.PORT || 8080;
+
+let mupdfPromise = null;
+function getMuPdf() {
+  if (!mupdfPromise) {
+    mupdfPromise = import("mupdf");
+  }
+  return mupdfPromise;
+}
+
+/**
+ * Converts a vector PDF buffer into a rasterized image-only PDF so that
+ * text cannot be selected, copied, or extracted in any PDF viewer while
+ * preserving 100% of the exact Chromium layout and page dimensions.
+ */
+async function convertPdfToNonCopyableImagePdf(pdfBuffer) {
+  const mupdf = await getMuPdf();
+  const srcDoc = mupdf.Document.openDocument(pdfBuffer, "application/pdf");
+  const outDoc = await PDFDocument.create();
+  try {
+    const totalPages = srcDoc.countPages();
+    const scaleMatrix = mupdf.Matrix.scale(2, 2);
+    for (let i = 0; i < totalPages; i++) {
+      const page = srcDoc.loadPage(i);
+      try {
+        const [x0, y0, x1, y1] = page.getBounds();
+        const width = Math.max(1, x1 - x0);
+        const height = Math.max(1, y1 - y0);
+        const pix = page.toPixmap(scaleMatrix, mupdf.ColorSpace.DeviceRGB, false, true);
+        try {
+          const jpgBytes = pix.asJPEG(88);
+          const embeddedImg = await outDoc.embedJpg(jpgBytes);
+          const outPage = outDoc.addPage([width, height]);
+          outPage.drawImage(embeddedImg, { x: 0, y: 0, width, height });
+        } finally {
+          pix.destroy();
+        }
+      } finally {
+        page.destroy();
+      }
+    }
+    const saved = await outDoc.save();
+    return Buffer.from(saved);
+  } finally {
+    srcDoc.destroy();
+  }
+}
 
 app.use(cors({ origin: true }));
 app.use(express.json({ limit: "50mb" }));
@@ -60,7 +107,7 @@ app.post("/generate-pdf", async (req, res) => {
     });
 
     const m = `${Number(marginMm) || 0}mm`;
-    const pdfBuffer = await page.pdf({
+    const vectorPdfBuffer = await page.pdf({
       format: "A4",
       landscape: Boolean(landscape),
       printBackground: true,
@@ -68,12 +115,14 @@ app.post("/generate-pdf", async (req, res) => {
       margin: { top: m, right: m, bottom: m, left: m },
     });
 
+    const finalPdfBuffer = await convertPdfToNonCopyableImagePdf(vectorPdfBuffer);
+
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
       "Content-Disposition",
       `attachment; filename="${encodeURIComponent(filename)}"`
     );
-    res.send(pdfBuffer);
+    res.send(finalPdfBuffer);
   } catch (err) {
     console.error("PDF generation failed:", err);
     res.status(500).json({ error: "Failed to generate PDF" });
