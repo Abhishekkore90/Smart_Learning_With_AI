@@ -577,74 +577,141 @@ function AdminModulePaymentsPage() {
 
   const totalRevenue = filteredPayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
 
+  const matchesTeacherAccess = (r: any, tId: string, tEmail?: string) => {
+    if (!r || r.status !== "GRANTED") return false;
+    if (tId && r.teacherId === tId) return true;
+    const cleanEmail = (tEmail || "").trim().toLowerCase();
+    if (cleanEmail) {
+      const recEmail = String(r.teacherEmail || "").trim().toLowerCase();
+      const recId = String(r.teacherId || "").trim().toLowerCase();
+      if (recEmail === cleanEmail || recId === cleanEmail) return true;
+    }
+    return false;
+  };
+
   // Check if specific module is granted to a teacher
-  const isModuleGranted = (tId: string, mId: string) => {
+  const isModuleGranted = (tId: string, mId: string, tEmail?: string) => {
+    const resolvedEmail = tEmail ?? teacherMap.get(tId)?.teacherEmail;
     const isAll = accessRecords.some(
-      (r) => r.teacherId === tId && r.moduleId === "ALL" && r.status === "GRANTED"
+      (r) => matchesTeacherAccess(r, tId, resolvedEmail) && r.moduleId === "ALL"
     );
     if (isAll) return true;
     return accessRecords.some(
-      (r) => r.teacherId === tId && r.moduleId === mId && r.status === "GRANTED"
+      (r) => matchesTeacherAccess(r, tId, resolvedEmail) && r.moduleId === mId
     );
   };
 
   // Check if ALL modules access is granted
-  const isAllModulesGranted = (tId: string) => {
+  const isAllModulesGranted = (tId: string, tEmail?: string) => {
+    const resolvedEmail = tEmail ?? teacherMap.get(tId)?.teacherEmail;
     return accessRecords.some(
-      (r) => r.teacherId === tId && r.moduleId === "ALL" && r.status === "GRANTED"
+      (r) => matchesTeacherAccess(r, tId, resolvedEmail) && r.moduleId === "ALL"
     );
   };
 
   // Count active granted modules for a teacher
-  const getActiveModuleCount = (tId: string) => {
-    if (isAllModulesGranted(tId)) return DEFAULT_MODULES.length;
-    return DEFAULT_MODULES.filter((m) => isModuleGranted(tId, m.id)).length;
+  const getActiveModuleCount = (tId: string, tEmail?: string) => {
+    if (isAllModulesGranted(tId, tEmail)) return DEFAULT_MODULES.length;
+    return DEFAULT_MODULES.filter((m) => isModuleGranted(tId, m.id, tEmail)).length;
   };
 
-  // Toggle individual module access for a teacher
+  // Match successful paid subscriptions strictly for this teacher (never affects other users)
+  const getTeacherPaidPayments = (teacher: UniqueTeacher) => {
+    const tId = (teacher.teacherId || "").trim();
+    const tEmail = (teacher.teacherEmail || (tId.includes("@") ? tId : "")).trim().toLowerCase();
+    const tPhone = (teacher.teacherPhone || "").replace(/\D/g, "").slice(-10);
+
+    return filteredPayments.filter((p) => {
+      if (tId && p.teacherId === tId) return true;
+      const pEmail = (p.teacherEmail || "").trim().toLowerCase();
+      const pIdLower = (p.teacherId || "").trim().toLowerCase();
+      if (tEmail && (pEmail === tEmail || pIdLower === tEmail)) return true;
+      const pPhone = (p.teacherPhone || "").replace(/\D/g, "").slice(-10);
+      if (tPhone && tPhone.length >= 10 && pPhone === tPhone) return true;
+      return false;
+    });
+  };
+
+  const getModulePaidPayment = (paidList: TeacherPaymentRecord[], modId: string, modTitle: string) => {
+    const modTitleLower = modTitle.toLowerCase();
+    const shortName = modTitleLower.replace(/^\d+\.\s*/, "").split("(")[0].trim();
+    return paidList.find((p) => {
+      if (p.moduleId === modId || p.moduleId === "ALL") return true;
+      const pTitle = (p.moduleTitle || "").toLowerCase();
+      if (shortName && pTitle.includes(shortName)) return true;
+      return false;
+    });
+  };
+
+  // Toggle individual module access for a teacher (strictly scoped to this single teacher)
   const handleToggleModuleAccess = async (teacher: UniqueTeacher, moduleId: string, isCurrentlyOn: boolean) => {
-    const tId = teacher.teacherId;
+    const tId = (teacher.teacherId || "").trim();
+    if (!tId) return;
+    const tEmail = (teacher.teacherEmail || (tId.includes("@") ? tId : "")).trim();
     const docKey = `${tId}_${moduleId}`;
     const allDocKey = `${tId}_ALL`;
 
     try {
       if (isCurrentlyOn) {
-        // TURN OFF
-        await deleteDoc(doc(db, "teacher_module_access", docKey));
+        // TURN OFF for this user only
+        const matchingToDelete = accessRecords.filter(
+          (r) => matchesTeacherAccess(r, tId, tEmail) && (r.moduleId === moduleId || r.moduleId === "ALL")
+        );
+        await Promise.all([
+          deleteDoc(doc(db, "teacher_module_access", docKey)),
+          ...matchingToDelete.map((r) => deleteDoc(doc(db, "teacher_module_access", r.id))),
+        ]);
 
-        // If ALL access was ON, remove ALL doc and grant individual access to all OTHER modules
+        // If ALL access was ON, remove ALL doc and grant individual access to all OTHER modules for this user only
         const allSnap = await getDoc(doc(db, "teacher_module_access", allDocKey));
-        if (allSnap.exists()) {
+        const hadAll =
+          allSnap.exists() ||
+          matchingToDelete.some((r) => r.moduleId === "ALL");
+
+        const newlyGrantedOthers: any[] = [];
+        if (hadAll) {
           await deleteDoc(doc(db, "teacher_module_access", allDocKey));
-          for (const mod of DEFAULT_MODULES) {
-            if (mod.id !== moduleId) {
+          const grantedAt = new Date().toISOString();
+          await Promise.all(
+            DEFAULT_MODULES.filter((mod) => mod.id !== moduleId).map((mod) => {
               const mKey = `${tId}_${mod.id}`;
-              await setDoc(doc(db, "teacher_module_access", mKey), {
+              const payload = {
                 id: mKey,
                 teacherId: tId,
-                teacherEmail: teacher.teacherEmail || (tId.includes("@") ? tId : ""),
+                teacherEmail: tEmail,
                 teacherName: teacher.teacherName,
                 moduleId: mod.id,
                 moduleTitle: mod.title,
                 status: "GRANTED",
-                grantedAt: new Date().toISOString(),
-              });
-            }
-          }
+                grantedAt,
+              };
+              newlyGrantedOthers.push(payload);
+              return setDoc(doc(db, "teacher_module_access", mKey), payload);
+            })
+          );
         }
+
+        setAccessRecords((prev) => {
+          const filtered = prev.filter(
+            (r) => !(matchesTeacherAccess(r, tId, tEmail) && (r.moduleId === moduleId || r.moduleId === "ALL"))
+          );
+          if (newlyGrantedOthers.length === 0) return filtered;
+          const existingIds = new Set(filtered.map((r) => r.id));
+          return [...filtered, ...newlyGrantedOthers.filter((n) => !existingIds.has(n.id))];
+        });
         toast.success(`'${DEFAULT_MODULES.find((m) => m.id === moduleId)?.title || moduleId}' ॲक्सेस बंद केला!`);
       } else {
-        // TURN ON
+        // TURN ON for this user only
         const now = new Date();
         const expYear = now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear();
         const academicYearEnd = new Date(expYear, 4, 31, 23, 59, 59, 999).toISOString();
         const academicYearLabel = `${now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1}-${(now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear()).toString().slice(-2)}`;
 
         const modTitle = DEFAULT_MODULES.find((m) => m.id === moduleId)?.title || moduleId;
-        await setDoc(doc(db, "teacher_module_access", docKey), {
+        const payload = {
           id: docKey,
           teacherId: tId,
-          teacherEmail: teacher.teacherEmail || (tId.includes("@") ? tId : ""),
+          teacherEmail: tEmail,
           teacherName: teacher.teacherName,
           moduleId,
           moduleTitle: modTitle,
@@ -652,7 +719,9 @@ function AdminModulePaymentsPage() {
           grantedAt: new Date().toISOString(),
           validTill: academicYearEnd,
           academicYear: academicYearLabel,
-        });
+        };
+        await setDoc(doc(db, "teacher_module_access", docKey), payload);
+        setAccessRecords((prev) => [...prev.filter((r) => r.id !== docKey), payload]);
         toast.success(`'${modTitle}' ॲक्सेस चालू केला!`);
       }
     } catch (err: any) {
@@ -660,55 +729,65 @@ function AdminModulePaymentsPage() {
     }
   };
 
-  // Toggle ALL modules access for a teacher
+  // Toggle ALL modules access for a teacher (strictly scoped to this single teacher)
   const handleToggleAllModules = async (teacher: UniqueTeacher, isCurrentlyAllOn: boolean) => {
-    const tId = teacher.teacherId;
+    const tId = (teacher.teacherId || "").trim();
+    if (!tId) return;
+    const tEmail = (teacher.teacherEmail || (tId.includes("@") ? tId : "")).trim();
     const allDocKey = `${tId}_ALL`;
 
     try {
       if (isCurrentlyAllOn) {
-        // TURN OFF ALL
-        await deleteDoc(doc(db, "teacher_module_access", allDocKey));
-        for (const mod of DEFAULT_MODULES) {
-          const mKey = `${tId}_${mod.id}`;
-          await deleteDoc(doc(db, "teacher_module_access", mKey));
-        }
+        // TURN OFF ALL for this user only
+        const matchingToDelete = accessRecords.filter((r) => matchesTeacherAccess(r, tId, tEmail));
+        await Promise.all([
+          deleteDoc(doc(db, "teacher_module_access", allDocKey)),
+          ...DEFAULT_MODULES.map((mod) => deleteDoc(doc(db, "teacher_module_access", `${tId}_${mod.id}`))),
+          ...matchingToDelete.map((r) => deleteDoc(doc(db, "teacher_module_access", r.id))),
+        ]);
+        setAccessRecords((prev) => prev.filter((r) => !matchesTeacherAccess(r, tId, tEmail)));
         toast.success(`'${teacher.teacherName}' चे सर्व मॉड्यूल्स बंद केले!`);
       } else {
-        // TURN ON ALL
+        // TURN ON ALL for this user only
         const now = new Date();
         const expYear = now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear();
         const academicYearEnd = new Date(expYear, 4, 31, 23, 59, 59, 999).toISOString();
         const academicYearLabel = `${now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1}-${(now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear()).toString().slice(-2)}`;
+        const grantedAt = new Date().toISOString();
 
-        await setDoc(doc(db, "teacher_module_access", allDocKey), {
+        const allPayload = {
           id: allDocKey,
           teacherId: tId,
-          teacherEmail: teacher.teacherEmail || (tId.includes("@") ? tId : ""),
+          teacherEmail: tEmail,
           teacherName: teacher.teacherName,
           moduleId: "ALL",
           moduleTitle: "सर्व मॉड्यूल्स (All Sections)",
           status: "GRANTED",
-          grantedAt: new Date().toISOString(),
+          grantedAt,
           validTill: academicYearEnd,
           academicYear: academicYearLabel,
-        });
+        };
 
-        for (const mod of DEFAULT_MODULES) {
-          const mKey = `${tId}_${mod.id}`;
-          await setDoc(doc(db, "teacher_module_access", mKey), {
-            id: mKey,
-            teacherId: tId,
-            teacherEmail: teacher.teacherEmail || (tId.includes("@") ? tId : ""),
-            teacherName: teacher.teacherName,
-            moduleId: mod.id,
-            moduleTitle: mod.title,
-            status: "GRANTED",
-            grantedAt: new Date().toISOString(),
-            validTill: academicYearEnd,
-            academicYear: academicYearLabel,
-          });
-        }
+        const modPayloads = DEFAULT_MODULES.map((mod) => ({
+          id: `${tId}_${mod.id}`,
+          teacherId: tId,
+          teacherEmail: tEmail,
+          teacherName: teacher.teacherName,
+          moduleId: mod.id,
+          moduleTitle: mod.title,
+          status: "GRANTED",
+          grantedAt,
+          validTill: academicYearEnd,
+          academicYear: academicYearLabel,
+        }));
+
+        await Promise.all([
+          setDoc(doc(db, "teacher_module_access", allDocKey), allPayload),
+          ...modPayloads.map((p) => setDoc(doc(db, "teacher_module_access", p.id), p)),
+        ]);
+
+        const updatedIds = new Set([allPayload.id, ...modPayloads.map((p) => p.id)]);
+        setAccessRecords((prev) => [...prev.filter((r) => !updatedIds.has(r.id)), allPayload, ...modPayloads]);
         toast.success(`'${teacher.teacherName}' ला सर्व मॉड्यूल्सचा मोफत ॲक्सेस दिला!`);
       }
     } catch (err: any) {
@@ -845,6 +924,8 @@ function AdminModulePaymentsPage() {
                   {filteredTeachers.map((teacher) => {
                     const activeCount = getActiveModuleCount(teacher.teacherId);
                     const allGranted = isAllModulesGranted(teacher.teacherId);
+                    const paidList = getTeacherPaidPayments(teacher);
+                    const paidTotal = paidList.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
                     return (
                       <div
@@ -891,6 +972,12 @@ function AdminModulePaymentsPage() {
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">
                                   <Lock className="size-3" /> कोणताच ॲक्सेस नाही (Locked)
+                                </span>
+                              )}
+
+                              {paidList.length > 0 && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                                  💳 Paid ₹{paidTotal.toLocaleString("en-IN")} ({paidList.length})
                                 </span>
                               )}
 
@@ -1482,6 +1569,46 @@ function AdminModulePaymentsPage() {
                 })()}
               </div>
 
+              {/* Paid Subscriptions Summary for this Teacher */}
+              {(() => {
+                const modalPaidList = getTeacherPaidPayments(selectedTeacher);
+                if (modalPaidList.length === 0) return null;
+                const modalPaidTotal = modalPaidList.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+                return (
+                  <div className="bg-amber-50/80 p-4 rounded-2xl border border-amber-200 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-amber-900 flex items-center gap-1.5">
+                        💳 पेड सबस्क्रिप्शन (Paid Subscriptions — {modalPaidList.length})
+                      </span>
+                      <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950">
+                        एकूण ₹{modalPaidTotal.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                      {modalPaidList.map((p) => (
+                        <div
+                          key={p.id || p.razorpayPaymentId}
+                          className="flex items-center justify-between gap-2 text-[11px] bg-white px-3 py-2 rounded-xl border border-amber-200/80"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-extrabold text-slate-900 truncate">
+                              {p.moduleTitle || p.moduleId || "Razorpay Payment"}
+                            </p>
+                            <p className="text-[10px] text-slate-500 font-mono truncate">
+                              {p.razorpayPaymentId || p.id}
+                              {p.paidAt ? ` • ${new Date(p.paidAt).toLocaleDateString("mr-IN")}` : ""}
+                            </p>
+                          </div>
+                          <span className="font-black text-emerald-700 shrink-0">
+                            ₹{Number(p.amount || 0).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Individual Module Switches Header */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -1495,34 +1622,44 @@ function AdminModulePaymentsPage() {
 
                 {/* Modules Grid */}
                 <div className="space-y-2.5">
-                  {DEFAULT_MODULES.map((mod) => {
-                    const isOn = isModuleGranted(selectedTeacher.teacherId, mod.id);
-                    const pricing = pricings[mod.id];
-                    const priceStr = pricing?.price ? `₹${pricing.price}` : "मोफत";
+                  {(() => {
+                    const modalPaidList = getTeacherPaidPayments(selectedTeacher);
+                    return DEFAULT_MODULES.map((mod) => {
+                      const isOn = isModuleGranted(selectedTeacher.teacherId, mod.id);
+                      const pricing = pricings[mod.id];
+                      const priceStr = pricing?.price ? `₹${pricing.price}` : "मोफत";
+                      const paidForMod = getModulePaidPayment(modalPaidList, mod.id, mod.title);
 
-                    return (
-                      <div
-                        key={mod.id}
-                        className={`p-4 rounded-2xl border transition-all flex items-center justify-between gap-4 ${
-                          isOn
-                            ? "bg-emerald-50/40 border-emerald-200 shadow-xs"
-                            : "bg-slate-50 border-slate-200"
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-extrabold text-xs text-slate-900 truncate">
-                              {mod.title}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${
-                                isOn
+                      return (
+                        <div
+                          key={mod.id}
+                          className={`p-4 rounded-2xl border transition-all flex items-center justify-between gap-4 ${
+                            isOn
+                              ? "bg-emerald-50/40 border-emerald-200 shadow-xs"
+                              : paidForMod
+                              ? "bg-amber-50/40 border-amber-200"
+                              : "bg-slate-50 border-slate-200"
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-extrabold text-xs text-slate-900 truncate">
+                                {mod.title}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${
+                                  isOn
                                   ? "bg-emerald-100 text-emerald-800"
                                   : "bg-slate-200 text-slate-600"
                               }`}
                             >
                               {priceStr}
                             </span>
+                            {paidForMod && (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 bg-amber-100 text-amber-900 border border-amber-300">
+                                💳 Paid ₹{Number(paidForMod.amount || 0).toLocaleString("en-IN")}
+                              </span>
+                            )}
                           </div>
                           <p className="text-[11px] font-medium text-slate-500 mt-0.5">
                             {isOn ? "शिक्षकाला हा विभाग वापरासाठी उपलब्ध आहे" : "पेवॉल चालू (Locked)"}
@@ -1549,7 +1686,8 @@ function AdminModulePaymentsPage() {
                         </div>
                       </div>
                     );
-                  })}
+                  });
+                  })()}
                 </div>
               </div>
             </div>
