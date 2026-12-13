@@ -125,6 +125,8 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
       if (result.title) setTitle(result.title);
       if (result.detectedClass && CLASS_OPTIONS.includes(result.detectedClass)) setClassId(result.detectedClass);
       if (result.detectedMedium) setMedium(result.detectedMedium);
+      if (result.detectedSubject && SUBJECT_OPTIONS.some((s) => s.id === result.detectedSubject)) setSubject(result.detectedSubject);
+      if (result.detectedDate) setDate(result.detectedDate);
       setQuestions(result.questions);
       setIsPasteModalOpen(false);
       setPastedContent("");
@@ -144,13 +146,14 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.name.toLowerCase().endsWith(".docx")) {
-      toast.error("कृपया वैध Word (.docx) फाईल निवडा.");
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith(".docx") && !lowerName.endsWith(".pdf")) {
+      toast.error("कृपया वैध Word (.docx) किंवा PDF (.pdf) फाईल निवडा.");
       return;
     }
 
     setIsImportingDocx(true);
-    const toastId = toast.loading("Word फाईलमधून प्रश्न व उत्तरे वाचत आहे...");
+    const toastId = toast.loading("फाईलमधून प्रश्न व उत्तरे वाचत आहे...");
 
     try {
       const result = await parseMCQWordFile(file);
@@ -179,6 +182,14 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
       // Auto-set medium if detected
       if (result.detectedMedium) {
         setMedium(result.detectedMedium);
+      }
+
+      // Auto-set subject & date if detected
+      if (result.detectedSubject && SUBJECT_OPTIONS.some((s) => s.id === result.detectedSubject)) {
+        setSubject(result.detectedSubject);
+      }
+      if (result.detectedDate) {
+        setDate(result.detectedDate);
       }
 
       // Populate questions
@@ -688,7 +699,7 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
                     className="hidden"
                     onChange={handleWordFileUpload}
                   />
