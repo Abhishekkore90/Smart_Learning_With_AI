@@ -85,6 +85,7 @@ import { Route as StudentHomeworkRouteImport } from './routes/student.homework'
 import { Route as CoursesCatalogRouteImport } from './routes/courses.catalog'
 import { Route as CoursesCatIdRouteImport } from './routes/courses.$catId'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
+import { Route as AdminWhatsappRouteImport } from './routes/admin.whatsapp'
 import { Route as AdminWatchersRouteImport } from './routes/admin.watchers'
 import { Route as AdminUploadersRouteImport } from './routes/admin.uploaders'
 import { Route as AdminTimetableRouteImport } from './routes/admin.timetable'
@@ -520,6 +521,11 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
   path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminWhatsappRoute = AdminWhatsappRouteImport.update({
+  id: '/admin/whatsapp',
+  path: '/admin/whatsapp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminWatchersRoute = AdminWatchersRouteImport.update({
   id: '/admin/watchers',
   path: '/admin/watchers',
@@ -868,6 +874,7 @@ export interface FileRoutesByFullPath {
   '/admin/timetable': typeof AdminTimetableRoute
   '/admin/uploaders': typeof AdminUploadersRoute
   '/admin/watchers': typeof AdminWatchersRoute
+  '/admin/whatsapp': typeof AdminWhatsappRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/courses/$catId': typeof CoursesCatIdRoute
   '/courses/catalog': typeof CoursesCatalogRoute
@@ -999,6 +1006,7 @@ export interface FileRoutesByTo {
   '/admin/timetable': typeof AdminTimetableRoute
   '/admin/uploaders': typeof AdminUploadersRoute
   '/admin/watchers': typeof AdminWatchersRoute
+  '/admin/whatsapp': typeof AdminWhatsappRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/courses/$catId': typeof CoursesCatIdRoute
   '/courses/catalog': typeof CoursesCatalogRoute
@@ -1132,6 +1140,7 @@ export interface FileRoutesById {
   '/admin/timetable': typeof AdminTimetableRoute
   '/admin/uploaders': typeof AdminUploadersRoute
   '/admin/watchers': typeof AdminWatchersRoute
+  '/admin/whatsapp': typeof AdminWhatsappRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/courses/$catId': typeof CoursesCatIdRoute
   '/courses/catalog': typeof CoursesCatalogRoute
@@ -1266,6 +1275,7 @@ export interface FileRouteTypes {
     | '/admin/timetable'
     | '/admin/uploaders'
     | '/admin/watchers'
+    | '/admin/whatsapp'
     | '/blog/$slug'
     | '/courses/$catId'
     | '/courses/catalog'
@@ -1397,6 +1407,7 @@ export interface FileRouteTypes {
     | '/admin/timetable'
     | '/admin/uploaders'
     | '/admin/watchers'
+    | '/admin/whatsapp'
     | '/blog/$slug'
     | '/courses/$catId'
     | '/courses/catalog'
@@ -1529,6 +1540,7 @@ export interface FileRouteTypes {
     | '/admin/timetable'
     | '/admin/uploaders'
     | '/admin/watchers'
+    | '/admin/whatsapp'
     | '/blog/$slug'
     | '/courses/$catId'
     | '/courses/catalog'
@@ -1662,6 +1674,7 @@ export interface RootRouteChildren {
   AdminTimetableRoute: typeof AdminTimetableRoute
   AdminUploadersRoute: typeof AdminUploadersRoute
   AdminWatchersRoute: typeof AdminWatchersRoute
+  AdminWhatsappRoute: typeof AdminWhatsappRoute
   BlogSlugRoute: typeof BlogSlugRoute
   StudentHomeworkRoute: typeof StudentHomeworkRoute
   StudentNoticesRoute: typeof StudentNoticesRoute
@@ -2244,6 +2257,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/whatsapp': {
+      id: '/admin/whatsapp'
+      path: '/admin/whatsapp'
+      fullPath: '/admin/whatsapp'
+      preLoaderRoute: typeof AdminWhatsappRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/watchers': {
       id: '/admin/watchers'
       path: '/admin/watchers'
@@ -2774,6 +2794,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminTimetableRoute: AdminTimetableRoute,
   AdminUploadersRoute: AdminUploadersRoute,
   AdminWatchersRoute: AdminWatchersRoute,
+  AdminWhatsappRoute: AdminWhatsappRoute,
   BlogSlugRoute: BlogSlugRoute,
   StudentHomeworkRoute: StudentHomeworkRoute,
   StudentNoticesRoute: StudentNoticesRoute,

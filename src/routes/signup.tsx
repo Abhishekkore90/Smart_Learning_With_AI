@@ -31,6 +31,7 @@ import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { showToast as toast } from "@/lib/custom-toast";
+import { sendRegistrationConfirmationWhatsApp } from "@/lib/whatsappService";
 import { useLanguage } from "@/hooks/use-language";
 import { DICTIONARY } from "@/lib/translations";
 
@@ -115,6 +116,14 @@ function RegistrationPage() {
         role: "user",
         createdAt: new Date().toISOString(),
       });
+
+      if (formData.phone) {
+        void sendRegistrationConfirmationWhatsApp({
+          phone: formData.phone,
+          name: formData.fullName,
+          userId: user.uid,
+        }).catch(() => null);
+      }
 
       localStorage.setItem("pp_student_registered", "true");
       toast.success("Welcome to the Academy! Please log in.");

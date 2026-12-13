@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 // @ts-ignore
 import { getTeacherId } from "@/lib/teacherIsolationHelper";
 import { processRazorpayPayment } from "@/lib/razorpayService";
+import { resolveTeacherPhone, sendPaymentConfirmationWhatsApp } from "@/lib/whatsappService";
 import {
   Lock,
   CheckCircle2,
@@ -398,9 +399,9 @@ export function ModulePaywall({
     window.addEventListener("focus", handleFocus);
 
     try {
-      const teacherName = localStorage.getItem("teacher_name") || localStorage.getItem("user_name") || "शिक्षक";
-      const teacherEmail = localStorage.getItem("teacher_email") || "";
-      const teacherPhone = localStorage.getItem("teacher_phone") || "";
+      const teacherName = profile?.fullName || localStorage.getItem("teacher_name") || localStorage.getItem("user_name") || "शिक्षक";
+      const teacherEmail = user?.email || profile?.email || localStorage.getItem("teacher_email") || "";
+      const teacherPhone = resolveTeacherPhone((profile as any)?.phone || (user as any)?.phoneNumber || localStorage.getItem("teacher_phone"));
 
       await processRazorpayPayment({
         amount: targetPrice,
@@ -476,6 +477,17 @@ export function ModulePaywall({
             }
 
             await setDoc(doc(db, "teacher_module_payments", paymentDocKey), record, { merge: true });
+
+            if (teacherPhone) {
+              void sendPaymentConfirmationWhatsApp({
+                phone: teacherPhone,
+                name: teacherName,
+                sectionName: record.moduleTitle,
+                validityDate: expiresAt,
+                receiptNo: paymentId,
+                userId: teacherId,
+              }).catch(() => null);
+            }
             
             // Promote user to Teacher role upon purchasing any module
             try {

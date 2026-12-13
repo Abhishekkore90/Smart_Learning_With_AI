@@ -1,7 +1,25 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv } from "vite";
 import { createRequire } from 'module';
+// @ts-ignore
+import whatsappHandler from "./api/whatsapp.js";
+// @ts-ignore
+import whatsappWebhookHandler from "./api/whatsapp-webhook.js";
 
 const require = createRequire(import.meta.url);
+
+// Populate server-only env vars from .env in local dev (never bundled into client)
+const devEnv = loadEnv("development", process.cwd(), "");
+for (const key of [
+  "ITPL_WHATSAPP_BASE_URL",
+  "ITPL_WHATSAPP_API_KEY",
+  "VITE_FIREBASE_PROJECT_ID",
+  "VITE_FIREBASE_API_KEY",
+]) {
+  if (!process.env[key] && devEnv[key]) {
+    process.env[key] = devEnv[key];
+  }
+}
 
 // SPA build — no nitro/SSR, produces dist/client with _shell.html → index.html
 export default defineConfig({
@@ -186,6 +204,14 @@ export default defineConfig({
               res.statusCode = 500;
               res.end(JSON.stringify({ error: err?.message || 'Internal Server Error' }));
             }
+          });
+
+          server.middlewares.use('/api/whatsapp-webhook', (req: any, res: any) => {
+            whatsappWebhookHandler(req, res);
+          });
+
+          server.middlewares.use('/api/whatsapp', (req: any, res: any) => {
+            whatsappHandler(req, res);
           });
 
           // Dev proxy for /api/pdf-proxy and /pdf-proxy.php

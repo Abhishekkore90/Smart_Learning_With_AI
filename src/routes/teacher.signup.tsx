@@ -51,6 +51,7 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { showToast as toast } from "@/lib/custom-toast";
+import { sendRegistrationConfirmationWhatsApp, normalizeWhatsAppPhone } from "@/lib/whatsappService";
 import teacherLoginBg from "@/assets/teacher login.avif";
 
 export const Route = createFileRoute("/teacher/signup")({
@@ -103,6 +104,7 @@ function TeacherSignupPage() {
       await setDoc(doc(db, "teachers", userCredential.user.uid), {
         fullName: name,
         email: email,
+        phone: phone,
         udise: udise,
         schoolName: schoolName,
         address: address,
@@ -112,10 +114,17 @@ function TeacherSignupPage() {
         createdAt: new Date().toISOString(),
       });
 
+      const normalizedPhone = normalizeWhatsAppPhone(phone);
+      if (normalizedPhone || phone) {
+        localStorage.setItem("teacher_phone", normalizedPhone || phone);
+      }
+      localStorage.setItem("teacher_name", name);
+      localStorage.setItem("teacher_email", email);
       localStorage.setItem("teacher_udise", udise);
       localStorage.setItem("sqaaf_teacher_profile", JSON.stringify({
         fullName: name,
         email: email,
+        phone: phone,
         udise: udise,
         schoolName: schoolName,
         address: address,
@@ -123,6 +132,17 @@ function TeacherSignupPage() {
         board: "Maharashtra ZP Teacher",
         role: "teacher"
       }));
+
+      // Send WhatsApp welcome template (non-blocking with short timeout before hard redirect)
+      await Promise.race([
+        sendRegistrationConfirmationWhatsApp({
+          phone,
+          name,
+          userId: userCredential.user.uid,
+        }).catch(() => null),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
+      ]);
+
       toast.success("Educator account created successfully!");
       window.location.href = "/teacher";
     } catch (error: any) {
@@ -182,11 +202,18 @@ function TeacherSignupPage() {
     if (userData.udise) {
       localStorage.setItem("teacher_udise", userData.udise);
     }
+    const resolvedPhone = userData.phone || user.phoneNumber || "";
+    if (resolvedPhone) {
+      localStorage.setItem("teacher_phone", resolvedPhone);
+    }
+    localStorage.setItem("teacher_name", userData.fullName || user.displayName || "Educator");
+    localStorage.setItem("teacher_email", userData.email || user.email || "");
     localStorage.setItem(
       "sqaaf_teacher_profile",
       JSON.stringify({
         fullName: userData.fullName || user.displayName || "Educator",
         email: userData.email || user.email || "",
+        phone: resolvedPhone,
         udise: userData.udise || "",
         schoolName: userData.schoolName || "",
         address: userData.address || "",
@@ -361,11 +388,18 @@ function TeacherSignupPage() {
       if (userData.udise) {
         localStorage.setItem("teacher_udise", userData.udise);
       }
+      const fbPhone = userData.phone || user.phoneNumber || "";
+      if (fbPhone) {
+        localStorage.setItem("teacher_phone", fbPhone);
+      }
+      localStorage.setItem("teacher_name", userData.fullName || user.displayName || "Educator");
+      localStorage.setItem("teacher_email", userData.email || user.email || "");
       localStorage.setItem(
         "sqaaf_teacher_profile",
         JSON.stringify({
           fullName: userData.fullName || user.displayName || "Educator",
           email: userData.email || user.email || "",
+          phone: fbPhone,
           udise: userData.udise || "",
           schoolName: userData.schoolName || "",
           address: userData.address || "",

@@ -119,7 +119,7 @@ if (fs.existsSync(clientPath)) {
         { source: "/api/bunny-stream/(.*)", destination: "https://video.bunnycdn.com/$1" },
         { source: "/api/bunny-storage/(.*)", destination: "/api/bunny-storage?path=$1" },
         { source: "/api/anthropic/(.*)", destination: "https://api.anthropic.com/$1" },
-        { source: "/(.*)", destination: "/index.html" }
+        { source: "/((?!api/).*)", destination: "/index.html" }
       ]
     };
     fs.writeFileSync(vercelJsonPath, JSON.stringify(vercelConfig, null, 2), 'utf-8');

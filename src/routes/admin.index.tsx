@@ -33,6 +33,7 @@ import {
   FileText,
   DollarSign,
   Monitor,
+  MessageCircle,
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -194,6 +195,17 @@ const adminModules = [
     glow: "bg-emerald-400/20",
     stats: "Razorpay Hub",
     trend: "Live Sync",
+    status: "Active",
+  },
+  {
+    title: "WhatsApp Automation Hub",
+    desc: "Send approved Marathi SGK templates, track delivery status, manage broadcasts & 24h support inbox.",
+    icon: MessageCircle,
+    to: "/admin/whatsapp",
+    color: "from-green-600 to-emerald-700",
+    glow: "bg-green-400/20",
+    stats: "9 Marathi Templates",
+    trend: "ITPL Connect Live",
     status: "Active",
   },
 ];

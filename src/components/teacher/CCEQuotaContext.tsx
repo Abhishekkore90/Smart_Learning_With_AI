@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 // @ts-ignore
 import { getTeacherId } from "@/lib/teacherIsolationHelper";
 import { processRazorpayPayment } from "@/lib/razorpayService";
+import { resolveTeacherPhone, sendPaymentConfirmationWhatsApp } from "@/lib/whatsappService";
 import { toast } from "sonner";
 import { ArrowLeft, CreditCard, Loader2, Lock, ShieldCheck, X } from "lucide-react";
 
@@ -206,9 +207,9 @@ export function CCEQuotaProvider({ children }: { children: React.ReactNode }) {
     }
     setPaying(true);
     try {
-      const teacherName = localStorage.getItem("teacher_name") || localStorage.getItem("user_name") || "शिक्षक";
-      const teacherEmail = localStorage.getItem("teacher_email") || "";
-      const teacherPhone = localStorage.getItem("teacher_phone") || "";
+      const teacherName = profile?.fullName || localStorage.getItem("teacher_name") || localStorage.getItem("user_name") || "शिक्षक";
+      const teacherEmail = user?.email || profile?.email || localStorage.getItem("teacher_email") || "";
+      const teacherPhone = resolveTeacherPhone((profile as any)?.phone || (user as any)?.phoneNumber || localStorage.getItem("teacher_phone"));
 
       await processRazorpayPayment({
         amount: remainingAmount,
@@ -246,6 +247,16 @@ export function CCEQuotaProvider({ children }: { children: React.ReactNode }) {
               },
               { merge: true }
             );
+            if (teacherPhone) {
+              void sendPaymentConfirmationWhatsApp({
+                phone: teacherPhone,
+                name: teacherName,
+                sectionName: `CCE निकाल (${newQuota} विद्यार्थी कोटा)`,
+                validityDate: "वार्षिक (संपूर्ण वर्ष)",
+                receiptNo: paymentId,
+                userId: teacherId,
+              }).catch(() => null);
+            }
             toast.success(`₹${remainingAmount} पेमेंट यशस्वी! सर्व ${newQuota} विद्यार्थी आता अनलॉक झाले आहेत.`);
             setModalStep("closed");
           } catch (err: any) {

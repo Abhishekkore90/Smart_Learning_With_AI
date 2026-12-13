@@ -251,6 +251,9 @@ function TeacherSettings() {
       }
       localStorage.setItem("sqaaf_teacher_profile", JSON.stringify(updated));
       localStorage.setItem("teacher_name", formData.fullName);
+      if (formData.phone.trim()) {
+        localStorage.setItem("teacher_phone", formData.phone.trim());
+      }
       localStorage.setItem("teacher_principal_name", formData.principalName || formData.cookName || "");
       localStorage.setItem("teacher_school_name", formData.schoolName);
       localStorage.setItem("teacher_udise", formData.udise);

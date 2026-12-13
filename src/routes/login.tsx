@@ -330,9 +330,16 @@ function UnifiedLoginPortal() {
       if (effectiveUdise) {
         localStorage.setItem("teacher_udise", effectiveUdise);
       }
+      const resolvedPhone = userData.phone || userData.mobile || user.phoneNumber || "";
+      if (resolvedPhone) {
+        localStorage.setItem("teacher_phone", resolvedPhone);
+      }
+      localStorage.setItem("teacher_name", userData.fullName || user.displayName || "Educator");
+      localStorage.setItem("teacher_email", userData.email || user.email || email);
       localStorage.setItem("sqaaf_teacher_profile", JSON.stringify({
         fullName: userData.fullName || user.displayName || "Educator",
         email: userData.email || user.email || email,
+        phone: resolvedPhone,
         udise: effectiveUdise,
         schoolName: userData.schoolName || "",
         address: userData.address || "",
@@ -443,11 +450,18 @@ function UnifiedLoginPortal() {
     if (userData.udise) {
       localStorage.setItem("teacher_udise", userData.udise);
     }
+    const gPhone = userData.phone || user.phoneNumber || "";
+    if (gPhone) {
+      localStorage.setItem("teacher_phone", gPhone);
+    }
+    localStorage.setItem("teacher_name", userData.fullName || user.displayName || "Educator");
+    localStorage.setItem("teacher_email", userData.email || user.email || "");
     localStorage.setItem(
       "sqaaf_teacher_profile",
       JSON.stringify({
         fullName: userData.fullName || user.displayName || "Educator",
         email: userData.email || user.email || "",
+        phone: gPhone,
         udise: userData.udise || "",
         schoolName: userData.schoolName || "",
         address: userData.address || "",
@@ -668,11 +682,18 @@ function UnifiedLoginPortal() {
       if (userData.udise) {
         localStorage.setItem("teacher_udise", userData.udise);
       }
+      const fbPhone = userData.phone || user.phoneNumber || "";
+      if (fbPhone) {
+        localStorage.setItem("teacher_phone", fbPhone);
+      }
+      localStorage.setItem("teacher_name", userData.fullName || user.displayName || "Educator");
+      localStorage.setItem("teacher_email", userData.email || user.email || "");
       localStorage.setItem(
         "sqaaf_teacher_profile",
         JSON.stringify({
           fullName: userData.fullName || user.displayName || "Educator",
           email: userData.email || user.email || "",
+          phone: fbPhone,
           udise: userData.udise || "",
           schoolName: userData.schoolName || "",
           address: userData.address || "",
