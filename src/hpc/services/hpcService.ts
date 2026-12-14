@@ -15,6 +15,8 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { getCurrentAcademicYear } from "../utils/academicYear";
+// @ts-ignore
+import { getTeacherId } from "@/lib/teacherIsolationHelper";
 import {
   HpcStudentProfile,
   HpcSessionAssessment,
@@ -589,7 +591,8 @@ export async function getHpcStudentAttendance(
   studentId: string
 ) {
   try {
-    const ref = doc(db, "cce_attendance", `${classId}_${academicYear}_monthly`);
+    const teacherId = getTeacherId();
+    const ref = doc(db, "cce_attendance", `${teacherId}_${classId}_${academicYear}_monthly`);
     const snap = await getDoc(ref);
     if (snap.exists() && snap.data().records) {
       const recs = snap.data().records;
@@ -787,10 +790,11 @@ export async function saveHpcStudentProfile(profile: HpcStudentProfile): Promise
       console.warn("Could not sync to student_details:", e);
     }
 
-    // Also update cce_attendance monthly record if monthlyAttendance provided
+    // Also update cce_attendance monthly record if monthlyAttendance provided (strictly teacher-scoped)
     if (profile.monthlyAttendance && profile.classId && profile.academicYear) {
       try {
-        const attRef = doc(db, "cce_attendance", `${profile.classId}_${profile.academicYear}_monthly`);
+        const teacherId = getTeacherId();
+        const attRef = doc(db, "cce_attendance", `${teacherId}_${profile.classId}_${profile.academicYear}_monthly`);
         const snap = await getDoc(attRef);
         const currentData = snap.exists() ? snap.data() : { records: {} };
         const records = currentData.records || {};
@@ -798,13 +802,7 @@ export async function saveHpcStudentProfile(profile: HpcStudentProfile): Promise
           ...(records[profile.studentId] || {}),
           ...profile.monthlyAttendance,
         };
-        if (profile.rollNo) {
-          records[profile.rollNo] = {
-            ...(records[profile.rollNo] || {}),
-            ...profile.monthlyAttendance,
-          };
-        }
-        await setDoc(attRef, { records }, { merge: true });
+        await setDoc(attRef, { teacherId, class: profile.classId, academicYear: profile.academicYear, records }, { merge: true });
       } catch (e) {
         console.warn("Could not sync to cce_attendance:", e);
       }

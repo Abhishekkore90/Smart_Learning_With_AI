@@ -694,7 +694,7 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
                     ) : (
                       <Upload className="size-4" />
                     )}
-                    <span>{isImportingDocx ? "वाचत आहे..." : "Word फाईल निवडा (.docx)"}</span>
+                    <span>{isImportingDocx ? "वाचत आहे..." : "Word / PDF निवडा"}</span>
                   </button>
                   <input
                     ref={fileInputRef}

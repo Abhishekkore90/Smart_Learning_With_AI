@@ -855,15 +855,16 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
           return mergedRemarks;
         })(),
 
-        // Task 5: Attendance Data
+        // Task 5: Attendance Data (Strictly teacher-scoped)
         (async () => {
           let attData = {};
           let wdData = {};
-          const dIds = [
-            `${selectedClass}_${academicYear}_monthly`,
-            docId,
-            currentTeacherId ? `${currentTeacherId}_${selectedClass}_${academicYear}_monthly` : null,
-          ].filter(Boolean);
+          const dIds = currentTeacherId
+            ? [
+                `${currentTeacherId}_${selectedClass}_${academicYear}_monthly`,
+                `${currentTeacherId}_${docId}`,
+              ]
+            : [];
 
           for (const dId of dIds) {
             try {
@@ -878,12 +879,14 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
             } catch (e) { }
           }
 
-          try {
-            const wdSnap = await getDoc(doc(db, "cce_working_days", docId));
-            if (wdSnap.exists()) {
-              wdData = { ...wdData, ...(wdSnap.data().days || wdSnap.data()) };
-            }
-          } catch (e) { }
+          if (currentTeacherId) {
+            try {
+              const wdSnap = await getDoc(doc(db, "cce_working_days", `${currentTeacherId}_${selectedClass}_${academicYear}`));
+              if (wdSnap.exists()) {
+                wdData = { ...wdData, ...(wdSnap.data().days || wdSnap.data()) };
+              }
+            } catch (e) { }
+          }
 
           return { attendance: attData, workingDays: wdData };
         })(),
@@ -1618,14 +1621,10 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
       if (match && match.presentDays !== undefined && match.presentDays !== null && match.presentDays !== "") return Number(match.presentDays);
     }
     if (attendanceData) {
-      const stdKeys = [student.id, student.studentId, student.saralId, student.penNo, student.rollNo, String(student.rollNo)].filter(Boolean);
+      const stdKeys = [student.id, student.studentId].filter(Boolean);
       let stdAttMap = null;
       for (const k of stdKeys) {
         if (attendanceData[k]) { stdAttMap = attendanceData[k]; break; }
-      }
-      if (!stdAttMap && (student.fullName || student.name)) {
-        const nKey = (student.fullName || student.name).trim();
-        if (attendanceData[nKey]) stdAttMap = attendanceData[nKey];
       }
       if (stdAttMap && typeof stdAttMap === "object") {
         const val = stdAttMap[m.key.toLowerCase()] || stdAttMap[m.label];

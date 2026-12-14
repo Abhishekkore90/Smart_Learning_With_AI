@@ -286,7 +286,7 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
     try {
       const parsed = await parseMCQWordFile(file);
       if (!parsed.questions || parsed.questions.length === 0) {
-        toast.error("Word फाईलमधून प्रश्न ओळखता आले नाहीत. कृपया फॉरमॅट तपासा.");
+        toast.error("फाईलमधून प्रश्न ओळखता आले नाहीत. कृपया फॉरमॅट तपासा.");
         return;
       }
 
@@ -300,10 +300,10 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
       setWordFormDate(activeDate || todayStr);
       setConfirmSectionTab("all");
       setShowWordConfirmModal(true);
-      toast.success(`Word फाईलमधून एकूण ${parsed.questions.length} प्रश्न यशस्वीपणे ओळखले! 🎉`);
+      toast.success(`फाईलमधून एकूण ${parsed.questions.length} प्रश्न यशस्वीपणे ओळखले! 🎉`);
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || "Word फाईल वाचताना त्रुटी आली.");
+      toast.error(err.message || "फाईल वाचताना त्रुटी आली.");
     } finally {
       setIsParsingWord(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -386,11 +386,11 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
 
   return (
     <div className="w-full space-y-6">
-      {/* Hidden File Input for Word .docx */}
+      {/* Hidden File Input for Word (.docx) & PDF (.pdf) */}
       <input
         ref={fileInputRef}
         type="file"
-        accept=".docx,.doc"
+        accept=".docx,.doc,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
         onChange={handleWordFileChange}
         className="hidden"
       />
@@ -408,26 +408,26 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
               दैनिक MCQ स्वाध्याय अपलोड करा
             </h2>
             <p className="text-xs sm:text-sm text-indigo-100 leading-relaxed font-medium">
-              येथून Word (.docx) फाईल अपलोड करून सेकंदात प्रश्न तयार करा, किंवा मॅन्युअली प्रश्न जोडा. कॅलेंडरद्वारे कोणत्याही तारखेसाठी स्वाध्याय प्रकाशित करा.
+              येथून Word (.docx) किंवा PDF (.pdf) फाईल अपलोड करून सेकंदात प्रश्न तयार करा, किंवा मॅन्युअली प्रश्न जोडा. कॅलेंडरद्वारे कोणत्याही तारखेसाठी स्वाध्याय प्रकाशित करा.
             </p>
           </div>
 
           {/* TWO PRIMARY UPLOAD ACTIONS */}
           <div className="flex items-center gap-3 flex-wrap shrink-0">
-            {/* 1. Upload Word File Button */}
+            {/* 1. Upload Word / PDF File Button */}
             <button
               type="button"
               disabled={isParsingWord}
               onClick={() => fileInputRef.current?.click()}
               className="flex items-center gap-2.5 px-5 py-3 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white shadow-xl hover:shadow-2xl transition-all active:scale-95 cursor-pointer disabled:opacity-60 border border-emerald-400/30"
-              title="Word (.docx) फाईलमधून स्वयंचलित MCQ प्रश्न अपलोड करा"
+              title="Word (.docx) किंवा PDF (.pdf) फाईलमधून स्वयंचलित MCQ प्रश्न अपलोड करा"
             >
               {isParsingWord ? (
                 <Loader2 className="size-4.5 animate-spin" />
               ) : (
                 <FileText className="size-4.5" />
               )}
-              <span>{isParsingWord ? "फाईल तपासत आहे..." : "Word फाईल अपलोड करा (.docx)"}</span>
+              <span>{isParsingWord ? "फाईल तपासत आहे..." : "Word / PDF फाईल अपलोड करा"}</span>
             </button>
 
             {/* 2. Direct Paste Questions Text */}

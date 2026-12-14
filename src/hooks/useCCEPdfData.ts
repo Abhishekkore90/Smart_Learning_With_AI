@@ -220,12 +220,12 @@ export function useCCEPdfData(currentClass: string, academicYear: string, medium
         setRemarksSem1(rem1Data);
         setRemarksSem2(rem2Data);
 
-        // 6. Fetch Attendance
-        const attSnap = await getDoc(doc(db, "cce_attendance", `${currentClass}_${academicYear}_monthly`));
-        if (attSnap.exists()) setAttendance(attSnap.data().records || {});
+        // 6. Fetch Attendance (Strictly teacher-scoped)
+        const attSnap = await getDoc(doc(db, "cce_attendance", `${teacherId}_${currentClass}_${academicYear}_monthly`));
+        setAttendance(attSnap.exists() ? attSnap.data().records || {} : {});
 
-        const wdSnap = await getDoc(doc(db, "cce_working_days", `${currentClass}_${academicYear}`));
-        if (wdSnap.exists()) setWorkingDays(wdSnap.data().days || {});
+        const wdSnap = await getDoc(doc(db, "cce_working_days", `${teacherId}_${currentClass}_${academicYear}`));
+        setWorkingDays(wdSnap.exists() ? wdSnap.data().days || {} : {});
 
         // 7. Fetch Learning Outcomes Ratings
         const out1Snap = await getDoc(doc(db, "cce_outcomes", `${currentClass}_${academicYear}_sem1`));

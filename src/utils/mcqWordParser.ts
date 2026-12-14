@@ -88,7 +88,10 @@ function detectDateFromText(text: string): string {
   return "";
 }
 
-function extractOptionsFromText(text: string): { label: string; text: string }[] {
+function extractOptionsFromText(
+  text: string,
+  options?: { bracketedOnly?: boolean }
+): { label: string; text: string }[] {
   const results: { label: string; text: string }[] = [];
   const cleanedText = text.replace(/\u00a0/g, " ").trim();
   const segments = cleanedText.includes("|")
@@ -108,8 +111,12 @@ function extractOptionsFromText(text: string): { label: string; text: string }[]
       }
     }
 
-    // 2. If no bracketed options in segment, try 1) opt1, 2) opt2 or A) optA, B) optB
-    if (!foundInSeg) {
+    // 2. If no bracketed options in segment (and not restricted to bracketed-only), try 1) opt1, 2) opt2 or अ) opt1, ब) opt2
+    if (!foundInSeg && !options?.bracketedOnly) {
+      // Avoid matching match-the-following rows like "अ) X — 1) Y" as two options
+      if (/^[अ-ड]\)\s+.*[—–\-]\s*[1-4१-४]\)/.test(seg)) {
+        continue;
+      }
       const parenRegex = /(?:^|\s+)([1-4१-४A-Da-dअ-ड])\)\s+([\s\S]*?)(?=\s+[1-4१-४A-Da-dअ-ड]\)|$)/g;
       let m2: RegExpExecArray | null;
       while ((m2 = parenRegex.exec(seg)) !== null) {
@@ -140,20 +147,26 @@ function isAnswerKeyHeaderLine(line: string): boolean {
 }
 
 function isIgnorableMetaLine(line: string): boolean {
-  const t = line.replace(/[|]/g, " ").trim();
+  const t = line.replace(/[|]/g, " ").replace(/\s+/g, " ").trim();
   return (
     t.startsWith("सूचना") ||
     t.startsWith("विद्यार्थ्या") ||
+    t.startsWith("हजेरी") ||
+    t.startsWith("शाळा") ||
     t.startsWith("दिवस क्र") ||
     t.startsWith("दिनांक") ||
     t.startsWith("वार :") ||
     t.startsWith("वार:") ||
     t.startsWith("विषय :") ||
     t.startsWith("विषय:") ||
+    t.startsWith("घटक :") ||
+    t.startsWith("घटक:") ||
     t.startsWith("पाठ / घटक") ||
     t.startsWith("योग्य पर्याय निवडून") ||
     t.startsWith("पालकांची स्वाक्षरी") ||
     t.startsWith("वर्गशिक्षक स्वाक्षरी") ||
+    t.startsWith("***") ||
+    /\|\s*पान\s*[0-9०-९]*\s*$/i.test(line.trim()) ||
     /^पान\s*[:\-]?\s*[0-9०-९]*$/i.test(t) ||
     /^गुण\s*[:\-]/i.test(t)
   );
@@ -163,9 +176,9 @@ function parseAnswerKeyLines(answerKeyLines: string[]): Record<string, number> {
   const answerKeyMap: Record<string, number> = {};
   if (answerKeyLines.length === 0) return answerKeyMap;
 
-  // Join lines so wrapped table cells like "10 -\n(3)" become "10 - (3)"
+  // Join lines so wrapped table cells like "10 -\n(3)" or "प्र. 1 → (2)" match cleanly
   const joined = answerKeyLines.join(" ").replace(/\u00a0/g, " ").replace(/\|/g, " ");
-  const pairRegex = /([0-9०-९]+)\s*[:.\-–—]+\s*\(?\s*([1-4१-४A-Da-dअ-ड])\s*\)?/g;
+  const pairRegex = /([0-9०-९]+)\s*(?:[:.\-–—→⇒=]|->|=>)+\s*\(?\s*([1-4१-४A-Da-dअ-ड])\s*\)?/g;
   for (const m of joined.matchAll(pairRegex)) {
     const qNum = parseInt(toWesternNum(m[1]), 10);
     if (!isNaN(qNum) && qNum >= 1 && qNum <= 200) {
@@ -197,7 +210,7 @@ function parseAnswerKeyLines(answerKeyLines: string[]): Record<string, number> {
 
 function matchQuestionLine(
   line: string,
-  currentQ: { qNumber: number; options: string[] } | null
+  currentQ: { qNumber: number; options: string[]; bodyLines?: string[] } | null
 ): { qNum: number; text: string } | null {
   if (line.includes("विद्यार्थ्याचे") || line.includes("एकूण प्रश्न") || isIgnorableMetaLine(line)) {
     return null;
@@ -209,7 +222,7 @@ function matchQuestionLine(
     return null;
   }
 
-  // Check "(1) Question..." or "1) Question..." or "1. Question..." or "प्र.1 Question..."
+  // Check "(1) Question..." or "1) Question..." or "1. Question..." or "प्र. 1) Question..."
   const bracketedQ = line.match(/^\(([0-9०-९]+)\)\s+(.+)/);
   if (bracketedQ) {
     const qNum = parseInt(toWesternNum(bracketedQ[1]), 10);
@@ -233,15 +246,62 @@ function matchQuestionLine(
     return { qNum, text: bracketedQ[2].trim() };
   }
 
-  const plainQ = line.match(/^(?:(?:प्र(?:श्न)?|Q(?:uestion)?)\s*[\s.]*)?([0-9०-९]+)[\s.)\-]+(.+)/i);
+  const prefixedQ = line.match(/^(?:प्र(?:श्न)?|Q(?:uestion)?)\s*[.:)\-]?\s*([0-9०-९]+)[\s.):\-]+(.+)/i);
+  const plainQ = prefixedQ || line.match(/^([0-9०-९]+)(?:\)\s*|\.\s+|\s*[\-–—]\s+)(.+)/);
   if (plainQ) {
     const qNum = parseInt(toWesternNum(plainQ[1]), 10);
     if (!isNaN(qNum) && qNum >= 1) {
+      // Prevent "1) opt" .. "4) opt" inside an active question from prematurely starting a new question
+      if (currentQ && !prefixedQ && qNum >= 1 && qNum <= 4 && line.match(/^[0-9०-९]+\)/)) {
+        const filledCount = currentQ.options.filter(Boolean).length;
+        const hasBodyBracketed = (currentQ.bodyLines || []).some((l) => /^\([1-4१-४A-Da-dअ-ड]\)/.test(l));
+        if (qNum !== currentQ.qNumber + 1 || (filledCount < 4 && !hasBodyBracketed)) {
+          return null;
+        }
+      }
       return { qNum, text: plainQ[2].trim() };
     }
   }
 
   return null;
+}
+
+function finalizeQuestionBody(
+  initialQuestion: string,
+  bodyLines: string[],
+  existingOptions: string[]
+): { question: string; options: string[] } {
+  const hasBracketedOptions = bodyLines.some(
+    (l) => extractOptionsFromText(l, { bracketedOnly: true }).length > 0
+  );
+
+  let questionText = initialQuestion.trim();
+  const options = [...existingOptions];
+
+  for (const raw of bodyLines) {
+    const found = extractOptionsFromText(raw, { bracketedOnly: hasBracketedOptions });
+    if (found.length > 0) {
+      for (const fo of found) {
+        const rawLabel = toWesternNum(fo.label);
+        let optIdx = options.length;
+        if (/[1-4]/.test(rawLabel)) optIdx = parseInt(rawLabel, 10) - 1;
+        else if (/[A-Da-d]/.test(rawLabel)) optIdx = rawLabel.toUpperCase().charCodeAt(0) - 65;
+        else if (rawLabel === "अ") optIdx = 0;
+        else if (rawLabel === "ब") optIdx = 1;
+        else if (rawLabel === "क") optIdx = 2;
+        else if (rawLabel === "ड") optIdx = 3;
+        options[optIdx] = fo.text;
+      }
+      continue;
+    }
+
+    // Only append to question text before real options start (preserves sub-statements अ) ब) क) ड) & match pairs)
+    if (options.filter(Boolean).length === 0 && !isIgnorableMetaLine(raw)) {
+      questionText += (questionText ? "\n" : "") + raw;
+    }
+  }
+
+  return { question: questionText, options };
 }
 
 /**
@@ -322,10 +382,14 @@ export function parseMCQFromDOM(doc: Document, fileName?: string): ParsedMCQResu
   const sectionQuestions: Record<string, MCQQuestion[]> = {};
 
   let currentSection = "सामान्य";
-  let currentQ: (MCQQuestion & { section: string; qNumber: number }) | null = null;
+  let currentQ: (MCQQuestion & { section: string; qNumber: number; bodyLines: string[] }) | null = null;
 
   const flushCurrentQ = () => {
     if (currentQ && currentQ.question) {
+      const finalized = finalizeQuestionBody(currentQ.question, currentQ.bodyLines, []);
+      currentQ.question = finalized.question;
+      currentQ.options = finalized.options;
+
       while (currentQ.options.length < 4) {
         currentQ.options.push("");
       }
@@ -400,8 +464,8 @@ export function parseMCQFromDOM(doc: Document, fileName?: string): ParsedMCQResu
       }
     }
 
-    // Detect Section Header: e.g. "| भाग 1 : मराठी |", "विभाग २ : गणित"
-    const secMatch = rawLine.match(/(?:\|?\s*(?:भाग|विभाग|विषय)\s*[0-9०-९]*\s*[:\-]\s*([^|]+)\s*\|?)/i);
+    // Detect Section Header: e.g. "| भाग 1 : मराठी |", "विभाग अ : भारतीय संविधान (25 गुण)"
+    const secMatch = rawLine.match(/(?:\|?\s*(?:भाग|विभाग|विषय)\s*(?:[0-9०-९]+|[अ-डA-Da-d])?\s*[:\-–—]\s*([^|]+)\s*\|?)/i);
     if (secMatch && !rawLine.includes("विद्यार्थ्याचे") && !rawLine.includes("एकूण प्रश्न")) {
       flushCurrentQ();
       currentSection = secMatch[1].trim();
@@ -441,6 +505,7 @@ export function parseMCQFromDOM(doc: Document, fileName?: string): ParsedMCQResu
         qNumber: qMatch.qNum,
         section: currentSection,
         question: qMatch.text,
+        bodyLines: [],
         options: [],
         correctIndex: -1,
         explanation: "",
@@ -449,29 +514,26 @@ export function parseMCQFromDOM(doc: Document, fileName?: string): ParsedMCQResu
       continue;
     }
 
-    // Check if line has options: e.g. "(1) चंद्र (2) रवी"
-    const foundOptions = extractOptionsFromText(rawLine);
-    if (foundOptions.length > 0 && currentQ) {
-      for (const fo of foundOptions) {
-        const rawLabel = toWesternNum(fo.label);
-        let optIdx = currentQ.options.length;
-        if (/[1-4]/.test(rawLabel)) optIdx = parseInt(rawLabel, 10) - 1;
-        else if (/[A-Da-d]/.test(rawLabel)) optIdx = rawLabel.toUpperCase().charCodeAt(0) - 65;
-        else if (rawLabel === "अ") optIdx = 0;
-        else if (rawLabel === "ब") optIdx = 1;
-        else if (rawLabel === "क") optIdx = 2;
-        else if (rawLabel === "ड") optIdx = 3;
-
-        currentQ.options[optIdx] = fo.text;
+    if (currentQ) {
+      // Eagerly track bracketed (1)..(4) options so sequential question matching remains accurate
+      const bracketedOpts = extractOptionsFromText(rawLine, { bracketedOnly: true });
+      if (bracketedOpts.length > 0) {
+        for (const fo of bracketedOpts) {
+          const rawLabel = toWesternNum(fo.label);
+          let optIdx = currentQ.options.length;
+          if (/[1-4]/.test(rawLabel)) optIdx = parseInt(rawLabel, 10) - 1;
+          else if (/[A-Da-d]/.test(rawLabel)) optIdx = rawLabel.toUpperCase().charCodeAt(0) - 65;
+          else if (rawLabel === "अ") optIdx = 0;
+          else if (rawLabel === "ब") optIdx = 1;
+          else if (rawLabel === "क") optIdx = 2;
+          else if (rawLabel === "ड") optIdx = 3;
+          currentQ.options[optIdx] = fo.text;
+        }
+      }
+      if (!isIgnorableMetaLine(rawLine)) {
+        currentQ.bodyLines.push(rawLine);
       }
       continue;
-    }
-
-    // If we have an active question with no options yet, append line to question text
-    if (currentQ && currentQ.options.length === 0) {
-      if (!isIgnorableMetaLine(rawLine)) {
-        currentQ.question += " " + rawLine;
-      }
     }
   }
 
@@ -561,10 +623,14 @@ export function parseMCQRawText(rawText: string, fileName?: string): ParsedMCQRe
   const sectionQuestions: Record<string, MCQQuestion[]> = {};
 
   let currentSection = "सामान्य";
-  let currentQ: (MCQQuestion & { section: string; qNumber: number }) | null = null;
+  let currentQ: (MCQQuestion & { section: string; qNumber: number; bodyLines: string[] }) | null = null;
 
   const flushCurrentQ = () => {
     if (currentQ && currentQ.question) {
+      const finalized = finalizeQuestionBody(currentQ.question, currentQ.bodyLines, []);
+      currentQ.question = finalized.question;
+      currentQ.options = finalized.options;
+
       while (currentQ.options.length < 4) {
         currentQ.options.push("");
       }
@@ -629,7 +695,7 @@ export function parseMCQRawText(rawText: string, fileName?: string): ParsedMCQRe
       continue;
     }
 
-    const sectionMatch = line.match(/(?:\|?\s*(?:भाग|विभाग|विषय)\s*[0-9०-९]*\s*[:\-]\s*([^|]+)\s*\|?)/i);
+    const sectionMatch = line.match(/(?:\|?\s*(?:भाग|विभाग|विषय)\s*(?:[0-9०-९]+|[अ-डA-Da-d])?\s*[:\-–—]\s*([^|]+)\s*\|?)/i);
     if (sectionMatch && !line.includes("विद्यार्थ्याचे") && !line.includes("एकूण प्रश्न")) {
       flushCurrentQ();
       currentSection = sectionMatch[1].trim();
@@ -661,6 +727,7 @@ export function parseMCQRawText(rawText: string, fileName?: string): ParsedMCQRe
         qNumber: qMatch.qNum,
         section: currentSection,
         question: qMatch.text,
+        bodyLines: [],
         options: [],
         correctIndex: -1,
         explanation: "",
@@ -669,27 +736,25 @@ export function parseMCQRawText(rawText: string, fileName?: string): ParsedMCQRe
       continue;
     }
 
-    const foundOptions = extractOptionsFromText(line);
-    if (foundOptions.length > 0 && currentQ) {
-      for (const fo of foundOptions) {
-        const rawLabel = toWesternNum(fo.label);
-        let optIdx = currentQ.options.length;
-        if (/[1-4]/.test(rawLabel)) optIdx = parseInt(rawLabel, 10) - 1;
-        else if (/[A-Da-d]/.test(rawLabel)) optIdx = rawLabel.toUpperCase().charCodeAt(0) - 65;
-        else if (rawLabel === "अ") optIdx = 0;
-        else if (rawLabel === "ब") optIdx = 1;
-        else if (rawLabel === "क") optIdx = 2;
-        else if (rawLabel === "ड") optIdx = 3;
-
-        currentQ.options[optIdx] = fo.text;
+    if (currentQ) {
+      const bracketedOpts = extractOptionsFromText(line, { bracketedOnly: true });
+      if (bracketedOpts.length > 0) {
+        for (const fo of bracketedOpts) {
+          const rawLabel = toWesternNum(fo.label);
+          let optIdx = currentQ.options.length;
+          if (/[1-4]/.test(rawLabel)) optIdx = parseInt(rawLabel, 10) - 1;
+          else if (/[A-Da-d]/.test(rawLabel)) optIdx = rawLabel.toUpperCase().charCodeAt(0) - 65;
+          else if (rawLabel === "अ") optIdx = 0;
+          else if (rawLabel === "ब") optIdx = 1;
+          else if (rawLabel === "क") optIdx = 2;
+          else if (rawLabel === "ड") optIdx = 3;
+          currentQ.options[optIdx] = fo.text;
+        }
+      }
+      if (!isIgnorableMetaLine(line)) {
+        currentQ.bodyLines.push(line);
       }
       continue;
-    }
-
-    if (currentQ && currentQ.options.length === 0) {
-      if (!isIgnorableMetaLine(line)) {
-        currentQ.question += " " + line;
-      }
     }
   }
 
@@ -713,16 +778,14 @@ export function parseMCQRawText(rawText: string, fileName?: string): ParsedMCQRe
  */
 export async function parseMCQPdfFile(file: File): Promise<ParsedMCQResult> {
   const pdfjsLib = await import("pdfjs-dist");
-  if (typeof window !== "undefined" && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-    try {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-        "pdfjs-dist/build/pdf.worker.min.mjs",
-        import.meta.url
-      ).toString();
-    } catch {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version || "4.10.38"}/build/pdf.worker.min.mjs`;
-    }
+  if (typeof window !== "undefined") {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
   }
+
+  const SUPERSCRIPTS: Record<string, string> = {
+    "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴",
+    "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
+  };
 
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -731,27 +794,54 @@ export async function parseMCQPdfFile(file: File): Promise<ParsedMCQResult> {
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
     const textContent = await page.getTextContent();
-    const rows: { y: number; items: { x: number; str: string }[] }[] = [];
+    const rows: { y: number; baseScale: number; items: { x: number; y: number; w: number; scale: number; str: string }[] }[] = [];
 
     for (const item of textContent.items as any[]) {
       const str = (item.str || "").replace(/\u00a0/g, " ");
       if (!str.trim()) continue;
       const x = item.transform?.[4] ?? 0;
       const y = item.transform?.[5] ?? 0;
-      let row = rows.find((r) => Math.abs(r.y - y) <= 4);
+      const scale = Math.abs(item.transform?.[0] ?? item.height ?? 10) || 10;
+      const w = Math.max(0, Number(item.width) || 0);
+      let row = rows.find((r) => Math.abs(r.y - y) <= 5);
       if (!row) {
-        row = { y, items: [] };
+        row = { y, baseScale: scale, items: [] };
         rows.push(row);
+      } else if (scale > row.baseScale) {
+        row.baseScale = scale;
       }
-      row.items.push({ x, str });
+      row.items.push({ x, y, w, scale, str });
     }
 
     // Sort top-to-bottom (higher Y is higher on PDF page) and left-to-right
     rows.sort((a, b) => b.y - a.y);
     for (const row of rows) {
       row.items.sort((a, b) => a.x - b.x);
-      const lineText = row.items.map((it) => it.str).join(" ").replace(/\s+/g, " ").trim();
-      if (lineText) allLines.push(lineText);
+      let lineText = "";
+      for (let idx = 0; idx < row.items.length; idx++) {
+        const it = row.items[idx];
+        let token = it.str;
+        const isSup =
+          idx > 0 &&
+          it.scale < row.baseScale * 0.78 &&
+          it.y > row.y + 1.5 &&
+          /^[0-9]+$/.test(token.trim());
+        if (isSup) {
+          token = token.trim().replace(/[0-9]/g, (d) => SUPERSCRIPTS[d] || d);
+          lineText += token;
+          continue;
+        }
+        if (idx === 0) {
+          lineText += token;
+        } else {
+          const prev = row.items[idx - 1];
+          const gap = it.x - (prev.x + prev.w);
+          const needsSpace = gap > 1.8 && !prev.str.endsWith(" ") && !token.startsWith(" ");
+          lineText += (needsSpace ? " " : "") + token;
+        }
+      }
+      const normalizedLine = lineText.replace(/\s+/g, " ").trim();
+      if (normalizedLine) allLines.push(normalizedLine);
     }
   }
 

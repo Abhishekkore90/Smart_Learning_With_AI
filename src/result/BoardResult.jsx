@@ -845,16 +845,18 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
         console.error("Error fetching remarks:", e);
       }
 
-      // 5. Fetch Working Days & Attendance Data
+      // 5. Fetch Working Days & Attendance Data (Strictly teacher-scoped)
       try {
         let computedTotalWorkingDays = 0;
         try {
           let wDaysObj = null;
-          // Try term-specific doc first, then legacy combined doc
-          const wDocIdsToTry = [
-            `${selectedClass}_${academicYear}_${termSuffix}`,
-            `${selectedClass}_${academicYear}`,
-          ];
+          // Try teacher-scoped term-specific doc first, then teacher-scoped combined doc
+          const wDocIdsToTry = currentTeacherId
+            ? [
+                `${currentTeacherId}_${selectedClass}_${academicYear}_${termSuffix}`,
+                `${currentTeacherId}_${selectedClass}_${academicYear}`,
+              ]
+            : [];
           for (const wDocId of wDocIdsToTry) {
             const wSnap = await getDoc(doc(db, "cce_working_days", wDocId));
             if (wSnap.exists()) {
@@ -862,16 +864,16 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
               break;
             }
           }
-          if (!wDaysObj) {
-            const legacyWSnap = await getDoc(doc(db, "cce_attendance", `${selectedClass}_${academicYear}_working_days`));
+          if (!wDaysObj && currentTeacherId) {
+            const legacyWSnap = await getDoc(doc(db, "cce_attendance", `${currentTeacherId}_${selectedClass}_${academicYear}_working_days`));
             if (legacyWSnap.exists()) {
               wDaysObj = legacyWSnap.data().workingDays || legacyWSnap.data().days || legacyWSnap.data();
             }
           }
 
-          if (!wDaysObj) {
+          if (!wDaysObj && currentTeacherId) {
             try {
-              const cachedWDays = localStorage.getItem(`cce_working_days_${selectedClass}_${academicYear}`);
+              const cachedWDays = localStorage.getItem(`cce_working_days_${currentTeacherId}_${selectedClass}_${academicYear}`);
               if (cachedWDays) wDaysObj = JSON.parse(cachedWDays);
             } catch(e) {}
           }
@@ -894,18 +896,20 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
 
         let attMap = {};
 
-        // 5a. Try loading from term-specific _monthly doc first, then combined fallback
-        const monthlyDocIdsToTry = [
-          `${selectedClass}_${academicYear}_${termSuffix}_monthly`,
-          `${selectedClass}_${academicYear}_monthly`,
-        ];
+        // 5a. Try loading from teacher-scoped term-specific _monthly doc first, then teacher-scoped combined fallback
+        const monthlyDocIdsToTry = currentTeacherId
+          ? [
+              `${currentTeacherId}_${selectedClass}_${academicYear}_${termSuffix}_monthly`,
+              `${currentTeacherId}_${selectedClass}_${academicYear}_monthly`,
+            ]
+          : [];
         for (const monthlyDocId of monthlyDocIdsToTry) {
           try {
             const monthlySnap = await getDoc(doc(db, "cce_attendance", monthlyDocId));
             if (monthlySnap.exists()) {
             const recs = monthlySnap.data().records || monthlySnap.data();
             if (recs && typeof recs === "object") {
-              // Structure: { studentId: { jun: 20, jul: 22, ... }, ... }
+              // Structure: { studentId: { june: 20, july: 22, ... }, ... }
               Object.entries(recs).forEach(([stdKey, stdVal]) => {
                 if (!attMap[stdKey]) attMap[stdKey] = {};
                 if (typeof stdVal === "object" && stdVal !== null) {
@@ -920,12 +924,12 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
           } catch (e) {}
         }
 
-        // 5b. Try localStorage cache if no Firestore data
-        if (Object.keys(attMap).length === 0) {
+        // 5b. Try teacher-scoped localStorage cache if no Firestore data
+        if (Object.keys(attMap).length === 0 && currentTeacherId) {
           try {
             const cacheKeysToTry = [
-              `cce_monthly_attendance_${selectedClass}_${academicYear}_${termSuffix}`,
-              `cce_monthly_attendance_${selectedClass}_${academicYear}`,
+              `cce_monthly_attendance_${currentTeacherId}_${selectedClass}_${academicYear}_${termSuffix}`,
+              `cce_monthly_attendance_${currentTeacherId}_${selectedClass}_${academicYear}`,
             ];
             let cached = null;
             for (const cKey of cacheKeysToTry) {
@@ -948,28 +952,10 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
           } catch (e) {}
         }
 
-        // 5c. Also try Bunny CDN fallback
-        if (Object.keys(attMap).length === 0) {
+        // 5c. Also try teacher-scoped docId fallback
+        if (Object.keys(attMap).length === 0 && currentTeacherId) {
           try {
-            const { fetchJsonFromBunny } = await import("@/lib/bunnyStorage");
-            const bunnyAtt = await fetchJsonFromBunny(`cce_results/${selectedClass}_${academicYear}_attendance.json`);
-            if (bunnyAtt && typeof bunnyAtt === "object" && Object.keys(bunnyAtt).length > 0) {
-              Object.entries(bunnyAtt).forEach(([stdKey, stdVal]) => {
-                if (!attMap[stdKey]) attMap[stdKey] = {};
-                if (typeof stdVal === "object" && stdVal !== null) {
-                  Object.assign(attMap[stdKey], stdVal);
-                } else if (typeof stdVal === "number") {
-                  attMap[stdKey] = { total: stdVal };
-                }
-              });
-            }
-          } catch (e) {}
-        }
-
-        // 5d. Also try legacy docId fallback
-        if (Object.keys(attMap).length === 0) {
-          try {
-            const attSnap = await getDoc(doc(db, "cce_attendance", docId));
+            const attSnap = await getDoc(doc(db, "cce_attendance", `${currentTeacherId}_${docId}`));
             if (attSnap.exists()) {
               const data = attSnap.data().attendanceData || attSnap.data();
               if (data && typeof data === "object") {
@@ -2590,20 +2576,16 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
           const getStudentAttendanceDays = (student) => {
             if (!student) return 0;
             const sId = String(student.id || "").trim();
-            const sRoll = student.rollNo !== undefined && student.rollNo !== null ? String(student.rollNo).trim() : "";
-            const sName = String(student.name || "").trim().toLowerCase();
-            const sFullName = String(student.fullName || "").trim().toLowerCase();
+            const sStudentId = String(student.studentId || "").trim();
 
-            let rec = attendanceData[sId] || attendanceData[sRoll] || attendanceData[student.name] || attendanceData[student.fullName] || null;
+            let rec = attendanceData[sId] || (sStudentId ? attendanceData[sStudentId] : null) || null;
 
             if (!rec || (typeof rec === "object" && Object.keys(rec).length === 0)) {
               for (const [aKey, aVal] of Object.entries(attendanceData)) {
                 const lowerKey = String(aKey).trim().toLowerCase();
                 if (
                   (sId && lowerKey === sId.toLowerCase()) ||
-                  (sRoll && (lowerKey === sRoll.toLowerCase() || lowerKey === `roll_${sRoll.toLowerCase()}`)) ||
-                  (sName && (lowerKey === sName || lowerKey === sName.replace(/\s+/g, ""))) ||
-                  (sFullName && (lowerKey === sFullName || lowerKey === sFullName.replace(/\s+/g, "")))
+                  (sStudentId && lowerKey === sStudentId.toLowerCase())
                 ) {
                   rec = aVal;
                   break;

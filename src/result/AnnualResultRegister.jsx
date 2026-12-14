@@ -318,15 +318,16 @@ export default function AnnualResultRegister({ initialClass, initialYear, initia
           return merged;
         })(),
 
-        // Task 5: Attendance Data
+        // Task 5: Attendance Data (Strictly teacher-scoped)
         (async () => {
           let attMap = {};
           try {
-            const attDocIds = [
-              `${currentTeacherId}_${selectedClass}_${academicYear}_monthly`,
-              `${selectedClass}_${academicYear}_monthly`,
-              `${selectedClass}_${academicYear}`,
-            ];
+            const attDocIds = currentTeacherId
+              ? [
+                  `${currentTeacherId}_${selectedClass}_${academicYear}_monthly`,
+                  `${currentTeacherId}_${selectedClass}_${academicYear}`,
+                ]
+              : [];
             const snaps = await Promise.all(attDocIds.map(id => getDoc(doc(db, "cce_attendance", id)).catch(() => null)));
             for (const snap of snaps) {
               if (snap && snap.exists()) {
@@ -381,7 +382,7 @@ export default function AnnualResultRegister({ initialClass, initialYear, initia
       if (m !== undefined && m !== null) return Number(m) || 0;
     }
 
-    const stdKeys = [student.id, student.rollNo, String(student.rollNo), student.name, student.fullName, student.studentId].filter(Boolean);
+    const stdKeys = [student.id, student.studentId].filter(Boolean);
 
     let stdRec = null;
     if (termData && typeof termData === "object") {
@@ -445,7 +446,7 @@ export default function AnnualResultRegister({ initialClass, initialYear, initia
     if (student.presentDays && Number(student.presentDays) > 0) return Number(student.presentDays);
     if (student.totalPresent && Number(student.totalPresent) > 0) return Number(student.totalPresent);
 
-    const stdKeys = [student.id, student.rollNo, String(student.rollNo), student.name, student.fullName, student.studentId].filter(Boolean);
+    const stdKeys = [student.id, student.studentId].filter(Boolean);
     if (attData && typeof attData === "object") {
       for (const k of stdKeys) {
         const rec = attData[k];
