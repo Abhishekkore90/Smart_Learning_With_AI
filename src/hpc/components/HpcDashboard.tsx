@@ -30,12 +30,16 @@ import {
   Zap,
   UserPlus,
   Printer,
+  FileSpreadsheet,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useHpcQuota, HpcQuotaBanner, HpcLockTag } from "./HpcQuotaContext";
 import { HpcStageId } from "../types/hpc";
 import { HPC_STAGES_INFO } from "../data/hpcCurricularGoals";
 import { HpcAddStudentModal } from "./HpcAddStudentModal";
 import { HpcPdfProgressModal } from "./HpcPdfProgressModal";
+import { PromoteStudentsPanel } from "@/components/teacher/PromoteStudentsPanel";
+import { ExcelStudentImportModal } from "@/components/teacher/ExcelStudentImportModal";
 import {
   getHpcProgressForClass,
   HpcStudentProgressItem,
@@ -170,8 +174,10 @@ export function HpcDashboard() {
   const [loading, setLoading] = useState(true);
   const [progressItems, setProgressItems] = useState<HpcStudentProgressItem[]>([]);
 
-  // Add Student Modal State
+  // Add Student, Excel Import & Promote Class Modal State
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
+  const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
+  const [isPromoteOpen, setIsPromoteOpen] = useState(false);
 
   // Preview & Download Modal State
   const [previewStudent, setPreviewStudent] = useState<any | null>(null);
@@ -225,6 +231,14 @@ export function HpcDashboard() {
     loadProgress();
   }, [selectedClass, academicYear, selectedMedium]);
 
+  useEffect(() => {
+    const onPromoted = () => {
+      loadProgress();
+    };
+    window.addEventListener("hpc_students_promoted", onPromoted);
+    return () => window.removeEventListener("hpc_students_promoted", onPromoted);
+  }, [selectedClass, academicYear, selectedMedium]);
+
   // Filtered Students
   const filteredStudents = useMemo(() => {
     return progressItems.filter((item) => {
@@ -256,7 +270,10 @@ export function HpcDashboard() {
   const annualCount = progressItems.filter((p) => p.annualCompleted).length;
 
   // Open Preview Modal with Promise.allSettled for ultra-reliable loading
+  const { isStudentUnlocked, requireStudentAccess } = useHpcQuota();
+
   const handleOpenPreview = async (studentId: string) => {
+    if (!requireStudentAccess(studentId)) return;
     setPreviewLoadingId(studentId);
     try {
       const existingStudent = progressItems.find((p) => p.student.id === studentId)?.student;
@@ -690,8 +707,28 @@ export function HpcDashboard() {
             {/* Division Selector */}
           </div>
 
-          {/* Actions: Add Student & Search Box */}
+          {/* Actions: Promote, Excel Import, Add Student & Search Box */}
           <div className="flex items-center gap-2.5 w-full md:w-auto flex-wrap sm:flex-nowrap">
+            <button
+              type="button"
+              onClick={() => setIsExcelImportOpen(true)}
+              className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-cyan-600/20 hover:shadow-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 shrink-0"
+              title="Excel मधून विद्यार्थी जोडा"
+            >
+              <FileSpreadsheet className="size-4" />
+              <span>Excel अपलोड</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsPromoteOpen(true)}
+              className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-emerald-600/20 hover:shadow-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 shrink-0"
+              title="या वर्गातील विद्यार्थी पुढील इयत्तेत पाठवा"
+            >
+              <GraduationCap className="size-4" />
+              <span>पुढील वर्गात पाठवा</span>
+            </button>
+
             <button
               onClick={() => setIsAddStudentOpen(true)}
               className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-black text-xs shadow-md shadow-orange-600/20 hover:shadow-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 shrink-0"
@@ -714,6 +751,8 @@ export function HpcDashboard() {
             </div>
           </div>
         </div>
+
+        <HpcQuotaBanner className="mx-3 sm:mx-5 my-3" />
 
         {/* Table Body */}
         {loading ? (
@@ -748,8 +787,12 @@ export function HpcDashboard() {
           <div className="md:hidden divide-y divide-slate-100">
             {filteredStudents.map((item) => {
               const s = item.student;
+              const unlocked = isStudentUnlocked(s.id);
+              const guardStudentClick = (e: React.MouseEvent) => {
+                if (!requireStudentAccess(s.id)) e.preventDefault();
+              };
               return (
-                <div key={s.id} className="p-3.5 space-y-3 bg-white">
+                <div key={s.id} className={`p-3.5 space-y-3 ${unlocked ? "bg-white" : "bg-amber-50/35"}`}>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="inline-flex items-center justify-center size-7 rounded-lg bg-slate-100 font-black text-slate-800 text-xs shrink-0">
@@ -763,7 +806,10 @@ export function HpcDashboard() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <span className="block font-black text-slate-900 text-xs truncate">{s.fullName || s.name}</span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-black text-slate-900 text-xs truncate">{s.fullName || s.name}</span>
+                          {!unlocked && <HpcLockTag label="लॉक" />}
+                        </div>
                         <span className="text-[10px] text-slate-500 font-semibold block truncate">
                           तुकडी: {s.division || "अ"}
                         </span>
@@ -786,8 +832,13 @@ export function HpcDashboard() {
                     <Link
                       to="/teacher/hpc/student/$studentId"
                       params={{ studentId: s.id }}
+                      onClick={guardStudentClick}
                       className={`text-center px-2.5 py-1.5 rounded-xl text-[11px] font-black ${
-                        item.profileCompleted ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
+                        !unlocked
+                          ? "bg-amber-100/70 text-amber-800"
+                          : item.profileCompleted
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-slate-100 text-slate-600"
                       }`}
                     >
                       भाग अ: {item.profileCompleted ? "✓ पूर्ण" : "+ नोंदवा"}
@@ -796,8 +847,13 @@ export function HpcDashboard() {
                       to="/teacher/hpc/assessment/$studentId"
                       params={{ studentId: s.id }}
                       search={{ session: "session1" } as any}
+                      onClick={guardStudentClick}
                       className={`text-center px-2.5 py-1.5 rounded-xl text-[11px] font-black ${
-                        item.session1Completed ? "bg-indigo-100 text-indigo-800" : "bg-slate-100 text-slate-600"
+                        !unlocked
+                          ? "bg-amber-100/70 text-amber-800"
+                          : item.session1Completed
+                          ? "bg-indigo-100 text-indigo-800"
+                          : "bg-slate-100 text-slate-600"
                       }`}
                     >
                       सत्र १: {item.session1Completed ? "✓ पूर्ण" : "+ भरा"}
@@ -806,8 +862,13 @@ export function HpcDashboard() {
                       to="/teacher/hpc/assessment/$studentId"
                       params={{ studentId: s.id }}
                       search={{ session: "session2" } as any}
+                      onClick={guardStudentClick}
                       className={`text-center px-2.5 py-1.5 rounded-xl text-[11px] font-black ${
-                        item.session2Completed ? "bg-purple-100 text-purple-800" : "bg-slate-100 text-slate-600"
+                        !unlocked
+                          ? "bg-amber-100/70 text-amber-800"
+                          : item.session2Completed
+                          ? "bg-purple-100 text-purple-800"
+                          : "bg-slate-100 text-slate-600"
                       }`}
                     >
                       सत्र २: {item.session2Completed ? "✓ पूर्ण" : "+ भरा"}
@@ -816,8 +877,13 @@ export function HpcDashboard() {
                       to="/teacher/hpc/assessment/$studentId"
                       params={{ studentId: s.id }}
                       search={{ tab: "annual" } as any}
+                      onClick={guardStudentClick}
                       className={`text-center px-2.5 py-1.5 rounded-xl text-[11px] font-black ${
-                        item.annualCompleted ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"
+                        !unlocked
+                          ? "bg-amber-100/70 text-amber-800"
+                          : item.annualCompleted
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-slate-100 text-slate-600"
                       }`}
                     >
                       वार्षिक: {item.annualCompleted ? "✓ पूर्ण" : "+ भरा"}
@@ -836,10 +902,15 @@ export function HpcDashboard() {
                     <Link
                       to="/teacher/hpc/assessment/$studentId"
                       params={{ studentId: s.id }}
-                      className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-xs border border-emerald-300"
+                      onClick={guardStudentClick}
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs border ${
+                        unlocked
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                          : "bg-amber-50 text-amber-800 border-amber-300"
+                      }`}
                     >
                       <Edit className="size-3.5" />
-                      <span>HPC कार्ड भरा</span>
+                      <span>{unlocked ? "HPC कार्ड भरा" : "अनलॉक करा"}</span>
                     </Link>
                   </div>
                 </div>
@@ -864,9 +935,13 @@ export function HpcDashboard() {
               <tbody className="divide-y divide-slate-100">
                 {filteredStudents.map((item) => {
                   const s = item.student;
+                  const unlocked = isStudentUnlocked(s.id);
+                  const guardStudentClick = (e: React.MouseEvent) => {
+                    if (!requireStudentAccess(s.id)) e.preventDefault();
+                  };
 
                   return (
-                    <tr key={s.id} className="hover:bg-indigo-50/30 transition-colors">
+                    <tr key={s.id} className={`transition-colors ${unlocked ? "hover:bg-indigo-50/30" : "bg-amber-50/30 hover:bg-amber-50/60"}`}>
                       <td className="py-4 px-2 text-center font-black text-slate-800">
                         <span className="inline-block size-7 rounded-lg bg-slate-100 font-black text-slate-800 leading-7 text-center text-xs">
                           {s.rollNo}
@@ -882,7 +957,10 @@ export function HpcDashboard() {
                             )}
                           </div>
                           <div>
-                            <span className="block font-black text-slate-900 text-sm">{s.fullName || s.name}</span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-black text-slate-900 text-sm">{s.fullName || s.name}</span>
+                              {!unlocked && <HpcLockTag label="लॉक" />}
+                            </div>
                             <span className="text-[10px] text-slate-500 font-semibold">
                               तुकडी: {s.division || "अ"} | सरल: {s.saralId || "-"}
                             </span>
@@ -895,8 +973,11 @@ export function HpcDashboard() {
                         <Link
                           to="/teacher/hpc/student/$studentId"
                           params={{ studentId: s.id }}
+                          onClick={guardStudentClick}
                           className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer shadow-2xs ${
-                            item.profileCompleted
+                            !unlocked
+                              ? "bg-amber-100/70 text-amber-800 hover:bg-amber-200/80"
+                              : item.profileCompleted
                               ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
                               : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                           }`}
@@ -911,8 +992,11 @@ export function HpcDashboard() {
                           to="/teacher/hpc/assessment/$studentId"
                           params={{ studentId: s.id }}
                           search={{ session: "session1" } as any}
+                          onClick={guardStudentClick}
                           className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer shadow-2xs ${
-                            item.session1Completed
+                            !unlocked
+                              ? "bg-amber-100/70 text-amber-800 hover:bg-amber-200/80"
+                              : item.session1Completed
                               ? "bg-indigo-100 text-indigo-800 hover:bg-indigo-200"
                               : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                           }`}
@@ -927,8 +1011,11 @@ export function HpcDashboard() {
                           to="/teacher/hpc/assessment/$studentId"
                           params={{ studentId: s.id }}
                           search={{ session: "session2" } as any}
+                          onClick={guardStudentClick}
                           className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer shadow-2xs ${
-                            item.session2Completed
+                            !unlocked
+                              ? "bg-amber-100/70 text-amber-800 hover:bg-amber-200/80"
+                              : item.session2Completed
                               ? "bg-purple-100 text-purple-800 hover:bg-purple-200"
                               : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                           }`}
@@ -943,8 +1030,11 @@ export function HpcDashboard() {
                           to="/teacher/hpc/assessment/$studentId"
                           params={{ studentId: s.id }}
                           search={{ tab: "annual" } as any}
+                          onClick={guardStudentClick}
                           className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer shadow-2xs ${
-                            item.annualCompleted
+                            !unlocked
+                              ? "bg-amber-100/70 text-amber-800 hover:bg-amber-200/80"
+                              : item.annualCompleted
                               ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
                               : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                           }`}
@@ -991,11 +1081,16 @@ export function HpcDashboard() {
                           <Link
                             to="/teacher/hpc/assessment/$studentId"
                             params={{ studentId: s.id }}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50/80 hover:bg-emerald-600 text-emerald-700 hover:text-white font-bold text-xs transition-all cursor-pointer shadow-2xs border border-emerald-300 hover:border-emerald-600 group"
-                            title="HPC कार्ड भरा"
+                            onClick={guardStudentClick}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer shadow-2xs border group ${
+                              unlocked
+                                ? "bg-emerald-50/80 hover:bg-emerald-600 text-emerald-700 hover:text-white border-emerald-300 hover:border-emerald-600"
+                                : "bg-amber-50/90 hover:bg-amber-600 text-amber-800 hover:text-white border-amber-300 hover:border-amber-600"
+                            }`}
+                            title={unlocked ? "HPC कार्ड भरा" : "हा विद्यार्थी अनलॉक करा"}
                           >
-                            <Edit className="size-3.5 text-emerald-600 group-hover:text-white transition-colors" />
-                            <span>HPC कार्ड भरा</span>
+                            <Edit className={`size-3.5 transition-colors ${unlocked ? "text-emerald-600 group-hover:text-white" : "text-amber-700 group-hover:text-white"}`} />
+                            <span>{unlocked ? "HPC कार्ड भरा" : "अनलॉक करा"}</span>
                           </Link>
                         </div>
                       </td>
@@ -1137,6 +1232,42 @@ export function HpcDashboard() {
         current={pdfProgress.current}
         total={pdfProgress.total}
         message={pdfProgress.message}
+      />
+
+      <ExcelStudentImportModal
+        isOpen={isExcelImportOpen}
+        onClose={() => setIsExcelImportOpen(false)}
+        defaultClass={selectedClass}
+        defaultYear={academicYear}
+        defaultMedium={selectedMedium}
+        onImported={() => {
+          void loadProgress();
+        }}
+      />
+
+      <PromoteStudentsPanel
+        mode="modal"
+        isOpen={isPromoteOpen}
+        initialClass={selectedClass}
+        initialYear={academicYear}
+        initialMedium={selectedMedium}
+        onClose={() => setIsPromoteOpen(false)}
+        onPromoted={(res) => {
+          void loadProgress();
+          if (res.switchToNewClass && res.targetClass !== "Alumni") {
+            setActiveStage(res.targetStageId);
+            setSelectedClass(res.targetClass);
+            handleAcademicYearChange(res.targetYear);
+            localStorage.setItem("hpc_selected_class", res.targetClass);
+            localStorage.setItem("hpc_selected_stage", res.targetStageId);
+            window.dispatchEvent(
+              new CustomEvent("hpc_class_changed", {
+                detail: { cls: res.targetClass, stageId: res.targetStageId },
+              })
+            );
+            setIsPromoteOpen(false);
+          }
+        }}
       />
     </div>
   );

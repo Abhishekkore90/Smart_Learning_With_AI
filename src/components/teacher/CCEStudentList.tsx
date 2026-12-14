@@ -9,10 +9,12 @@ import {
   setDoc,
   deleteDoc,
 } from "firebase/firestore";
-import { ArrowLeft, Plus, Trash2, Loader2, ShieldCheck, Eye, X } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Loader2, ShieldCheck, Eye, X, GraduationCap, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { compressImageToDataUrl } from "@/lib/imageCompress";
 import { processRazorpayPayment } from "@/lib/razorpayService";
+import { PromoteStudentsPanel } from "@/components/teacher/PromoteStudentsPanel";
+import { ExcelStudentImportModal } from "@/components/teacher/ExcelStudentImportModal";
 
 import { useAuth } from "@/hooks/use-auth";
 // @ts-ignore
@@ -160,15 +162,19 @@ export function CCEStudentList({
   selectedClass,
   academicYear,
   onBack,
+  onSwitchClassYear,
 }: {
   selectedClass: string;
   academicYear: string;
   onBack: () => void;
   onViewReport?: (studentName: string) => void;
+  onSwitchClassYear?: (newClass: string, newYear: string) => void;
 }) {
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showPromoteModal, setShowPromoteModal] = useState(false);
+  const [showExcelImportModal, setShowExcelImportModal] = useState(false);
 
   // Form view state: null = list view, "new" = add view, Student = edit view
   const [editingStudent, setEditingStudent] = useState<Student | null | "new">(null);
@@ -613,15 +619,35 @@ export function CCEStudentList({
           </h2>
         </div>
 
-        {/* Top Add Button */}
-        <button
-          onClick={openAdd}
-          className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
-          title="नवीन विद्यार्थी जोडा"
-        >
-          <Plus className="size-4" />
-          <span>विद्यार्थी जोडा</span>
-        </button>
+        {/* Top Action Buttons */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowExcelImportModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+            title="Excel फाईलमधून विद्यार्थी जोडा"
+          >
+            <FileSpreadsheet className="size-4" />
+            <span>Excel अपलोड</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPromoteModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+            title="या वर्गातील विद्यार्थी पुढील इयत्तेत पाठवा"
+          >
+            <GraduationCap className="size-4" />
+            <span>पुढील वर्गात पाठवा</span>
+          </button>
+          <button
+            onClick={openAdd}
+            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+            title="नवीन विद्यार्थी जोडा"
+          >
+            <Plus className="size-4" />
+            <span>विद्यार्थी जोडा</span>
+          </button>
+        </div>
       </div>
 
       {/* Top Quota / Free Students Banner */}
@@ -764,6 +790,30 @@ export function CCEStudentList({
           </div>
         </div>
       )}
+      {/* EXCEL IMPORT MODAL */}
+      <ExcelStudentImportModal
+        isOpen={showExcelImportModal}
+        onClose={() => setShowExcelImportModal(false)}
+        defaultClass={selectedClass}
+        defaultYear={academicYear}
+        defaultMedium={selectedMedium}
+      />
+
+      {/* PROMOTE STUDENTS MODAL */}
+      <PromoteStudentsPanel
+        mode="modal"
+        isOpen={showPromoteModal}
+        initialClass={selectedClass}
+        initialYear={academicYear}
+        initialMedium={selectedMedium}
+        onClose={() => setShowPromoteModal(false)}
+        onPromoted={(res) => {
+          if (res.switchToNewClass && res.targetClass !== "Alumni") {
+            onSwitchClassYear?.(res.targetClass, res.targetYear);
+            setShowPromoteModal(false);
+          }
+        }}
+      />
     </div>
   );
 }

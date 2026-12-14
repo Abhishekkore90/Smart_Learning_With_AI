@@ -67,6 +67,7 @@ import { showToast as toast } from "@/lib/custom-toast";
 import { useLanguage } from "@/hooks/use-language";
 import { DICTIONARY } from "@/lib/translations";
 import { clearUnlockedPinSections } from "@/components/teacher/PinGate";
+import { clearGlobalTeacherCache } from "@/utils/schoolProfileHelper";
 
 import loginBg from "@/assets/teacher login.avif";
 
@@ -327,6 +328,11 @@ function UnifiedLoginPortal() {
 
       const effectiveUdise = userData.udise || userData.udiseNumber || (identifier.includes("@") ? "" : identifier.trim());
 
+      const prevUid = localStorage.getItem("current_teacher_id");
+      if (prevUid && prevUid !== user.uid) {
+        clearGlobalTeacherCache();
+      }
+      localStorage.setItem("current_teacher_id", user.uid);
       if (effectiveUdise) {
         localStorage.setItem("teacher_udise", effectiveUdise);
       }
@@ -337,6 +343,8 @@ function UnifiedLoginPortal() {
       localStorage.setItem("teacher_name", userData.fullName || user.displayName || "Educator");
       localStorage.setItem("teacher_email", userData.email || user.email || email);
       localStorage.setItem("sqaaf_teacher_profile", JSON.stringify({
+        uid: user.uid,
+        id: user.uid,
         fullName: userData.fullName || user.displayName || "Educator",
         email: userData.email || user.email || email,
         phone: resolvedPhone,
@@ -447,6 +455,11 @@ function UnifiedLoginPortal() {
     }
 
     // Set localStorage for app-wide persistence
+    const prevUid = localStorage.getItem("current_teacher_id");
+    if (prevUid && prevUid !== user.uid) {
+      clearGlobalTeacherCache();
+    }
+    localStorage.setItem("current_teacher_id", user.uid);
     if (userData.udise) {
       localStorage.setItem("teacher_udise", userData.udise);
     }
@@ -459,6 +472,8 @@ function UnifiedLoginPortal() {
     localStorage.setItem(
       "sqaaf_teacher_profile",
       JSON.stringify({
+        uid: user.uid,
+        id: user.uid,
         fullName: userData.fullName || user.displayName || "Educator",
         email: userData.email || user.email || "",
         phone: gPhone,
@@ -679,6 +694,11 @@ function UnifiedLoginPortal() {
         if (!userData.fullName && user.displayName) userData.fullName = user.displayName;
       }
 
+      const prevUid = localStorage.getItem("current_teacher_id");
+      if (prevUid && prevUid !== user.uid) {
+        clearGlobalTeacherCache();
+      }
+      localStorage.setItem("current_teacher_id", user.uid);
       if (userData.udise) {
         localStorage.setItem("teacher_udise", userData.udise);
       }
@@ -691,6 +711,8 @@ function UnifiedLoginPortal() {
       localStorage.setItem(
         "sqaaf_teacher_profile",
         JSON.stringify({
+          uid: user.uid,
+          id: user.uid,
           fullName: userData.fullName || user.displayName || "Educator",
           email: userData.email || user.email || "",
           phone: fbPhone,

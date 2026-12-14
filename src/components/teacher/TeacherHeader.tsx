@@ -19,6 +19,8 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link, useLocation } from "@tanstack/react-router";
 import { clearUnlockedPinSections } from "@/components/teacher/PinGate";
+import { clearGlobalTeacherCache } from "@/utils/schoolProfileHelper";
+import { invalidateTeacherAccessCache } from "@/utils/firestoreReadCache";
 
 function WhatsAppIcon({ className = "size-4" }: { className?: string }) {
   return (
@@ -42,6 +44,8 @@ export function TeacherHeader() {
     try {
       sessionStorage.removeItem("is_super_admin");
       clearUnlockedPinSections();
+      clearGlobalTeacherCache();
+      invalidateTeacherAccessCache();
       await auth.signOut();
       toast.success(t.success || "Signed out successfully");
       window.location.href = "/login";

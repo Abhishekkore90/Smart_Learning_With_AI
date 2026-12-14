@@ -20,6 +20,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useHpcQuota, HpcQuotaBanner, HpcLockTag } from "@/hpc/components/HpcQuotaContext";
 import { HpcStageId } from "@/hpc/types/hpc";
 import { HPC_STAGES_INFO } from "@/hpc/data/hpcCurricularGoals";
 import {
@@ -164,7 +165,10 @@ function TeacherHpcReportsPage() {
   }, [students, searchQuery]);
 
   // Load preview data with Promise.allSettled for ultra-reliable loading
+  const { isStudentUnlocked, requireStudentAccess } = useHpcQuota();
+
   const handleOpenPreview = async (studentId: string, autoDownload: boolean = false) => {
+    if (!requireStudentAccess(studentId)) return;
     setPreviewLoading(true);
     try {
       const existingStudent = students.find((s) => s.id === studentId);
@@ -479,6 +483,8 @@ function TeacherHpcReportsPage() {
             ))}
           </div>
 
+          <HpcQuotaBanner className="m-3 sm:m-4" />
+
           <table className="hidden md:table w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 border-b-2 border-slate-300 text-slate-950 font-black text-sm sm:text-base tracking-wider uppercase">
@@ -490,8 +496,10 @@ function TeacherHpcReportsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
+              {filtered.map((s) => {
+                const unlocked = isStudentUnlocked(s.id);
+                return (
+                <tr key={s.id} className={`transition-colors ${unlocked ? "hover:bg-slate-50/80" : "bg-amber-50/35 hover:bg-amber-50/60"}`}>
                   <td className="p-4 text-center font-black text-slate-800">{s.rollNo}</td>
                   <td className="p-4 font-bold text-slate-900">
                     <div className="flex items-center gap-3">
@@ -503,7 +511,10 @@ function TeacherHpcReportsPage() {
                         )}
                       </div>
                       <div>
-                        <span className="font-black text-slate-900 text-sm">{s.fullName || s.name}</span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-black text-slate-900 text-sm">{s.fullName || s.name}</span>
+                          {!unlocked && <HpcLockTag label="लॉक" />}
+                        </div>
                         <span className="block text-[10px] text-slate-400">
                           पालक: {s.parentName || "-"}
                         </span>
@@ -520,15 +531,23 @@ function TeacherHpcReportsPage() {
                     <div className="flex items-center justify-end gap-2">
                       <button
                         onClick={() => handleOpenPreview(s.id, false)}
-                        className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className={`px-4 py-2 rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer ${
+                          unlocked
+                            ? "bg-slate-100 hover:bg-slate-200 text-slate-800"
+                            : "bg-amber-100 hover:bg-amber-200 text-amber-900"
+                        }`}
                       >
                         <Eye className="size-3.5" />
-                        <span>प्रिव्ह्यू पहा</span>
+                        <span>{unlocked ? "प्रिव्ह्यू पहा" : "अनलॉक करा"}</span>
                       </button>
 
                       <button
                         onClick={() => handleOpenPreview(s.id, true)}
-                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className={`px-4 py-2 rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs ${
+                          unlocked
+                            ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                            : "bg-amber-500 hover:bg-amber-600 text-white"
+                        }`}
                       >
                         <Download className="size-3.5" />
                         <span>PDF डाऊनलोड</span>
@@ -536,7 +555,8 @@ function TeacherHpcReportsPage() {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

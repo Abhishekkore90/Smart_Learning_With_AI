@@ -118,32 +118,59 @@ export const getUnifiedSchoolProfile = (targetUserId?: string): UnifiedSchoolPro
     }
   } catch (e) {}
 
-  // 2. Check user-specific profile in localStorage
+  // 2. Check user-specific profile in localStorage ONLY if it belongs to activeUserId
   try {
-    const userRaw = localStorage.getItem("user_profile") || localStorage.getItem("auth_profile");
-    if (userRaw) {
-      const parsed = JSON.parse(userRaw);
-      if (parsed) {
-        if (!profile.schoolName && isCleanSchool(parsed.schoolName)) profile.schoolName = parsed.schoolName.trim();
-        if (!profile.schoolName && isCleanSchool(parsed.school)) profile.schoolName = parsed.school.trim();
-        if (!profile.schoolName && isCleanSchool(parsed.institutionName)) profile.schoolName = parsed.institutionName.trim();
-        if (!profile.kendra && (parsed.kendra || parsed.centerName)) profile.kendra = parsed.kendra || parsed.centerName;
-        if (!profile.taluka && parsed.taluka) profile.taluka = parsed.taluka;
-        if (!profile.jilha && (parsed.district || parsed.jilha)) profile.jilha = parsed.district || parsed.jilha;
-        if (!profile.headmaster && parsed.headmaster) profile.headmaster = parsed.headmaster;
-        if (!profile.teacherName && (parsed.teacherName || parsed.fullName || parsed.displayName)) {
-          profile.teacherName = parsed.teacherName || parsed.fullName || parsed.displayName;
+    if (activeUserId && activeUserId !== "guest" && activeUserId !== "guest_teacher") {
+      const userRaw = localStorage.getItem("user_profile") || localStorage.getItem("auth_profile");
+      if (userRaw) {
+        const parsed = JSON.parse(userRaw);
+        const ownerId = parsed?.uid || parsed?.id;
+        if (parsed && ownerId && ownerId === activeUserId) {
+          if (!profile.schoolName && isCleanSchool(parsed.schoolName)) profile.schoolName = parsed.schoolName.trim();
+          if (!profile.schoolName && isCleanSchool(parsed.school)) profile.schoolName = parsed.school.trim();
+          if (!profile.schoolName && isCleanSchool(parsed.institutionName)) profile.schoolName = parsed.institutionName.trim();
+          if (!profile.kendra && (parsed.kendra || parsed.centerName)) profile.kendra = parsed.kendra || parsed.centerName;
+          if (!profile.taluka && parsed.taluka) profile.taluka = parsed.taluka;
+          if (!profile.jilha && (parsed.district || parsed.jilha)) profile.jilha = parsed.district || parsed.jilha;
+          if (!profile.headmaster && parsed.headmaster) profile.headmaster = parsed.headmaster;
+          if (!profile.teacherName && (parsed.teacherName || parsed.fullName || parsed.displayName)) {
+            profile.teacherName = parsed.teacherName || parsed.fullName || parsed.displayName;
+          }
         }
       }
     }
   } catch (e) {}
 
-  // 3. Check auth.currentUser displayName if user account was created with school name
+  // 3. Check sqaaf_teacher_profile strictly when it belongs to activeUserId
   try {
-    if (!profile.schoolName && auth?.currentUser?.displayName) {
-      const dName = auth.currentUser.displayName.trim();
-      if (isCleanSchool(dName) && dName !== "Educator" && dName !== "Teacher") {
-        profile.schoolName = dName;
+    if (activeUserId && activeUserId !== "guest" && activeUserId !== "guest_teacher") {
+      const sqaafRaw = localStorage.getItem("sqaaf_teacher_profile");
+      if (sqaafRaw) {
+        const sqaaf = JSON.parse(sqaafRaw);
+        const ownerId = sqaaf?.uid || sqaaf?.id;
+        if (sqaaf && ownerId && ownerId === activeUserId) {
+          if (!profile.schoolName && isCleanSchool(sqaaf.schoolName)) profile.schoolName = sqaaf.schoolName.trim();
+          if (!profile.udise && sqaaf.udise) profile.udise = sqaaf.udise;
+          if (!profile.kendra && (sqaaf.kendra || sqaaf.centerName)) profile.kendra = sqaaf.kendra || sqaaf.centerName;
+          if (!profile.taluka && sqaaf.taluka) profile.taluka = sqaaf.taluka;
+          if (!profile.jilha && (sqaaf.district || sqaaf.jilha)) profile.jilha = sqaaf.district || sqaaf.jilha;
+          if (!profile.headmaster && (sqaaf.headmaster || sqaaf.principalName)) profile.headmaster = sqaaf.headmaster || sqaaf.principalName;
+          if (!profile.teacherName && (sqaaf.teacherName || sqaaf.fullName)) profile.teacherName = sqaaf.teacherName || sqaaf.fullName;
+          if (!profile.address && sqaaf.address) profile.address = sqaaf.address;
+          if (!profile.phone && sqaaf.phone) profile.phone = sqaaf.phone;
+        }
+      }
+    }
+  } catch (e) {}
+
+  // 4. Fill teacherName from auth.currentUser.displayName ONLY if uid matches activeUserId
+  try {
+    if (!profile.teacherName && auth?.currentUser?.displayName) {
+      if (!activeUserId || auth.currentUser.uid === activeUserId) {
+        const dName = auth.currentUser.displayName.trim();
+        if (isCleanSchool(dName) && dName !== "Educator" && dName !== "Teacher") {
+          profile.teacherName = dName;
+        }
       }
     }
   } catch (e) {}
@@ -413,8 +440,12 @@ export const saveUnifiedSchoolProfile = (newProfile: Partial<UnifiedSchoolProfil
   try {
     const sqaafRaw = localStorage.getItem("sqaaf_teacher_profile");
     let sqaafObj = sqaafRaw ? JSON.parse(sqaafRaw) : {};
+    if (userId && sqaafObj?.uid && sqaafObj.uid !== userId) {
+      sqaafObj = {};
+    }
     sqaafObj = {
       ...sqaafObj,
+      ...(userId ? { uid: userId } : {}),
       schoolName: merged.schoolName,
       udise: merged.udise,
       kendra: merged.kendra,
@@ -477,6 +508,44 @@ export const saveUnifiedSchoolProfile = (newProfile: Partial<UnifiedSchoolProfil
 };
 
 /**
+ * Clears all unscoped/global teacher & school localStorage keys on logout or user switch
+ * so one user's school profile never leaks into another user's session.
+ */
+export const clearGlobalTeacherCache = () => {
+  if (typeof window === "undefined") return;
+  try {
+    const globalKeys = [
+      "current_teacher_id",
+      "user_id",
+      "teacher_udise",
+      "teacher_name",
+      "teacher_email",
+      "teacher_phone",
+      "teacher_school_name",
+      "teacher_principal_name",
+      "teacher_taluka",
+      "teacher_district",
+      "teacher_center",
+      "sqaaf_teacher_profile",
+      "user_profile",
+      "auth_profile",
+      "paripathSchoolInfo",
+      "hw_v2_school",
+      "hw_v2_kendra",
+      "hw_v2_taluka",
+      "hw_v2_district",
+      "hw_v2_teacher",
+      "hw_v2_headmaster",
+      "teaching_diary_school_profile",
+      "teacher_setup_completed",
+    ];
+    globalKeys.forEach((k) => localStorage.removeItem(k));
+  } catch (e) {
+    console.warn("clearGlobalTeacherCache notice:", e);
+  }
+};
+
+/**
  * Saves school profile to both local storage AND Firebase Firestore backend
  * so that updates are permanent and persist across page refreshes and devices.
  */
@@ -493,7 +562,7 @@ export const saveUnifiedSchoolProfileToFirestore = async (
     const { db } = await import("@/lib/firebase");
     const { doc, setDoc } = await import("firebase/firestore");
 
-    const merged = getUnifiedSchoolProfile();
+    const merged = getUnifiedSchoolProfile(targetUid);
     const payload = {
       schoolName: merged.schoolName,
       kendraName: merged.kendra,

@@ -18,8 +18,13 @@ import {
   Save,
   X,
   Check,
+  GraduationCap,
+  FileSpreadsheet,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useHpcQuota, HpcQuotaBanner, HpcLockTag } from "@/hpc/components/HpcQuotaContext";
+import { PromoteStudentsPanel } from "@/components/teacher/PromoteStudentsPanel";
+import { ExcelStudentImportModal } from "@/components/teacher/ExcelStudentImportModal";
 import { HpcStageId } from "@/hpc/types/hpc";
 import { HPC_STAGES_INFO } from "@/hpc/data/hpcCurricularGoals";
 import {
@@ -88,10 +93,13 @@ function TeacherHpcStudentsPage() {
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<StudentInfoSummary[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const { isStudentUnlocked, requireStudentAccess } = useHpcQuota();
   const [selectedDivision, setSelectedDivision] = useState("all");
 
-  // Shared Class Working Days State
+  // Shared Class Working Days, Excel Import & Promote Class State
   const [showWorkingDaysModal, setShowWorkingDaysModal] = useState(false);
+  const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
+  const [isPromoteOpen, setIsPromoteOpen] = useState(false);
   const [workingDaysMap, setWorkingDaysMap] = useState<Record<string, number>>({});
   const [loadingWorkingDays, setLoadingWorkingDays] = useState(false);
   const [savingWorkingDays, setSavingWorkingDays] = useState(false);
@@ -335,8 +343,31 @@ function TeacherHpcStudentsPage() {
             <Calendar className="size-3.5" />
             <span>वर्गाचे कामाचे दिवस ({CLASSES_LIST.find((c) => c.id === selectedClass)?.label || selectedClass})</span>
           </button>
+
+          {/* Excel Import Button */}
+          <button
+            type="button"
+            onClick={() => setIsExcelImportOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white rounded-2xl text-xs font-black shadow-xs transition-all cursor-pointer"
+          >
+            <FileSpreadsheet className="size-3.5" />
+            <span>Excel अपलोड</span>
+          </button>
+
+          {/* Promote Class Button */}
+          <button
+            type="button"
+            onClick={() => setIsPromoteOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-2xl text-xs font-black shadow-xs transition-all cursor-pointer"
+          >
+            <GraduationCap className="size-3.5" />
+            <span>पुढील वर्गात पाठवा (Promote)</span>
+          </button>
         </div>
       </div>
+
+      {/* Quota Status Banner */}
+      <HpcQuotaBanner />
 
       {/* Search Bar */}
       <div className="relative">
@@ -363,10 +394,17 @@ function TeacherHpcStudentsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((s) => (
+          {filtered.map((s) => {
+            const unlocked = isStudentUnlocked(s.id);
+            const guardStudentClick = (e: React.MouseEvent) => {
+              if (!requireStudentAccess(s.id)) e.preventDefault();
+            };
+            return (
             <div
               key={s.id}
-              className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+              className={`rounded-3xl p-5 border shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4 ${
+                unlocked ? "bg-white border-slate-200" : "bg-amber-50/40 border-amber-200"
+              }`}
             >
               <div className="flex items-start gap-3.5">
                 <div className="size-13 rounded-2xl bg-indigo-50 font-black text-indigo-700 flex items-center justify-center flex-shrink-0 border border-indigo-100 overflow-hidden">
@@ -376,14 +414,17 @@ function TeacherHpcStudentsPage() {
                     s.name.charAt(0)
                   )}
                 </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                      हजेरी क्र: {s.rollNo}
-                    </span>
-                    <span className="text-[10px] font-bold text-slate-500">
-                      तुकडी: {s.division || "अ"}
-                    </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
+                        हजेरी क्र: {s.rollNo}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500">
+                        तुकडी: {s.division || "अ"}
+                      </span>
+                    </div>
+                    {!unlocked && <HpcLockTag label="लॉक" />}
                   </div>
                   <h3 className="text-sm font-black text-slate-900 mt-1 line-clamp-1">
                     {s.fullName || s.name}
@@ -399,15 +440,21 @@ function TeacherHpcStudentsPage() {
                 <Link
                   to="/teacher/hpc/student/$studentId"
                   params={{ studentId: s.id }}
-                  className="flex-1 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-xs font-black transition-all text-center shadow-xs flex items-center justify-center gap-1.5"
+                  onClick={guardStudentClick}
+                  className={`flex-1 py-2 rounded-xl text-white text-xs font-black transition-all text-center shadow-xs flex items-center justify-center gap-1.5 ${
+                    unlocked
+                      ? "bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800"
+                      : "bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700"
+                  }`}
                 >
                   <User className="size-3.5" />
-                  <span>भाग अ: विद्यार्थी प्रोफाईल (A1 व A2)</span>
+                  <span>{unlocked ? "भाग अ: विद्यार्थी प्रोफाईल (A1 व A2)" : "अनलॉक करा (भाग अ भरा)"}</span>
                 </Link>
 
                 <Link
                   to="/teacher/hpc/assessment/$studentId"
                   params={{ studentId: s.id }}
+                  onClick={guardStudentClick}
                   className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                   title="मूल्यांकन (Part B)"
                 >
@@ -415,7 +462,8 @@ function TeacherHpcStudentsPage() {
                 </Link>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -566,6 +614,46 @@ function TeacherHpcStudentsPage() {
           </div>
         </div>
       )}
+      <ExcelStudentImportModal
+        isOpen={isExcelImportOpen}
+        onClose={() => setIsExcelImportOpen(false)}
+        defaultClass={selectedClass}
+        defaultYear={academicYear}
+        defaultMedium={selectedMedium}
+        onImported={async () => {
+          const list = await getHpcStudents(selectedClass, selectedMedium);
+          setStudents(list);
+        }}
+      />
+
+      <PromoteStudentsPanel
+        mode="modal"
+        isOpen={isPromoteOpen}
+        initialClass={selectedClass}
+        initialYear={academicYear}
+        initialMedium={selectedMedium}
+        onClose={() => setIsPromoteOpen(false)}
+        onPromoted={async (res) => {
+          const list = await getHpcStudents(
+            res.switchToNewClass && res.targetClass !== "Alumni" ? res.targetClass : selectedClass,
+            selectedMedium
+          );
+          setStudents(list);
+          if (res.switchToNewClass && res.targetClass !== "Alumni") {
+            setSelectedClass(res.targetClass);
+            setAcademicYear(res.targetYear);
+            localStorage.setItem("hpc_selected_class", res.targetClass);
+            localStorage.setItem("hpc_selected_stage", res.targetStageId);
+            localStorage.setItem("cce_academic_year", res.targetYear);
+            window.dispatchEvent(
+              new CustomEvent("hpc_class_changed", {
+                detail: { cls: res.targetClass, stageId: res.targetStageId },
+              })
+            );
+            setIsPromoteOpen(false);
+          }
+        }}
+      />
     </div>
   );
 }

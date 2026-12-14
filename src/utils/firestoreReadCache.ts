@@ -132,6 +132,15 @@ export async function getTeacherAccessAndPayments(
   return result;
 }
 
+export function invalidateModulePricingCache(): void {
+  memPricing = null;
+  try {
+    sessionStorage.removeItem(PRICING_CACHE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function invalidateTeacherAccessCache(): void {
   try {
     const keysToDelete: string[] = [];

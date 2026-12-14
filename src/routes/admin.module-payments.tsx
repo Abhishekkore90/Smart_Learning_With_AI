@@ -42,6 +42,7 @@ import {
   Clock,
 } from "lucide-react";
 import { toast } from "sonner";
+import { invalidateModulePricingCache } from "@/utils/firestoreReadCache";
 
 export const Route = createFileRoute("/admin/module-payments")({
   component: AdminModulePaymentsPage,
@@ -164,12 +165,17 @@ function AdminModulePaymentsPage() {
         });
 
         DEFAULT_MODULES.forEach((mod) => {
+          const isPerStudentMod = mod.id === "hpc-card" || mod.id === "cce-result";
+          const defaultPerStudentRate = mod.id === "hpc-card" ? 10 : 5;
           if (!map[mod.id]) {
             map[mod.id] = {
               id: mod.id,
               title: mod.title,
-              price: mod.defaultPrice,
-              enabled: mod.defaultPrice > 0,
+              price: isPerStudentMod ? defaultPerStudentRate : mod.defaultPrice,
+              enabled: isPerStudentMod ? true : mod.defaultPrice > 0,
+              ...(isPerStudentMod
+                ? { perStudentPrice: defaultPerStudentRate, freeStudentQuota: 5 }
+                : {}),
               features: mod.id === "teaching-record" ? [
                 "१-दिवस पाठ टाचण पाहणे मोफत (Free Preview)",
                 "संपूर्ण १० दिवसांच्या एकत्रित फाईल्स ॲक्सेस",
@@ -184,6 +190,23 @@ function AdminModulePaymentsPage() {
             };
           } else {
             map[mod.id].title = mod.title;
+            if (isPerStudentMod) {
+              const existing = map[mod.id];
+              const resolvedRate =
+                typeof existing.perStudentPrice === "number"
+                  ? existing.perStudentPrice
+                  : existing.enabled
+                  ? existing.price > 0
+                    ? existing.price
+                    : defaultPerStudentRate
+                  : 0;
+              map[mod.id] = {
+                ...existing,
+                perStudentPrice: resolvedRate,
+                freeStudentQuota: existing.freeStudentQuota ?? 5,
+                price: resolvedRate,
+              };
+            }
           }
         });
         setPricings(map);
@@ -360,13 +383,82 @@ function AdminModulePaymentsPage() {
   };
 
   const handleToggleEnable = (id: string, enabled: boolean) => {
-    setPricings((prev) => ({
-      ...prev,
-      [id]: {
-        ...prev[id],
-        enabled,
-      },
-    }));
+    setPricings((prev) => {
+      const current = prev[id];
+      if (!current) return prev;
+
+      if (!enabled) {
+        return {
+          ...prev,
+          [id]: {
+            ...current,
+            enabled: false,
+          },
+        };
+      }
+
+      const next: ModulePricing = { ...current, enabled: true };
+      if (id === "cce-result" || id === "hpc-card") {
+        const fallbackRate = id === "hpc-card" ? 10 : 5;
+        const rate =
+          (current.perStudentPrice ?? 0) > 0
+            ? (current.perStudentPrice as number)
+            : fallbackRate;
+        next.perStudentPrice = rate;
+        next.price = rate;
+        next.freeStudentQuota = current.freeStudentQuota ?? 5;
+      } else if (id === "meeting-register" || id === "mdm-register") {
+        if (
+          (current.monthlyPrice ?? 0) === 0 &&
+          (current.yearlyPrice ?? 0) === 0 &&
+          (current.price ?? 0) === 0
+        ) {
+          next.monthlyPrice = 50;
+          next.yearlyPrice = 299;
+          next.price = 299;
+        }
+      } else {
+        const hasClassPrices =
+          current.classPrices &&
+          Object.values(current.classPrices).some((p) => typeof p === "number" && p > 0);
+        if (!hasClassPrices && (current.price ?? 0) === 0) {
+          const defMod = DEFAULT_MODULES.find((m) => m.id === id);
+          next.price = defMod && defMod.defaultPrice > 0 ? defMod.defaultPrice : 149;
+        }
+      }
+
+      return {
+        ...prev,
+        [id]: next,
+      };
+    });
+  };
+
+  const normalizeModulePricingForSave = (modId: string, rawItem: ModulePricing): ModulePricing => {
+    const cleanFeatures = (rawItem.features || []).filter(
+      (f) => !f.toLowerCase().includes("cce") && !f.includes("CCE") && !f.includes("अन्लिमिटेड CCE")
+    );
+    const normalized: ModulePricing = {
+      ...rawItem,
+      features: cleanFeatures.length > 0 ? cleanFeatures : [
+        "PDF & एक्सेल रिपोर्ट डाऊनलोड",
+        "सुरक्षित क्लाऊड बॅकअप",
+        "24/7 व्हॉट्सॲप आणि फोन सपोर्ट सुविधा",
+      ],
+    };
+    if (modId === "cce-result" || modId === "hpc-card") {
+      const fallbackRate = modId === "hpc-card" ? 10 : 5;
+      const rate =
+        typeof rawItem.perStudentPrice === "number"
+          ? rawItem.perStudentPrice
+          : rawItem.enabled
+          ? fallbackRate
+          : 0;
+      normalized.perStudentPrice = rate;
+      normalized.freeStudentQuota = rawItem.freeStudentQuota ?? 5;
+      normalized.price = rate;
+    }
+    return normalized;
   };
 
   const handleSavePricing = async (modId: string) => {
@@ -374,17 +466,7 @@ function AdminModulePaymentsPage() {
     if (!rawItem) return;
     setSaving(true);
     try {
-      const cleanFeatures = (rawItem.features || []).filter(
-        (f) => !f.toLowerCase().includes("cce") && !f.includes("CCE") && !f.includes("अन्लिमिटेड CCE")
-      );
-      const item = {
-        ...rawItem,
-        features: cleanFeatures.length > 0 ? cleanFeatures : [
-          "PDF & एक्सेल रिपोर्ट डाऊनलोड",
-          "सुरक्षित क्लाऊड बॅकअप",
-          "24/7 व्हॉट्सॲप आणि फोन सपोर्ट सुविधा",
-        ],
-      };
+      const item = normalizeModulePricingForSave(modId, rawItem);
       await setDoc(doc(db, "cce_module_pricing", modId), item, { merge: true });
       if (modId === "special-day") {
         await setDoc(doc(db, "cce_module_pricing", "paripath"), { ...item, id: "paripath" }, { merge: true });
@@ -394,6 +476,8 @@ function AdminModulePaymentsPage() {
       } else if (modId === "teaching-record") {
         await setDoc(doc(db, "cce_module_pricing", "teaching-record-notebook"), { ...item, id: "teaching-record-notebook" }, { merge: true });
       }
+      setPricings((prev) => ({ ...prev, [modId]: item }));
+      invalidateModulePricingCache();
       toast.success(`'${item.title}' चे दर यशस्वीरित्या जतन झाले!`);
     } catch (err: any) {
       toast.error("जतन अयशस्वी: " + err.message);
@@ -404,18 +488,10 @@ function AdminModulePaymentsPage() {
   const handleSaveAllPricing = async () => {
     setSaving(true);
     try {
+      const nextPricings: Record<string, ModulePricing> = { ...pricings };
       for (const [modId, rawItem] of Object.entries(pricings)) {
-        const cleanFeatures = (rawItem.features || []).filter(
-          (f) => !f.toLowerCase().includes("cce") && !f.includes("CCE") && !f.includes("अन्लिमिटेड CCE")
-        );
-        const item = {
-          ...rawItem,
-          features: cleanFeatures.length > 0 ? cleanFeatures : [
-            "PDF & एक्सेल रिपोर्ट डाऊनलोड",
-            "सुरक्षित क्लाऊड बॅकअप",
-            "24/7 व्हॉट्सॲप आणि फोन सपोर्ट सुविधा",
-          ],
-        };
+        const item = normalizeModulePricingForSave(modId, rawItem);
+        nextPricings[modId] = item;
         await setDoc(doc(db, "cce_module_pricing", modId), item, { merge: true });
         if (modId === "special-day") {
           await setDoc(doc(db, "cce_module_pricing", "paripath"), { ...item, id: "paripath" }, { merge: true });
@@ -426,6 +502,8 @@ function AdminModulePaymentsPage() {
           await setDoc(doc(db, "cce_module_pricing", "teaching-record-notebook"), { ...item, id: "teaching-record-notebook" }, { merge: true });
         }
       }
+      setPricings(nextPricings);
+      invalidateModulePricingCache();
       toast.success("सर्व मॉड्यूल्सचे दर यशस्वीरित्या जतन झाले!");
     } catch (err: any) {
       toast.error("जतन अयशस्वी: " + err.message);
@@ -1045,7 +1123,11 @@ function AdminModulePaymentsPage() {
                   <div
                     key={mod.id}
                     className={`p-6 bg-white rounded-3xl border transition-all space-y-4 shadow-sm ${
-                      item.enabled && item.price > 0
+                      item.enabled &&
+                      (item.price > 0 ||
+                        (item.perStudentPrice ?? 0) > 0 ||
+                        (item.monthlyPrice ?? 0) > 0 ||
+                        (item.yearlyPrice ?? 0) > 0)
                         ? "border-blue-300 ring-2 ring-blue-500/10"
                         : "border-slate-200"
                     }`}
@@ -1100,7 +1182,7 @@ function AdminModulePaymentsPage() {
                       </button>
                     </div>
 
-                    {mod.id === "cce-result" ? (
+                    {mod.id === "cce-result" || mod.id === "hpc-card" ? (
                       <div className="space-y-3 pt-2">
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div>
@@ -1112,7 +1194,7 @@ function AdminModulePaymentsPage() {
                               <input
                                 type="number"
                                 min="1"
-                                value={item.perStudentPrice ?? 5}
+                                value={item.perStudentPrice ?? (mod.id === "hpc-card" ? 10 : 5)}
                                 onChange={(e) => {
                                   const val = parseInt(e.target.value) || 0;
                                   setPricings((prev) => ({
@@ -1156,7 +1238,7 @@ function AdminModulePaymentsPage() {
                           <div>
                             <label className="text-[11px] font-extrabold text-slate-600 block mb-1">शुल्क पद्धत</label>
                             <div className="px-3 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1">
-                              <span>पहिले {item.freeStudentQuota ?? 5} मोफत, नंतर ₹{item.perStudentPrice ?? 5}/विद्यार्थी</span>
+                              <span>पहिले {item.freeStudentQuota ?? 5} मोफत, नंतर ₹{item.perStudentPrice ?? (mod.id === "hpc-card" ? 10 : 5)}/विद्यार्थी</span>
                             </div>
                           </div>
                         </div>

@@ -1,6 +1,7 @@
 import { createFileRoute, useParams, useNavigate } from "@tanstack/react-router";
 import React, { useState, useEffect } from "react";
 import { HpcStudentProfileForm } from "@/hpc/components/HpcStudentProfileForm";
+import { useHpcQuota, HpcStudentGateCard } from "@/hpc/components/HpcQuotaContext";
 import { getHpcStudentById, StudentInfoSummary } from "@/hpc/services/hpcService";
 import { HpcStageId } from "@/hpc/types/hpc";
 import { Loader2 } from "lucide-react";
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/teacher/hpc/student/$studentId")({
 function TeacherHpcStudentProfilePage() {
   const { studentId } = useParams({ from: "/teacher/hpc/student/$studentId" });
   const navigate = useNavigate();
+  const { loading: quotaLoading, isStudentUnlocked } = useHpcQuota();
 
   const [student, setStudent] = useState<StudentInfoSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,6 +69,23 @@ function TeacherHpcStudentProfilePage() {
   let stageId: HpcStageId = "foundational";
   if (["3rd", "4th", "5th"].includes(classId)) stageId = "preparatory";
   else if (["6th", "7th", "8th"].includes(classId)) stageId = "middle";
+
+  if (quotaLoading) {
+    return (
+      <div className="p-16 text-center text-sm font-bold text-slate-500">
+        प्रवेश तपासत आहे...
+      </div>
+    );
+  }
+
+  if (!isStudentUnlocked(studentId)) {
+    return (
+      <HpcStudentGateCard
+        studentName={student?.fullName || student?.name}
+        onBack={() => navigate({ to: "/teacher/hpc" })}
+      />
+    );
+  }
 
   return (
     <div className="py-2">

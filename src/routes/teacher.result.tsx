@@ -21,6 +21,7 @@ import {
   X,
   Loader2,
   CheckCircle2,
+  GraduationCap,
 } from "lucide-react";
 import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
@@ -100,8 +101,7 @@ import ResultSSC from "@/result/ResultSSC";
 import ResultHSC from "@/result/ResultHSC";
 // @ts-ignore
 import Collectout from "@/result/Collectout";
-// @ts-ignore
-import PromoteStudents from "@/result/PromoteStudents";
+import { PromoteStudentsPanel } from "@/components/teacher/PromoteStudentsPanel";
 
 export const Route = createFileRoute("/teacher/result")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -1108,6 +1108,26 @@ function TeacherResultsPage() {
                   </div>
                 </button>
 
+                {/* 11. वर्ग पदोन्नती (Promote Class) */}
+                <button
+                  onClick={() => navigate({ to: "/teacher/result", search: { tab: "promote-students" } as any })}
+                  className="bg-white/95 hover:bg-white border-2 border-slate-100 hover:border-emerald-400/90 rounded-[2.2rem] p-4.5 flex items-center justify-between transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-emerald-500/10 hover:-translate-y-1.5 active:scale-[0.98] group text-left relative overflow-hidden cursor-pointer"
+                >
+                  <div className="absolute -top-10 -right-10 size-28 rounded-full bg-gradient-to-br from-emerald-500/10 to-teal-500/5 opacity-0 group-hover:opacity-100 group-hover:scale-125 transition-all duration-500 pointer-events-none" />
+                  <div className="flex items-center gap-3.5 relative z-10">
+                    <div className="size-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/35 group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 flex-shrink-0">
+                      <GraduationCap className="size-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-[14.5px] font-black text-slate-800 group-hover:text-emerald-600 transition-colors tracking-tight">वर्ग पदोन्नती</h3>
+                      <p className="text-[11.5px] text-slate-500 font-medium leading-snug mt-0.5">विद्यार्थी पुढील इयत्तेत पाठवा</p>
+                    </div>
+                  </div>
+                  <div className="size-8 rounded-xl bg-slate-100/90 group-hover:bg-emerald-600 text-slate-400 group-hover:text-white flex items-center justify-center transition-all duration-300 flex-shrink-0 shadow-sm group-hover:shadow-md group-hover:translate-x-0.5 relative z-10">
+                    <span className="font-extrabold text-xs">➔</span>
+                  </div>
+                </button>
+
 
 
               </div>
@@ -1283,6 +1303,13 @@ function TeacherResultsPage() {
                 academicYear={academicYear} 
                 onBack={() => navigate({ to: "/teacher/result", search: { tab: "dashboard" } as any })}
                 onViewReport={(studentName: string) => navigate({ to: "/teacher/result", search: { tab: "view-report" } as any })}
+                onSwitchClassYear={(newClass: string, newYear: string) => {
+                  setSelectedClass(newClass);
+                  setAcademicYear(newYear);
+                  localStorage.setItem("cce_selected_class", newClass);
+                  localStorage.setItem("cce_academic_year", newYear);
+                  window.dispatchEvent(new Event("cce_settings_updated"));
+                }}
               />
             </motion.div>
           )}
@@ -1291,9 +1318,24 @@ function TeacherResultsPage() {
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm"
+              className="bg-white p-6 sm:p-8 rounded-[3rem] border border-slate-100 shadow-sm"
             >
-              <PromoteStudents initialClass={selectedClass} initialYear={academicYear} />
+              <PromoteStudentsPanel
+                initialClass={selectedClass}
+                initialYear={academicYear}
+                initialMedium={selectedMedium}
+                mode="inline"
+                onPromoted={(res) => {
+                  if (res.switchToNewClass && res.targetClass !== "Alumni") {
+                    setSelectedClass(res.targetClass);
+                    setAcademicYear(res.targetYear);
+                    localStorage.setItem("cce_selected_class", res.targetClass);
+                    localStorage.setItem("cce_academic_year", res.targetYear);
+                    window.dispatchEvent(new Event("cce_settings_updated"));
+                    navigate({ to: "/teacher/result", search: { tab: "student-progress" } as any });
+                  }
+                }}
+              />
             </motion.div>
           )}
 

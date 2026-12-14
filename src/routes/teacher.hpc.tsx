@@ -3,7 +3,7 @@ import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
 import { HpcNav } from "@/hpc/components/HpcNav";
 import { HpcDashboard } from "@/hpc/components/HpcDashboard";
-import { ModulePaywall } from "@/components/teacher/ModulePaywall";
+import { HpcQuotaProvider } from "@/hpc/components/HpcQuotaContext";
 
 export const Route = createFileRoute("/teacher/hpc")({
   head: () => ({
@@ -26,9 +26,9 @@ function TeacherHpcLayout() {
         <HpcNav />
 
         <div className="p-3 sm:p-6 md:p-8 w-full max-w-full overflow-x-clip">
-          <ModulePaywall moduleId="hpc-card" isPaidTab={true}>
+          <HpcQuotaProvider>
             {isIndex ? <HpcDashboard /> : <Outlet />}
-          </ModulePaywall>
+          </HpcQuotaProvider>
         </div>
       </main>
     </div>

@@ -44,8 +44,10 @@ import {
   Sparkles,
   ChevronDown,
   X,
+  FileSpreadsheet,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ExcelStudentImportModal } from "@/components/teacher/ExcelStudentImportModal";
 
 export const RELIGION_OPTIONS = [
   "हिंदू",
@@ -616,6 +618,7 @@ export function CCEStudentInfo({
   const [newDetails, setNewDetails] = useState<StudentDetails>(emptyDetails());
   const [saving, setSaving] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [showExcelImportModal, setShowExcelImportModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   // Add form fields
@@ -1376,6 +1379,15 @@ export function CCEStudentInfo({
               </button>
             </div>
             <button
+              type="button"
+              onClick={() => setShowExcelImportModal(true)}
+              className="px-3 sm:px-3.5 py-2 sm:py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95 font-extrabold text-xs rounded-2xl transition-all cursor-pointer shadow-lg flex items-center gap-1.5 shrink-0"
+              title="Excel मधून विद्यार्थी आयात करा"
+            >
+              <FileSpreadsheet className="size-4 shrink-0" />
+              <span className="hidden sm:inline">Excel अपलोड</span>
+            </button>
+            <button
               onClick={() => setIsAdding(true)}
               className="px-3 sm:px-4 py-2 sm:py-2.5 bg-white text-orange-700 hover:bg-amber-50 active:scale-95 font-extrabold text-xs rounded-2xl transition-all cursor-pointer shadow-lg flex items-center gap-1.5 shrink-0"
               title="नवीन विद्यार्थी जोडा"
@@ -1490,6 +1502,13 @@ export function CCEStudentInfo({
       >
         <Plus className="size-6 sm:size-7 stroke-[2.5]" />
       </button>
+
+      <ExcelStudentImportModal
+        isOpen={showExcelImportModal}
+        onClose={() => setShowExcelImportModal(false)}
+        defaultClass={selectedClass}
+        defaultMedium={selectedMedium}
+      />
     </div>
   );
 }

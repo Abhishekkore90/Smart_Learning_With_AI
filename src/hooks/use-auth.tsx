@@ -2,6 +2,8 @@ import { useState, useEffect, createContext, useContext } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
+import { clearGlobalTeacherCache } from "@/utils/schoolProfileHelper";
+import { invalidateTeacherAccessCache } from "@/utils/firestoreReadCache";
 
 interface UserProfile {
   fullName: string;
@@ -57,7 +59,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (saved) {
           try {
             const parsed = JSON.parse(saved);
-            if (parsed && parsed.email === prof.email) {
+            const sameUid = Boolean(parsed?.uid && prof.uid && parsed.uid === prof.uid);
+            const sameEmail = Boolean(parsed?.email && prof.email && parsed.email === prof.email);
+            if (parsed && (sameUid || sameEmail)) {
               merged = { ...parsed, ...prof };
             }
           } catch (e) {
@@ -102,13 +106,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setLoading(true);
+        if (typeof window !== "undefined") {
+          const prevTeacherId = localStorage.getItem("current_teacher_id");
+          if (prevTeacherId && prevTeacherId !== user.uid) {
+            clearGlobalTeacherCache();
+            invalidateTeacherAccessCache();
+          }
+          localStorage.setItem("current_teacher_id", user.uid);
+        }
         setUser(user);
         try {
           // Try to fetch from 'teachers' collection first, then 'users' (students)
           const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
           if (teacherDoc.exists()) {
+            const tData = teacherDoc.data();
             updateProfileState({
-              ...teacherDoc.data(),
+              ...tData,
+              uid: user.uid,
+              id: user.uid,
+              fullName: tData.fullName || tData.teacherName || user.displayName || "",
+              email: tData.email || user.email || "",
               role: "teacher",
             } as UserProfile);
           } else {
@@ -117,6 +134,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               const data = studentDoc.data();
               updateProfileState({
                 ...data,
+                uid: user.uid,
+                id: user.uid,
+                fullName: data.fullName || data.teacherName || user.displayName || "",
+                email: data.email || user.email || "",
                 role: data.role || "student",
               } as UserProfile);
             } else {
@@ -125,6 +146,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 "No Firestore document found. Using fallback profile.",
               );
               updateProfileState({
+                uid: user.uid,
+                id: user.uid,
                 fullName: user.displayName || "Demo User",
                 role: "teacher",
                 email: user.email || "",
@@ -138,6 +161,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           );
           // Fallback for showcase if Firestore fails (e.g. missing permissions)
           updateProfileState({
+            uid: user.uid,
+            id: user.uid,
             fullName: user.displayName || "Demo User",
             role: "teacher",
             email: user.email || "",
@@ -146,6 +171,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         setUser(null);
         updateProfileState(null);
+        clearGlobalTeacherCache();
+        invalidateTeacherAccessCache();
         if (typeof window !== "undefined") {
           try {
             Object.keys(sessionStorage).forEach((key) => {

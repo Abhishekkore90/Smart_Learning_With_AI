@@ -118,10 +118,13 @@ function TeacherSignupPage() {
       if (normalizedPhone || phone) {
         localStorage.setItem("teacher_phone", normalizedPhone || phone);
       }
+      localStorage.setItem("current_teacher_id", userCredential.user.uid);
       localStorage.setItem("teacher_name", name);
       localStorage.setItem("teacher_email", email);
       localStorage.setItem("teacher_udise", udise);
       localStorage.setItem("sqaaf_teacher_profile", JSON.stringify({
+        uid: userCredential.user.uid,
+        id: userCredential.user.uid,
         fullName: name,
         email: email,
         phone: phone,
@@ -206,11 +209,14 @@ function TeacherSignupPage() {
     if (resolvedPhone) {
       localStorage.setItem("teacher_phone", resolvedPhone);
     }
+    localStorage.setItem("current_teacher_id", user.uid);
     localStorage.setItem("teacher_name", userData.fullName || user.displayName || "Educator");
     localStorage.setItem("teacher_email", userData.email || user.email || "");
     localStorage.setItem(
       "sqaaf_teacher_profile",
       JSON.stringify({
+        uid: user.uid,
+        id: user.uid,
         fullName: userData.fullName || user.displayName || "Educator",
         email: userData.email || user.email || "",
         phone: resolvedPhone,
@@ -392,11 +398,14 @@ function TeacherSignupPage() {
       if (fbPhone) {
         localStorage.setItem("teacher_phone", fbPhone);
       }
+      localStorage.setItem("current_teacher_id", user.uid);
       localStorage.setItem("teacher_name", userData.fullName || user.displayName || "Educator");
       localStorage.setItem("teacher_email", userData.email || user.email || "");
       localStorage.setItem(
         "sqaaf_teacher_profile",
         JSON.stringify({
+          uid: user.uid,
+          id: user.uid,
           fullName: userData.fullName || user.displayName || "Educator",
           email: userData.email || user.email || "",
           phone: fbPhone,

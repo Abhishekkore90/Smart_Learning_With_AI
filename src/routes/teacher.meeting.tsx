@@ -25,7 +25,7 @@ import {
 import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
 import { ModulePaywall } from "@/components/teacher/ModulePaywall";
-import { getUnifiedSchoolProfile } from "@/utils/schoolProfileHelper";
+import { getUnifiedSchoolProfile, fetchUnifiedSchoolProfile } from "@/utils/schoolProfileHelper";
 import {
   Users,
   Calendar,
@@ -456,12 +456,10 @@ function TeacherMeetingPage() {
 
   const currentMonth = getCurrentMonth();
 
-  const udise =
-    profile?.udise ||
-    (typeof window !== "undefined"
-      ? localStorage.getItem("teacher_udise")
-      : null) ||
-    "default";
+  const teacherId = !authLoading
+    ? (user?.uid || (profile as any)?.uid || (profile as any)?.id || "")
+    : "";
+  const udise = profile?.udise || "";
 
   useEffect(() => {
     if (!authLoading) {
@@ -511,27 +509,9 @@ function TeacherMeetingPage() {
   // Invitation letter state
   const [invitationTitle, setInvitationTitle] = useState("");
   const [invitationSubtitle, setInvitationSubtitle] = useState("सभेचे निमंत्रण पत्र तयार करा");
-  const [invitationVillage, setInvitationVillage] = useState(() => {
-    if (typeof window !== "undefined") {
-      const uni = getUnifiedSchoolProfile();
-      return uni.address || "";
-    }
-    return "";
-  });
-  const [invitationTaluka, setInvitationTaluka] = useState(() => {
-    if (typeof window !== "undefined") {
-      const uni = getUnifiedSchoolProfile();
-      return uni.taluka || "";
-    }
-    return "";
-  });
-  const [invitationDistrict, setInvitationDistrict] = useState(() => {
-    if (typeof window !== "undefined") {
-      const uni = getUnifiedSchoolProfile();
-      return uni.jilha || uni.district || "";
-    }
-    return "";
-  });
+  const [invitationVillage, setInvitationVillage] = useState("");
+  const [invitationTaluka, setInvitationTaluka] = useState("");
+  const [invitationDistrict, setInvitationDistrict] = useState("");
   const [invitationOutwardNo, setInvitationOutwardNo] = useState("");
   const [invitationLetterDate, setInvitationLetterDate] = useState("");
 
@@ -555,9 +535,49 @@ function TeacherMeetingPage() {
 
   const currentCommName = committeeName || selectedCommittee?.name || "शाळा व्यवस्थापन समिती (SMC)";
 
-  // Auto-sync village, taluka, district, schoolName from profile / getUnifiedSchoolProfile
+  // Reset all user-scoped state whenever the logged-in teacherId changes
   useEffect(() => {
-    const uni = getUnifiedSchoolProfile();
+    setSavedMeetings([]);
+    setSelectedPastMeeting(null);
+    setCachedCustomTemplates({});
+    setHasSavedProfile(false);
+    setSchoolName("");
+    setHeadmasterName("");
+    setPresidentName("");
+    setInvitationVillage("");
+    setInvitationTaluka("");
+    setInvitationDistrict("");
+
+    if (!teacherId) return;
+
+    let active = true;
+    const syncOwnerProfile = async () => {
+      const uni = await fetchUnifiedSchoolProfile(teacherId);
+      if (!active) return;
+
+      const detectedSchool = profile?.schoolName || uni.schoolName || "";
+      const detectedVillage = (profile as any)?.village || (profile as any)?.gaav || uni.address || (profile as any)?.address || "";
+      const detectedTaluka = (profile as any)?.taluka || uni.taluka || "";
+      const detectedDistrict = (profile as any)?.district || (profile as any)?.jilha || uni.jilha || uni.district || "";
+      const detectedHeadmaster = (profile as any)?.headmaster || (profile as any)?.principalName || uni.headmaster || "";
+
+      if (detectedSchool) setSchoolName((prev: string) => prev || detectedSchool);
+      if (detectedHeadmaster) setHeadmasterName((prev: string) => prev || detectedHeadmaster);
+      if (detectedVillage) setInvitationVillage((prev: string) => prev || detectedVillage);
+      if (detectedTaluka) setInvitationTaluka((prev: string) => prev || detectedTaluka);
+      if (detectedDistrict) setInvitationDistrict((prev: string) => prev || detectedDistrict);
+    };
+
+    syncOwnerProfile();
+    return () => {
+      active = false;
+    };
+  }, [teacherId]);
+
+  // Auto-sync village, taluka, district, schoolName strictly for the current teacherId
+  useEffect(() => {
+    if (!teacherId) return;
+    const uni = getUnifiedSchoolProfile(teacherId);
     const detectedSchool = profile?.schoolName || uni.schoolName || "";
     const detectedVillage = (profile as any)?.village || (profile as any)?.gaav || uni.address || (profile as any)?.address || "";
     const detectedTaluka = (profile as any)?.taluka || uni.taluka || "";
@@ -569,16 +589,16 @@ function TeacherMeetingPage() {
     if (detectedDistrict) setInvitationDistrict((prev: string) => prev || detectedDistrict);
 
     const handleProfileUpdate = () => {
-      const updatedUni = getUnifiedSchoolProfile();
-      if (updatedUni.schoolName) setSchoolName((prev: string) => prev || updatedUni.schoolName);
-      if (updatedUni.address) setInvitationVillage((prev: string) => prev || updatedUni.address);
-      if (updatedUni.taluka) setInvitationTaluka((prev: string) => prev || updatedUni.taluka);
-      if (updatedUni.jilha || updatedUni.district) setInvitationDistrict((prev: string) => prev || updatedUni.jilha || updatedUni.district);
+      const updatedUni = getUnifiedSchoolProfile(teacherId);
+      if (updatedUni.schoolName) setSchoolName(updatedUni.schoolName);
+      if (updatedUni.address) setInvitationVillage(updatedUni.address);
+      if (updatedUni.taluka) setInvitationTaluka(updatedUni.taluka);
+      if (updatedUni.jilha || updatedUni.district) setInvitationDistrict(updatedUni.jilha || updatedUni.district);
     };
 
     window.addEventListener("schoolProfileUpdated", handleProfileUpdate);
     return () => window.removeEventListener("schoolProfileUpdated", handleProfileUpdate);
-  }, [profile]);
+  }, [profile, teacherId]);
 
   useEffect(() => {
     if (currentCommName) {
@@ -722,40 +742,59 @@ function TeacherMeetingPage() {
     }
   }, [search.committeeId, search.meetingId, search.tab, savedMeetings]);
 
-  // Prefill form with previous meeting details or default committee members when tab, committee, or meetings list length changes
+  // Prefill form with previous meeting details or default committee members strictly scoped to teacherId
   useEffect(() => {
-    if (activeTab === "form" && selectedCommittee) {
+    if (activeTab === "form" && selectedCommittee && teacherId) {
       setAcademicYear(getCurrentAcademicYear());
 
+      let active = true;
       const loadProfile = async () => {
         try {
-          const profileDoc = await getDoc(doc(db, "teacher_committee_profiles", `${udise}_${selectedCommittee.id}`));
+          const uni = getUnifiedSchoolProfile(teacherId);
+          const ownerSchoolFallback = profile?.schoolName || uni.schoolName || "";
+          const ownerHeadmasterFallback =
+            (profile as any)?.headmaster ||
+            (profile as any)?.principalName ||
+            uni.headmaster ||
+            profile?.fullName ||
+            "";
+
+          const profileDoc = await getDoc(
+            doc(db, "teacher_committee_profiles", `${teacherId}_${selectedCommittee.id}`)
+          );
+          if (!active) return;
+
           if (profileDoc.exists()) {
             const data = profileDoc.data();
-            setSchoolName(data.schoolName || profile?.schoolName || "");
-            setHeadmasterName(data.headmasterName || profile?.fullName || "");
-            setPresidentName(data.presidentName || "");
-            setCommitteeName(data.committeeName || selectedCommittee.name);
-            setFormMembers(ensureTenMembers(data.formMembers));
-            setHasSavedProfile(true);
-            setFormStep(2);
+            if (!data.teacherId || data.teacherId === teacherId) {
+              setSchoolName(data.schoolName || ownerSchoolFallback);
+              setHeadmasterName(data.headmasterName || ownerHeadmasterFallback);
+              setPresidentName(data.presidentName || "");
+              setCommitteeName(data.committeeName || selectedCommittee.name);
+              setFormMembers(ensureTenMembers(data.formMembers));
+              setHasSavedProfile(true);
+              setFormStep(2);
 
-            if (savedMeetings.length > 0) {
-              const prevMeeting = savedMeetings[0];
-              const prevNum = parseInt(prevMeeting.meetingNumber || "");
-              if (!isNaN(prevNum)) {
-                setMeetingNumber((prevNum + 1).toString());
+              if (savedMeetings.length > 0) {
+                const prevMeeting = savedMeetings[0];
+                const prevNum = parseInt(prevMeeting.meetingNumber || "");
+                if (!isNaN(prevNum)) {
+                  setMeetingNumber((prevNum + 1).toString());
+                } else {
+                  setMeetingNumber("");
+                }
               } else {
-                setMeetingNumber("");
+                setMeetingNumber("१");
               }
-            } else {
-              setMeetingNumber("१");
+              return;
             }
-          } else if (savedMeetings.length > 0) {
+          }
+
+          if (savedMeetings.length > 0) {
             const prevMeeting = savedMeetings[0];
 
-            setSchoolName(prevMeeting.schoolName || profile?.schoolName || "");
-            setHeadmasterName(prevMeeting.headmasterName || profile?.fullName || "");
+            setSchoolName(prevMeeting.schoolName || ownerSchoolFallback);
+            setHeadmasterName(prevMeeting.headmasterName || ownerHeadmasterFallback);
             setPresidentName(prevMeeting.presidentName || "");
             setCommitteeName(prevMeeting.committeeName || selectedCommittee.name);
 
@@ -777,8 +816,8 @@ function TeacherMeetingPage() {
             setFormStep(2);
           } else {
             setHasSavedProfile(false);
-            setSchoolName(profile?.schoolName || "");
-            setHeadmasterName(profile?.fullName || "");
+            setSchoolName(ownerSchoolFallback);
+            setHeadmasterName(ownerHeadmasterFallback);
             setPresidentName("");
             setMeetingNumber("१");
             setFormMembers(
@@ -803,6 +842,9 @@ function TeacherMeetingPage() {
       setSelectedMonth("");
       setStartResolutionNo(1);
       setMeetingNumber("१");
+      return () => {
+        active = false;
+      };
     } else if (!selectedCommittee) {
       setFormMembers(Array.from({ length: 10 }, () => ({ name: "", post: "", role: "" })));
       setFormResolutions([]);
@@ -811,25 +853,30 @@ function TeacherMeetingPage() {
       setStartResolutionNo(1);
       setFormStep(1);
     }
-  }, [activeTab, selectedCommittee?.id, savedMeetings.length, profile, udise]);
+  }, [activeTab, selectedCommittee?.id, savedMeetings.length, profile, teacherId]);
 
-  // Sync saved meetings from Firestore
+  // Sync saved meetings from Firestore strictly for the logged-in teacherId
   useEffect(() => {
-    if (!selectedCommittee) return;
+    if (!selectedCommittee || !teacherId) {
+      setSavedMeetings([]);
+      return;
+    }
     const q = query(
       collection(db, "monthly_meetings"),
-      where("udise", "==", udise),
+      where("teacherId", "==", teacherId),
       where("committeeId", "==", selectedCommittee.id),
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => {
-        const meeting = {
-          id: doc.id,
-          ...doc.data(),
-        } as any;
-        return cleanMeetingMembers(meeting);
-      }) as any[];
+      const data = snapshot.docs
+        .map((doc) => {
+          const meeting = {
+            id: doc.id,
+            ...doc.data(),
+          } as any;
+          return cleanMeetingMembers(meeting);
+        })
+        .filter((m: any) => m && m.teacherId === teacherId) as any[];
 
       // Sort meetings in memory by createdAt descending to avoid composite index requirement
       data.sort((a, b) => {
@@ -842,25 +889,27 @@ function TeacherMeetingPage() {
     });
 
     return () => unsubscribe();
-  }, [selectedCommittee?.id, udise]);
+  }, [selectedCommittee?.id, teacherId]);
 
-  // Cache all templates (admin and teacher custom) for the selected committee to enable instant month switching
+  // Cache all templates (admin and teacher custom) for the selected committee strictly for teacherId
   useEffect(() => {
-    if (!selectedCommittee) {
+    if (!selectedCommittee || !teacherId) {
       setCachedAdminTemplates({});
       setCachedCustomTemplates({});
       return;
     }
 
+    let active = true;
     const cacheAllTemplates = async () => {
       setIsTemplatesLoading(true);
       try {
-        // 1. Fetch and cache admin meeting templates
+        // 1. Fetch and cache admin meeting templates (shared global templates)
         const adminQ = query(
           collection(db, "meeting_templates"),
           where("committeeId", "==", selectedCommittee.id)
         );
         const adminSnapshot = await getDocs(adminQ);
+        if (!active) return;
         const adminMap: Record<string, any> = {};
         adminSnapshot.docs.forEach((doc) => {
           const data = doc.data();
@@ -868,28 +917,34 @@ function TeacherMeetingPage() {
         });
         setCachedAdminTemplates(adminMap);
 
-        // 2. Fetch and cache teacher custom templates
+        // 2. Fetch and cache teacher custom templates strictly for this teacherId
         const customQ = query(
           collection(db, "teacher_custom_templates"),
-          where("udise", "==", udise),
+          where("teacherId", "==", teacherId),
           where("committeeId", "==", selectedCommittee.id)
         );
         const customSnapshot = await getDocs(customQ);
+        if (!active) return;
         const customMap: Record<string, any> = {};
         customSnapshot.docs.forEach((doc) => {
           const data = doc.data();
-          customMap[data.month] = { id: doc.id, ...data };
+          if (data.teacherId === teacherId) {
+            customMap[data.month] = { id: doc.id, ...data };
+          }
         });
         setCachedCustomTemplates(customMap);
       } catch (err) {
         console.error("Error caching meeting templates:", err);
       } finally {
-        setIsTemplatesLoading(false);
+        if (active) setIsTemplatesLoading(false);
       }
     };
 
     cacheAllTemplates();
-  }, [selectedCommittee?.id, udise]);
+    return () => {
+      active = false;
+    };
+  }, [selectedCommittee?.id, teacherId]);
 
   // Switch committee
   useEffect(() => {
@@ -1025,10 +1080,17 @@ function TeacherMeetingPage() {
   };
 
   const handleSaveCommitteeProfile = async () => {
-    if (!selectedCommittee) return;
+    if (!selectedCommittee || !teacherId) {
+      toast.error("कृपया पुन्हा लॉगिन करा.");
+      return;
+    }
     setIsSavingProfile(true);
     try {
-      await setDoc(doc(db, "teacher_committee_profiles", `${udise}_${selectedCommittee.id}`), {
+      await setDoc(doc(db, "teacher_committee_profiles", `${teacherId}_${selectedCommittee.id}`), {
+        teacherId,
+        teacherEmail: user?.email || profile?.email || "",
+        udise,
+        committeeId: selectedCommittee.id,
         schoolName,
         headmasterName,
         presidentName,
@@ -1121,17 +1183,18 @@ function TeacherMeetingPage() {
     subjectsList: any[],
     customOutro?: string
   ) => {
-    if (!commId || !monthStr) return;
+    if (!commId || !monthStr || !teacherId) return;
     try {
       const q = query(
         collection(db, "teacher_custom_templates"),
-        where("udise", "==", udise),
+        where("teacherId", "==", teacherId),
         where("committeeId", "==", commId),
         where("month", "==", monthStr)
       );
       const snapshot = await getDocs(q);
 
       const templateData: any = {
+        teacherId,
         udise,
         committeeId: commId,
         month: monthStr,
@@ -1174,14 +1237,14 @@ function TeacherMeetingPage() {
 
   // Restore default admin template for current month
   const handleRestoreAdminTemplate = async () => {
-    if (!selectedCommittee || !selectedMonth) return;
+    if (!selectedCommittee || !selectedMonth || !teacherId) return;
     if (!window.confirm("तुम्हाला या महिन्याचे मूळ ॲडमिन विषय व ठराव रिस्टोअर करायचे आहेत का?")) {
       return;
     }
     try {
       const q = query(
         collection(db, "teacher_custom_templates"),
-        where("udise", "==", udise),
+        where("teacherId", "==", teacherId),
         where("committeeId", "==", selectedCommittee.id),
         where("month", "==", selectedMonth)
       );
@@ -1484,6 +1547,10 @@ function TeacherMeetingPage() {
   // Submit/Save Form to Firestore
   const handleSaveMeeting = async () => {
     if (!selectedCommittee) return;
+    if (!teacherId) {
+      toast.error("कृपया पुन्हा लॉगिन करा.");
+      return;
+    }
     if (!schoolName) {
       toast.error("कृपया शाळेचे नाव प्रविष्ट करा!");
       return;
@@ -1501,6 +1568,8 @@ function TeacherMeetingPage() {
       const defaultIntroText = `आज दि. ${formattedDate} रोजी ${schoolName || "________"} येथे ${committeeName || selectedCommittee.name || "________"} चे अध्यक्ष ${presidentName || formMembers.find((m: any) => m.role === "अध्यक्ष")?.name || "" || "________"} यांच्या अध्यक्षतेखाली सभा घेण्यात आली. सदर सभेस खालील प्रमाणे सदस्य उपस्थित होते.`;
 
       const meetingData = {
+        teacherId,
+        teacherEmail: user?.email || profile?.email || "",
         committeeId: selectedCommittee.id,
         committeeName: committeeName || selectedCommittee.name,
         schoolName,
@@ -1548,7 +1617,11 @@ function TeacherMeetingPage() {
 
   // Update existing meeting record in Firestore
   const handleUpdateMeetingRecord = async () => {
-    if (!selectedPastMeeting) return;
+    if (!selectedPastMeeting || !teacherId) return;
+    if (selectedPastMeeting.teacherId && selectedPastMeeting.teacherId !== teacherId) {
+      toast.error("हा अहवाल बदलण्याची परवानगी नाही.");
+      return;
+    }
     setIsSubmitting(true);
     try {
       const docRef = doc(db, "monthly_meetings", selectedPastMeeting.id);
@@ -1596,6 +1669,12 @@ function TeacherMeetingPage() {
 
   // Delete saved meeting record
   const handleDeleteMeeting = async (id: string) => {
+    if (!teacherId) return;
+    const targetMeeting = savedMeetings.find((m) => m.id === id);
+    if (targetMeeting && targetMeeting.teacherId && targetMeeting.teacherId !== teacherId) {
+      toast.error("हा अहवाल डिलीट करण्याची परवानगी नाही.");
+      return;
+    }
     if (
       !window.confirm(
         "तुम्हाला खात्री आहे की तुम्ही हा बैठक अहवाल डिलीट करू इच्छिता?",
@@ -2065,7 +2144,7 @@ function TeacherMeetingPage() {
       // Upload to Bunny Storage to obtain authentic HTTPS CDN URL
       let cdnUrl = "";
       try {
-        const folderPath = `meetings/reports/${udise || "default"}`;
+        const folderPath = `meetings/reports/${teacherId || "teacher"}`;
         const reportFileName = `${selectedCommittee?.id || "meeting"}_report_${selectedMonth}_${Date.now()}.pdf`;
         cdnUrl = await uploadBlobToBunny(`${folderPath}/${reportFileName}`, pdfBlob);
         console.log("Uploaded Meeting Report to Bunny Storage:", cdnUrl);
@@ -2237,7 +2316,7 @@ function TeacherMeetingPage() {
       // Upload to Bunny Storage to obtain authentic HTTPS CDN URL
       let cdnUrl = "";
       try {
-        const folderPath = `meetings/invitations/${udise || "default"}`;
+        const folderPath = `meetings/invitations/${teacherId || "teacher"}`;
         const fileName = `${selectedCommittee?.id || "meeting"}_invitation_${Date.now()}.pdf`;
         cdnUrl = await uploadBlobToBunny(`${folderPath}/${fileName}`, pdfBlob);
         console.log("Uploaded PDF to Bunny Storage:", cdnUrl);

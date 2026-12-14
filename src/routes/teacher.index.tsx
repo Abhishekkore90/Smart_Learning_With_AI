@@ -302,17 +302,22 @@ function TeacherDashboard() {
       itemPricing?.classPrices &&
       Object.values(itemPricing.classPrices).some((p) => typeof p === "number" && p > 0);
 
+    const isPerStudentMod = modId === "cce-result" || modId === "hpc-card";
+    const perStudentRate = itemPricing?.perStudentPrice;
+
     // If admin set price === 0 or enabled === false, or timetable/paripath default is free
     const isFree =
       modId === "special-day" ||
       itemPricing?.enabled === false ||
-      (!hasClassPrices && (
-        itemPricing?.price === 0 ||
-        itemPricing?.monthlyPrice === 0 ||
-        itemPricing?.yearlyPrice === 0 ||
-        itemPricing?.perStudentPrice === 0 ||
-        (!itemPricing && defaultPrices[modId] === 0)
-      ));
+      (!hasClassPrices &&
+        (isPerStudentMod
+          ? typeof perStudentRate === "number"
+            ? perStudentRate === 0
+            : itemPricing?.price === 0
+          : itemPricing?.price === 0 ||
+            itemPricing?.monthlyPrice === 0 ||
+            itemPricing?.yearlyPrice === 0 ||
+            (!itemPricing && defaultPrices[modId] === 0)));
 
     const isParipathMatch = (m: string) =>
       ["special-day", "paripath", "daily-assembly", "month-paripath"].includes(m);
@@ -342,8 +347,10 @@ function TeacherDashboard() {
       } else if (modId === "cce-result") {
         const rate = itemPricing?.perStudentPrice || 5;
         priceDisplay = `५ मोफत / ₹${rate}`;
-      } else if (modId === "hpc-card" && itemPricing?.perStudentPrice) {
-        priceDisplay = `₹${itemPricing.perStudentPrice}`;
+      } else if (modId === "hpc-card") {
+        const rate = itemPricing?.perStudentPrice ?? 10;
+        const freeCount = itemPricing?.freeStudentQuota ?? 5;
+        priceDisplay = `${freeCount} मोफत / ₹${rate}`;
       } else if (itemPricing?.price) {
         priceDisplay = `₹${itemPricing.price}`;
       } else {
