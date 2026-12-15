@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
-import { getOptimalCanvasScale, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
+import { addCanvasToPdfAspectFit, getOptimalCanvasScale, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import {
   PlanningDocumentRecord,
   PlanningCategory,
@@ -3630,6 +3630,8 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
               el.style.fontWeight = "700";
               el.style.color = "#334155";
               el.style.marginTop = "3px";
+              el.style.lineHeight = "1.35";
+              el.style.paddingBottom = "4px";
             });
           }
 
@@ -3721,19 +3723,15 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
               currentPage.bottomWrap.appendChild(sigClone);
             }
 
-            // Measure total content height
-            const totalContentHeight =
-              currentPage.topHeaderWrap.offsetHeight +
-              currentPage.tableWrap.offsetHeight +
-              currentPage.bottomWrap.offsetHeight;
+            // Measure actual full pageDiv height (includes padding, gaps, and signature margins)
+            const totalContentHeight = Math.ceil(
+              currentPage.pageDiv.scrollHeight || currentPage.pageDiv.getBoundingClientRect().height
+            );
 
-            // Height limit: A4 portrait printable budget at 950px width is ~1420px (284mm).
-            // Fit each page from top to the very end of the page (~1385px content height).
-            const maxAllowedForPage = 1385;
-
-            // If it is the last row of the month, allow up to 1415px so the month finishes on this page
-            // instead of pushing an orphan single row or signature onto an unnecessary continuation page!
-            const threshold = isLastRow ? 1415 : maxAllowedForPage;
+            // Height limit: keep safe headroom inside 285mm A4 printable height at 950px width (~1425px)
+            // so Teacher and Headmaster names at the bottom are never clipped on WebView.
+            const maxAllowedForPage = 1340;
+            const threshold = isLastRow ? 1370 : maxAllowedForPage;
 
             if (totalContentHeight <= threshold) {
               // Fits comfortably on currentPage!
@@ -4035,7 +4033,9 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
             batchContainers.push(pageCont);
 
             const canvasWidth = pageDiv.offsetWidth || 950;
-            const canvasHeight = Math.ceil(pageDiv.getBoundingClientRect().height || pageDiv.offsetHeight || 1350);
+            const canvasHeight = Math.ceil(
+              pageDiv.scrollHeight || pageDiv.getBoundingClientRect().height || pageDiv.offsetHeight || 1350
+            );
 
             const c = await html2canvas(pageDiv, {
               scale: getOptimalCanvasScale(1.5),
@@ -4061,48 +4061,19 @@ export const PlanningTableRenderer: React.FC<PlanningTableRendererProps> = ({
           if (cont.parentNode) cont.parentNode.removeChild(cont);
         });
 
-        // Add rendered pages to PDF in strict sequential order
+        // Add rendered pages to PDF in strict sequential order using proportional aspect-fit
         for (let i = 0; i < batchCanvases.length; i++) {
           const pageCanvas = batchCanvases[i];
-          if (totalPdfPages > 0) {
-            pdf.addPage();
-          }
+          addCanvasToPdfAspectFit(pdf, pageCanvas, {
+            orientation: "portrait",
+            isFirstPage: totalPdfPages === 0,
+            marginXMm: 10,
+            marginYMm: 6,
+            imageFormat: "JPEG",
+            quality: 0.86,
+            verticalAlign: "top",
+          });
           totalPdfPages++;
-
-          const pageImgData = pageCanvas.toDataURL("image/jpeg", 0.86);
-
-          // ALL pages have the EXACT SAME 100% uniform table width (190mm) and left margin (10mm) - ZERO ZOOM OUT!
-          const renderWidthMm = 190;
-          const maxPageHeightMm = 280;
-          const canvasAspectHeightMm = (pageCanvas.height * renderWidthMm) / pageCanvas.width;
-          let actualRenderWidthMm = renderWidthMm;
-          let actualRenderHeightMm = canvasAspectHeightMm;
-
-          if (isMonthly) {
-            // For Monthly Planning: ALWAYS guarantee 100% full width (190mm) with exact 10mm margins on left & right
-            actualRenderWidthMm = 190;
-            actualRenderHeightMm = Math.min(285, canvasAspectHeightMm);
-          } else {
-            if (actualRenderHeightMm > maxPageHeightMm) {
-              const fitRatio = maxPageHeightMm / actualRenderHeightMm;
-              actualRenderHeightMm = maxPageHeightMm;
-              actualRenderWidthMm = renderWidthMm * fitRatio;
-            }
-          }
-
-          const actualOffsetX = (210 - actualRenderWidthMm) / 2;
-          const actualOffsetY = isMonthly ? 6 : 8;
-
-          pdf.addImage(
-            pageImgData,
-            "JPEG",
-            actualOffsetX,
-            actualOffsetY,
-            actualRenderWidthMm,
-            actualRenderHeightMm,
-            undefined,
-            "FAST"
-          );
 
           // Immediately release canvas bitmap memory from RAM & GPU to prevent memory accumulation
           pageCanvas.width = 0;

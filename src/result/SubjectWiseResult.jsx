@@ -6,7 +6,17 @@ import { getTeacherId } from "../lib/teacherIsolationHelper";
 import { Download, ArrowLeft, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
-import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
+import { getOptimalCanvasScale, triggerPdfBlobDownload, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
+
+async function loadHtml2Canvas() {
+  try {
+    const mod = await import("html2canvas-pro");
+    return mod.default || mod;
+  } catch {
+    const mod = await import("html2canvas");
+    return mod.default || mod;
+  }
+}
 import "./result.css";
 import { printReportContent } from '../utils/printHelper';
 
@@ -1019,8 +1029,8 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
         return;
       }
 
-      const termLabel = selectedTerm === "sem1" ? "प्रथम_सत्र" : "द्वितीय_सत्र";
-      const targetFilename = `अध्ययन_निष्पत्ती_संकलन_तक्ता_${selectedClass}_${academicYear}.pdf`;
+      const termLabel = selectedSemester === "sem1" ? "प्रथम_सत्र" : "द्वितीय_सत्र";
+      const targetFilename = `अध्ययन_निष्पत्ती_संकलन_तक्ता_${termLabel}_${selectedClass}_${academicYear}.pdf`;
       if (
         await tryDownloadServerPdf(Array.from(pageElements), {
           filename: targetFilename,
@@ -1033,7 +1043,7 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
         return;
       }
 
-      const html2canvas = (await import("html2canvas")).default;
+      const html2canvas = await loadHtml2Canvas();
       const { jsPDF } = await import("jspdf");
 
       if (document.fonts && document.fonts.ready) {
@@ -1051,7 +1061,7 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
 
       for (let i = 0; i < pageElements.length; i++) {
         const canvas = await html2canvas(pageElements[i], {
-          scale: 2.5,
+          scale: getOptimalCanvasScale(2),
           useCORS: true,
           allowTaint: true,
           logging: false,
@@ -1078,7 +1088,11 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
         pdf.addImage(imgData, "PNG", x, y, renderW, renderH, undefined, "FAST");
       }
 
-      pdf.save(`अध्ययन_निष्पत्ती_संकलन_तक्ता_${selectedClass}_${academicYear}.pdf`);
+      try {
+        await triggerPdfBlobDownload(pdf.output("blob"), targetFilename);
+      } catch {
+        pdf.save(targetFilename);
+      }
       toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
     } catch (err) {
       console.error("Matrix PDF generation error:", err);
@@ -1130,21 +1144,7 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
       container.style.display = "block";
       container.classList.add("cce-pdf-generating");
 
-      const termLabel = selectedTerm === "sem1" ? "प्रथम_सत्र" : "द्वितीय_सत्र";
-      const targetFilename = `अध्ययन_निष्पत्ती_संकलन_तक्ता_${selectedClass}_${academicYear}.pdf`;
-      if (
-        await tryDownloadServerPdf(Array.from(pageElements), {
-          filename: targetFilename,
-          landscape: false,
-          pageBreakPerElement: true,
-          marginMm: 4,
-        })
-      ) {
-        toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
-        return;
-      }
-
-      const html2canvas = (await import("html2canvas")).default;
+      const html2canvas = await loadHtml2Canvas();
       const { jsPDF } = await import("jspdf");
 
       if (document.fonts && document.fonts.ready) {
@@ -1480,7 +1480,8 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
         } catch (e) {}
       }
 
-      const fastFilename = `अध्ययन_निष्पत्ती_प्रगतीदर्शक_${selectedClass}_${academicYear}.pdf`;
+      const termLabel = selectedSemester === "sem1" ? "प्रथम_सत्र" : "द्वितीय_सत्र";
+      const fastFilename = `अध्ययन_निष्पत्ती_प्रगतीदर्शक_${termLabel}_${selectedClass}_${academicYear}.pdf`;
       if (
         await tryDownloadServerPdf(Array.from(pageElements), {
           filename: fastFilename,
@@ -1500,7 +1501,7 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
         compress: true,
       });
 
-      const captureScale = 3;
+      const captureScale = getOptimalCanvasScale(2);
 
       for (let i = 0; i < pageElements.length; i++) {
         console.log(`Generating PDF page ${i + 1}/${pageElements.length}`);
@@ -1557,7 +1558,11 @@ const SubjectWiseResult = ({ initialClass = "1st", initialYear = "2025-26", init
         pdf.rect(BORDER, BORDER, availableWidth, availableHeight);
       }
 
-      pdf.save(`अध्ययन_निष्पत्ती_प्रगतीदर्शक_${selectedClass}_${academicYear}.pdf`);
+      try {
+        await triggerPdfBlobDownload(pdf.output("blob"), fastFilename);
+      } catch {
+        pdf.save(fastFilename);
+      }
       toast.success("PDF यशस्वीरित्या डाऊनलोड झाली!");
     } catch (err) {
       console.error("PDF generation error:", err);

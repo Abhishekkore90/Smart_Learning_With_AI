@@ -199,29 +199,8 @@ export const MCQQuizPlayer: React.FC<MCQQuizPlayerProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [timeRemaining, setTimeRemaining] = useState<number | null>(() => {
-    return quiz.timeLimitMinutes && quiz.timeLimitMinutes > 0
-      ? quiz.timeLimitMinutes * 60
-      : null;
-  });
 
   const printAreaRef = useRef<HTMLDivElement>(null);
-
-  // Timer countdown if specified
-  useEffect(() => {
-    if (submission || timeRemaining === null || timeRemaining <= 0) return;
-    const interval = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev === null || prev <= 1) {
-          clearInterval(interval);
-          handleSubmitQuiz();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [timeRemaining, submission]);
 
   // Sync answers with sessionStorage on every pick
   const handleSelectOption = (questionId: string, optionIdx: number) => {
@@ -522,12 +501,6 @@ export const MCQQuizPlayer: React.FC<MCQQuizPlayerProps> = ({
     }
   };
 
-  const formatTimer = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-  };
-
   return (
     <div className="w-full max-w-4xl mx-auto pb-16">
       {/* Off-screen render container for high-res Scorecard PDF generation without opening print dialog */}
@@ -626,7 +599,7 @@ export const MCQQuizPlayer: React.FC<MCQQuizPlayerProps> = ({
             </div>
           </div>
 
-          {/* Sub-bar: Instructions, Timer & Progress */}
+          {/* Sub-bar: Instructions & Progress */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
             <div className="flex flex-wrap items-center gap-3">
               {/* Student Name chip */}
@@ -657,13 +630,6 @@ export const MCQQuizPlayer: React.FC<MCQQuizPlayerProps> = ({
                 एकूण गुण: {quiz.totalMarks}
               </span>
             </div>
-
-            {timeRemaining !== null && !submission && (
-              <div className="flex items-center gap-1.5 font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/30 px-3 py-1 rounded-lg border border-amber-200 dark:border-amber-900/50">
-                <Clock className="w-4 h-4 animate-pulse" />
-                वेळ शिल्लक: {formatTimer(timeRemaining)}
-              </div>
-            )}
           </div>
 
           {/* Progress Bar */}

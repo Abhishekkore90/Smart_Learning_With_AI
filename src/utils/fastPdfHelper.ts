@@ -202,3 +202,68 @@ export async function tryDownloadServerPdf(
   await triggerPdfBlobDownload(blob, options.filename);
   return true;
 }
+
+export interface CanvasPdfFitOptions {
+  orientation?: "portrait" | "landscape";
+  isFirstPage?: boolean;
+  marginXMm?: number;
+  marginYMm?: number;
+  imageFormat?: "JPEG" | "PNG";
+  quality?: number;
+  verticalAlign?: "center" | "top";
+}
+
+/**
+ * Adds a rendered html2canvas bitmap to a jsPDF document using proportional aspect-fit
+ * within the A4 printable area so top/bottom headers and signatures are never clipped.
+ */
+export function addCanvasToPdfAspectFit(
+  pdf: any,
+  canvas: HTMLCanvasElement,
+  options: CanvasPdfFitOptions = {}
+): void {
+  const {
+    orientation = "portrait",
+    isFirstPage = true,
+    marginXMm = 7,
+    marginYMm = 7,
+    imageFormat = "JPEG",
+    quality = 0.9,
+    verticalAlign = "center",
+  } = options;
+
+  if (!isFirstPage) {
+    pdf.addPage("a4", orientation);
+  }
+
+  const pdfWidth = pdf.internal.pageSize.getWidth();
+  const pdfHeight = pdf.internal.pageSize.getHeight();
+  const availWidth = pdfWidth - marginXMm * 2;
+  const availHeight = pdfHeight - marginYMm * 2;
+
+  const canvasAspect = canvas.width / (canvas.height || 1);
+  let renderWidth = availWidth;
+  let renderHeight = renderWidth / canvasAspect;
+
+  if (renderHeight > availHeight) {
+    renderHeight = availHeight;
+    renderWidth = renderHeight * canvasAspect;
+  }
+
+  const offsetX = (pdfWidth - renderWidth) / 2;
+  const offsetY =
+    verticalAlign === "top" ? marginYMm : (pdfHeight - renderHeight) / 2;
+
+  const mime = imageFormat === "PNG" ? "image/png" : "image/jpeg";
+  const imgData = canvas.toDataURL(mime, quality);
+  pdf.addImage(
+    imgData,
+    imageFormat,
+    offsetX,
+    offsetY,
+    renderWidth,
+    renderHeight,
+    undefined,
+    "FAST"
+  );
+}

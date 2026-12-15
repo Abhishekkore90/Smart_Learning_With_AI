@@ -428,15 +428,6 @@ export const MCQHomeworkCalendar: React.FC<MCQHomeworkCalendarProps> = ({
                       <Award className="size-3.5 text-amber-500" />
                       {currentQuiz.totalMarks || currentQuiz.questions?.length || 0} गुण
                     </span>
-                    {currentQuiz.timeLimitMinutes ? (
-                      <>
-                        <span>•</span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="size-3.5 text-indigo-500" />
-                          {currentQuiz.timeLimitMinutes} मिनिटे
-                        </span>
-                      </>
-                    ) : null}
                   </div>
 
                   {currentQuiz.instructions && (

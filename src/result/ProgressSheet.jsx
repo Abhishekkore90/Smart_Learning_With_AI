@@ -4,7 +4,7 @@ import { doc, getDoc, collection, getDocs, query, where } from "firebase/firesto
 import { Download, ArrowLeft, Loader2, AlertCircle, Copy, FileText, User } from "lucide-react";
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
-import { getOptimalCanvasScale, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
+import { addCanvasToPdfAspectFit, getOptimalCanvasScale, triggerPdfBlobDownload, tryDownloadServerPdf } from "@/utils/fastPdfHelper";
 import "./result.css";
 
 import { matchStudentClassAndMedium, fetchStudentsForClass, hasStudentFilledData } from "./firestoreMarksHelper";
@@ -1009,9 +1009,8 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
         setDownloadProgress({ current: i + 1, total: pageElements.length });
         const pageEl = pageElements[i];
 
-        // Create an isolated fixed-size sandbox on document.body
-        // This ensures the render size is ALWAYS 100% full A4 resolution (1123px/794px),
-        // completely unaffected by mobile screen width (360px), WebView scaling, or CSS zoom!
+        // Create an isolated sandbox on document.body with height: auto & overflow: visible
+        // so taller WebView Devanagari fonts never clip top or bottom before html2canvas captures it.
         const sandbox = document.createElement("div");
         sandbox.className = "cce-export-sandbox";
         sandbox.style.position = "fixed";
@@ -1020,9 +1019,9 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
         sandbox.style.width = `${targetWidth}px`;
         sandbox.style.minWidth = `${targetWidth}px`;
         sandbox.style.maxWidth = `${targetWidth}px`;
-        sandbox.style.height = `${targetHeight}px`;
+        sandbox.style.height = isPortrait ? `${targetHeight}px` : "auto";
         sandbox.style.minHeight = `${targetHeight}px`;
-        sandbox.style.maxHeight = `${targetHeight}px`;
+        sandbox.style.maxHeight = isPortrait ? `${targetHeight}px` : "none";
         sandbox.style.zIndex = "50";
         sandbox.style.backgroundColor = "#ffffff";
         sandbox.style.fontFamily = "'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', 'Inter', sans-serif";
@@ -1030,7 +1029,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
         sandbox.style.webkitFontSmoothing = "antialiased";
         sandbox.style.textRendering = "geometricPrecision";
         sandbox.style.pointerEvents = "none";
-        sandbox.style.overflow = "hidden";
+        sandbox.style.overflow = isPortrait ? "hidden" : "visible";
         sandbox.style.transform = "none";
         sandbox.style.zoom = "1";
 
@@ -1038,29 +1037,45 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
         clone.style.width = `${targetWidth}px`;
         clone.style.minWidth = `${targetWidth}px`;
         clone.style.maxWidth = `${targetWidth}px`;
-        clone.style.height = `${targetHeight}px`;
+        clone.style.height = isPortrait ? `${targetHeight}px` : "auto";
         clone.style.minHeight = `${targetHeight}px`;
-        clone.style.maxHeight = `${targetHeight}px`;
+        clone.style.maxHeight = isPortrait ? `${targetHeight}px` : "none";
         clone.style.margin = "0px";
         clone.style.boxSizing = "border-box";
+        clone.style.overflow = isPortrait ? "hidden" : "visible";
+        clone.style.justifyContent = isPortrait ? "center" : "flex-start";
         clone.style.transform = "none";
         clone.style.zoom = "1";
 
-        // In portrait booklet mode with rotated inner div, ensure the inner div has full 1123x782 dimensions
+        // In portrait booklet mode with rotated inner div, allow natural height measurement and auto-scale to fit 782px
         if (isPortrait) {
           const innerRotated = clone.querySelector("div[style*='rotate']");
           if (innerRotated) {
             innerRotated.style.width = "1123px";
             innerRotated.style.minWidth = "1123px";
             innerRotated.style.maxWidth = "1123px";
-            innerRotated.style.height = "782px";
+            innerRotated.style.height = "auto";
             innerRotated.style.minHeight = "782px";
-            innerRotated.style.maxHeight = "782px";
+            innerRotated.style.maxHeight = "none";
+            innerRotated.style.overflow = "visible";
+            innerRotated.style.justifyContent = "flex-start";
           }
         }
 
         sandbox.appendChild(clone);
         document.body.appendChild(sandbox);
+
+        if (isPortrait) {
+          const innerRotated = clone.querySelector("div[style*='rotate']");
+          if (innerRotated) {
+            const actualInnerH = Math.ceil(innerRotated.scrollHeight || innerRotated.offsetHeight || 782);
+            if (actualInnerH > 782) {
+              const fitScale = Number((782 / actualInnerH).toFixed(4));
+              innerRotated.style.transform = `rotate(-90deg) scale(${fitScale})`;
+              innerRotated.style.transformOrigin = "center center";
+            }
+          }
+        }
 
         // Fix html2canvas table rendering bug:
         // Push <tr> background-color down to child <th>/<td> and set <tr> to transparent
@@ -1100,6 +1115,10 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
           })
         );
 
+        const actualCaptureHeight = isPortrait
+          ? targetHeight
+          : Math.max(targetHeight, Math.ceil(clone.scrollHeight || clone.getBoundingClientRect().height || targetHeight));
+
         const canvas = await html2canvas(clone, {
           scale: getOptimalCanvasScale(1.6),
           useCORS: true,
@@ -1109,9 +1128,9 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
           scrollX: 0,
           scrollY: 0,
           width: targetWidth,
-          height: targetHeight,
+          height: actualCaptureHeight,
           windowWidth: targetWidth,
-          windowHeight: targetHeight,
+          windowHeight: actualCaptureHeight,
           imageTimeout: 0,
         });
 
@@ -1120,42 +1139,23 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
           sandbox.parentNode.removeChild(sandbox);
         }
 
-        const imgData = canvas.toDataURL("image/jpeg", 0.9);
-
-        if (i > 0) {
-          pdf.addPage("a4", orientation);
-        }
-
-        // Add blank space margins on all sides (Top, Bottom, Left, Right)
-        const margin = 7; // 7mm clean blank space around the card
-        const availWidth = pdfWidth - margin * 2;
-        const availHeight = pdfHeight - margin * 2;
-
-        const canvasAspect = targetWidth / targetHeight;
-        let imgWidth = availWidth;
-        let imgHeight = imgWidth / canvasAspect;
-
-        if (imgHeight > availHeight) {
-          imgHeight = availHeight;
-          imgWidth = imgHeight * canvasAspect;
-        }
-
-        const pdfMarginX = (pdfWidth - imgWidth) / 2;
-        const pdfMarginY = (pdfHeight - imgHeight) / 2;
-
-        pdf.addImage(
-          imgData,
-          "PNG",
-          pdfMarginX,
-          pdfMarginY,
-          imgWidth,
-          imgHeight,
-          undefined,
-          "FAST"
-        );
+        addCanvasToPdfAspectFit(pdf, canvas, {
+          orientation,
+          isFirstPage: i === 0,
+          marginXMm: 7,
+          marginYMm: 7,
+          imageFormat: "JPEG",
+          quality: 0.9,
+          verticalAlign: "center",
+        });
       }
 
-      pdf.save(`प्रगती_पत्रक_${layoutMode}_${selectedClass}_${academicYear}.pdf`);
+      const outFilename = `प्रगती_पत्रक_${layoutMode}_${selectedClass}_${academicYear}.pdf`;
+      try {
+        await triggerPdfBlobDownload(pdf.output("blob"), outFilename);
+      } catch {
+        pdf.save(outFilename);
+      }
       toast.success(`प्रगती पत्रक PDF यशस्वीरित्या डाऊनलोड झाली! (एकूण ${pageElements.length} पाने)`);
     } catch (err) {
       console.error("PDF generation error:", err);
@@ -2801,7 +2801,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
                         }}
                       >
                         <div
-                          className="w-[297mm] h-[207mm] max-w-[297mm] max-h-[207mm] bg-white px-5 py-3.5 box-border flex flex-col justify-center items-center shrink-0"
+                          className="w-[297mm] min-h-[207mm] max-w-[297mm] bg-white px-5 py-3.5 box-border flex flex-col justify-start items-center shrink-0"
                           style={{
                             transform: "rotate(-90deg)",
                             transformOrigin: "center center",
@@ -2812,7 +2812,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
                       </div>
                     ) : (
                       <div
-                        className="pdf-page bg-white relative w-[297mm] max-w-[297mm] min-w-[297mm] h-[207mm] max-h-[207mm] min-h-[207mm] mx-auto overflow-hidden mb-8 print:mb-0 shadow-md print:shadow-none px-5 py-3.5 box-border border-2 border-orange-500 rounded-2xl flex flex-col justify-center items-center"
+                        className="pdf-page bg-white relative w-[297mm] max-w-[297mm] min-w-[297mm] min-h-[207mm] mx-auto overflow-visible mb-8 print:mb-0 shadow-md print:shadow-none px-5 py-3.5 box-border border-2 border-orange-500 rounded-2xl flex flex-col justify-start items-center"
                         style={{
                           pageBreakAfter: "always",
                           breakAfter: "page",
@@ -2840,7 +2840,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
                         }}
                       >
                         <div
-                          className="w-[297mm] h-[207mm] max-w-[297mm] max-h-[207mm] bg-white px-5 py-3.5 box-border flex flex-col justify-center items-center shrink-0"
+                          className="w-[297mm] min-h-[207mm] max-w-[297mm] bg-white px-5 py-3.5 box-border flex flex-col justify-start items-center shrink-0"
                           style={{
                             transform: "rotate(-90deg)",
                             transformOrigin: "center center",
@@ -2851,7 +2851,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
                       </div>
                     ) : (
                       <div
-                        className="pdf-page bg-white relative w-[297mm] max-w-[297mm] min-w-[297mm] h-[207mm] max-h-[207mm] min-h-[207mm] mx-auto overflow-hidden mb-8 print:mb-0 shadow-md print:shadow-none px-5 py-3.5 box-border border-2 border-orange-500 rounded-2xl flex flex-col justify-center items-center"
+                        className="pdf-page bg-white relative w-[297mm] max-w-[297mm] min-w-[297mm] min-h-[207mm] mx-auto overflow-visible mb-8 print:mb-0 shadow-md print:shadow-none px-5 py-3.5 box-border border-2 border-orange-500 rounded-2xl flex flex-col justify-start items-center"
                         style={{
                           pageBreakAfter: isLastStudent ? "avoid" : "always",
                           breakAfter: isLastStudent ? "avoid" : "page",
@@ -2887,7 +2887,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
                         }}
                       >
                         <div
-                          className="w-[297mm] h-[207mm] max-w-[297mm] max-h-[207mm] bg-white px-5 py-3.5 box-border flex flex-col justify-center items-center shrink-0"
+                          className="w-[297mm] min-h-[207mm] max-w-[297mm] bg-white px-5 py-3.5 box-border flex flex-col justify-start items-center shrink-0"
                           style={{
                             transform: "rotate(-90deg)",
                             transformOrigin: "center center",
@@ -2899,7 +2899,7 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
                     ) : (
                       /* LANDSCAPE BOOKLET (A4 297mm x 210mm SINGLE PAGE LANDSCAPE PDF) */
                       <div
-                        className="pdf-page bg-white relative w-[297mm] max-w-[297mm] min-w-[297mm] h-[207mm] max-h-[207mm] min-h-[207mm] mx-auto overflow-hidden mb-8 print:mb-0 shadow-md print:shadow-none px-5 py-3.5 box-border border-2 border-orange-500 rounded-2xl flex flex-col justify-center items-center"
+                        className="pdf-page bg-white relative w-[297mm] max-w-[297mm] min-w-[297mm] min-h-[207mm] mx-auto overflow-visible mb-8 print:mb-0 shadow-md print:shadow-none px-5 py-3.5 box-border border-2 border-orange-500 rounded-2xl flex flex-col justify-start items-center"
                         style={{
                           pageBreakAfter: isLastStudent ? "avoid" : "always",
                           breakAfter: isLastStudent ? "avoid" : "page",

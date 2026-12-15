@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
@@ -84,8 +84,6 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
   const [instructions, setInstructions] = useState(
     "सर्व प्रश्न सोडवणे अनिवार्य आहे. अचूक पर्यायावर क्लिक करा."
   );
-  const [timeLimitMinutes, setTimeLimitMinutes] = useState<number>(2);
-  const [isTimeManuallyEdited, setIsTimeManuallyEdited] = useState<boolean>(false);
 
   // Helper to generate blank question structures
   const createBlankQuestions = (count: number = 10, startIndex: number = 1): MCQQuestion[] => {
@@ -103,20 +101,6 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
   const [questions, setQuestions] = useState<MCQQuestion[]>(() =>
     createBlankQuestions(10)
   );
-
-  // Auto-calculate 2 minutes per active question unless manually overridden
-  const activeQuestionCount = React.useMemo(() => {
-    const nonBlank = questions.filter(
-      (q) => q.question.trim() || q.options.some((opt) => opt.trim())
-    ).length;
-    return nonBlank > 0 ? nonBlank : questions.length;
-  }, [questions]);
-
-  useEffect(() => {
-    if (!isTimeManuallyEdited) {
-      setTimeLimitMinutes(Math.max(2, activeQuestionCount * 2));
-    }
-  }, [activeQuestionCount, isTimeManuallyEdited]);
 
   const [saving, setSaving] = useState(false);
   const [createdQuizId, setCreatedQuizId] = useState<string | null>(null);
@@ -142,7 +126,6 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
       if (result.detectedMedium) setMedium(result.detectedMedium);
       if (result.detectedSubject && SUBJECT_OPTIONS.some((s) => s.id === result.detectedSubject)) setSubject(result.detectedSubject);
       if (result.detectedDate) setDate(result.detectedDate);
-      setIsTimeManuallyEdited(false);
       setQuestions(result.questions);
       setIsPasteModalOpen(false);
       setPastedContent("");
@@ -209,7 +192,6 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
       }
 
       // Populate questions
-      setIsTimeManuallyEdited(false);
       setQuestions(result.questions);
 
       toast.dismiss(toastId);
@@ -230,7 +212,6 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
   const handleSelectSection = (sectionKey: string) => {
     if (!parsedDocxData) return;
     setActiveImportSection(sectionKey);
-    setIsTimeManuallyEdited(false);
 
     if (sectionKey === "all") {
       setQuestions(parsedDocxData.questions);
@@ -368,10 +349,7 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
         medium,
         date,
         instructions: instructions.trim(),
-        timeLimitMinutes:
-          Number(timeLimitMinutes) > 0
-            ? Number(timeLimitMinutes)
-            : questionsToSave.length * 2,
+        timeLimitMinutes: 0,
         questions: questionsToSave,
         totalMarks: questionsToSave.reduce((sum, q) => sum + (q.marks || 1), 0),
         teacherName:
@@ -670,37 +648,6 @@ export const MCQCreatorModal: React.FC<MCQCreatorModalProps> = ({
                       className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                     />
                   </div>
-                </div>
-
-                {/* Time Limit (Auto: 2 minutes per question) */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                  <div className="space-y-0.5">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                      वेळ मर्यादा (मिनिटे) — प्रति प्रश्न २ मिनिटे
-                    </label>
-                    <p className="text-[11px] text-slate-500">
-                      {activeQuestionCount} प्रश्न × २ मिनिटे = {activeQuestionCount * 2} मिनिटे
-                      {isTimeManuallyEdited && (
-                        <button
-                          type="button"
-                          onClick={() => setIsTimeManuallyEdited(false)}
-                          className="ml-2 text-indigo-600 font-bold hover:underline cursor-pointer"
-                        >
-                          ऑटो वापरा
-                        </button>
-                      )}
-                    </p>
-                  </div>
-                  <input
-                    type="number"
-                    min={1}
-                    value={timeLimitMinutes}
-                    onChange={(e) => {
-                      setIsTimeManuallyEdited(true);
-                      setTimeLimitMinutes(Math.max(1, parseInt(e.target.value, 10) || 1));
-                    }}
-                    className="w-full sm:w-36 px-3 py-2 text-sm font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  />
                 </div>
 
               </div>
