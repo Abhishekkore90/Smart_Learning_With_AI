@@ -153,7 +153,7 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
   const [wordFormSubject, setWordFormSubject] = useState("मराठी");
   const [wordFormMedium, setWordFormMedium] = useState<"marathi" | "semi">("marathi");
   const [wordFormDate, setWordFormDate] = useState(todayStr);
-  const [wordFormTimeLimit, setWordFormTimeLimit] = useState(10);
+  const [wordFormTimeLimit, setWordFormTimeLimit] = useState(2);
   const [wordFormInstructions, setWordFormInstructions] = useState(
     "सर्व प्रश्न सोडवणे अनिवार्य आहे. अचूक पर्यायावर क्लिक करा."
   );
@@ -298,6 +298,7 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
       setWordFormSubject(autoSub);
       setWordFormMedium(parsed.detectedMedium || (selectedMedium !== "all" ? (selectedMedium as any) : "marathi"));
       setWordFormDate(activeDate || todayStr);
+      setWordFormTimeLimit(Math.max(2, parsed.questions.length * 2));
       setConfirmSectionTab("all");
       setShowWordConfirmModal(true);
       toast.success(`फाईलमधून एकूण ${parsed.questions.length} प्रश्न यशस्वीपणे ओळखले! 🎉`);
@@ -331,6 +332,7 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
       setWordFormSubject(autoSub);
       setWordFormMedium(parsed.detectedMedium || (selectedMedium !== "all" ? (selectedMedium as any) : "marathi"));
       setWordFormDate(activeDate || todayStr);
+      setWordFormTimeLimit(Math.max(2, parsed.questions.length * 2));
       setConfirmSectionTab("all");
       setShowPasteModal(false);
       setShowWordConfirmModal(true);
@@ -354,7 +356,10 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
         medium: wordFormMedium,
         date: wordFormDate,
         instructions: wordFormInstructions,
-        timeLimitMinutes: Number(wordFormTimeLimit) || 0,
+        timeLimitMinutes:
+          Number(wordFormTimeLimit) > 0
+            ? Number(wordFormTimeLimit)
+            : parsedWordData.questions.length * 2,
         questions: parsedWordData.questions,
         totalMarks: parsedWordData.questions.reduce((sum, q) => sum + (q.marks || 1), 0),
         teacherName: userName || "सुपर ॲडमिन",
@@ -1011,6 +1016,31 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
                     value={wordFormDate}
                     onChange={(e) => setWordFormDate(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white outline-none focus:border-purple-500 cursor-pointer"
+                  />
+                </div>
+
+                {/* Time Limit (Auto: 2 minutes per question) */}
+                <div className="space-y-1 sm:col-span-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="font-bold text-slate-700 dark:text-slate-300">
+                      वेळ मर्यादा (मिनिटे) — प्रति प्रश्न २ मिनिटे:
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setWordFormTimeLimit(Math.max(2, parsedWordData.questions.length * 2))
+                      }
+                      className="text-[11px] font-bold text-purple-600 hover:underline cursor-pointer"
+                    >
+                      ऑटो सेट ({parsedWordData.questions.length} प्रश्न × २ = {parsedWordData.questions.length * 2} मिनिटे)
+                    </button>
+                  </div>
+                  <input
+                    type="number"
+                    min={1}
+                    value={wordFormTimeLimit}
+                    onChange={(e) => setWordFormTimeLimit(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white outline-none focus:border-purple-500"
                   />
                 </div>
               </div>
