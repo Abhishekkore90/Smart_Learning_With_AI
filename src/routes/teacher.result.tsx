@@ -48,6 +48,7 @@ import {
   getDocs,
   limit,
 } from "firebase/firestore";
+import { getCachedModulePricing } from "@/utils/firestoreReadCache";
 
 // React Router Dom wrapper imports for supporting legacy navigation inside result folder components
 import {
@@ -279,13 +280,15 @@ function TeacherResultsPage() {
         setCcePaymentRecord(snap.exists() ? snap.data() : null);
       });
 
-      unsubPricing = onSnapshot(doc(db, "cce_module_pricing", "cce-result"), (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          if (typeof data.perStudentPrice === "number") setCcePerStudentPrice(data.perStudentPrice);
-          if (typeof data.freeStudentQuota === "number") setCceFreeQuota(data.freeStudentQuota);
-        }
-      });
+      getCachedModulePricing(db)
+        .then((allPricing) => {
+          const data = allPricing?.["cce-result"];
+          if (data) {
+            if (typeof data.perStudentPrice === "number") setCcePerStudentPrice(data.perStudentPrice);
+            if (typeof data.freeStudentQuota === "number") setCceFreeQuota(data.freeStudentQuota);
+          }
+        })
+        .catch(() => {});
 
       const cleanUserKeys = Array.from(new Set(userKeys.filter(Boolean))).slice(0, 10);
       const loadScopedStudents = async () => {

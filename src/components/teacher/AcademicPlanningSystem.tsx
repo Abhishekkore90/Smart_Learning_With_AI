@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { auth, db, storage } from "@/lib/firebase";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { useAuth } from "@/hooks/use-auth";
-import { doc, getDoc, setDoc, onSnapshot, collection, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, onSnapshot, collection, deleteDoc, query, where } from "firebase/firestore";
+import { getCachedModulePricing } from "@/utils/firestoreReadCache";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { PDFDocument } from "pdf-lib";
 import {
@@ -723,25 +724,21 @@ export function AcademicPlanningSystem({
       return;
     }
 
-    const effectiveUserId = user?.uid || auth?.currentUser?.uid || "guest_teacher";
-    const userEmail = (
+    if (mode === "admin" || isSuperAdmin) return;
+
+    const rawUserId = user?.uid || auth?.currentUser?.uid || "";
+    const rawEmail = (
       user?.email ||
       localStorage.getItem("teacher_email") ||
       localStorage.getItem("user_email") ||
       ""
-    ).toLowerCase().trim();
-    const userKeys = Array.from(new Set([effectiveUserId, userEmail].filter(Boolean))).map((k) =>
-      k.toLowerCase().trim()
-    );
-
-    const matchesCurrentTeacher = (data: any) => {
-      const recId = String(data.teacherId || "").toLowerCase().trim();
-      const recEmail = String(data.teacherEmail || "").toLowerCase().trim();
-      const docId = String(data.id || "").toLowerCase().trim();
-      return userKeys.some(
-        (k) => k === recId || k === recEmail || (docId && docId.startsWith(`${k}_`))
-      );
-    };
+    ).trim();
+    const userEmail = rawEmail.toLowerCase();
+    const teacherIdKeys = Array.from(
+      new Set([rawUserId, rawEmail, userEmail].filter(Boolean))
+    ).slice(0, 10);
+    const emailKeys = Array.from(new Set([rawEmail, userEmail].filter(Boolean))).slice(0, 10);
+    if (teacherIdKeys.length === 0 && emailKeys.length === 0) return;
 
     const accessUnlocked = new Set<string>();
     const payUnlocked = new Set<string>();
@@ -749,13 +746,13 @@ export function AcademicPlanningSystem({
       setUnlockedClassMediums(Array.from(new Set([...accessUnlocked, ...payUnlocked])));
     };
 
-    // Real-time listener for admin granted access
-    const unsubAccess = onSnapshot(collection(db, "teacher_module_access"), (snap) => {
-      accessUnlocked.clear();
+    const accessMap = new Map<string, any>();
+    const payMap = new Map<string, any>();
 
-      snap.docs.forEach((docSnap) => {
-        const data = docSnap.data();
-        if (data && data.status === "GRANTED" && matchesCurrentTeacher(data)) {
+    const rebuildAccess = () => {
+      accessUnlocked.clear();
+      accessMap.forEach((data) => {
+        if (data && data.status === "GRANTED") {
           if (
             data.moduleId === "ALL" ||
             data.moduleId === "annual-monthly-planning" ||
@@ -787,17 +784,13 @@ export function AcademicPlanningSystem({
           if (data.targetClassKey) accessUnlocked.add(data.targetClassKey);
         }
       });
-
       syncUnlocked();
-    });
+    };
 
-    // Real-time listener for paid records
-    const unsubPay = onSnapshot(collection(db, "teacher_module_payments"), (paySnap) => {
+    const rebuildPay = () => {
       payUnlocked.clear();
-
-      paySnap.docs.forEach((docSnap) => {
-        const data = docSnap.data();
-        if (data && data.status === "SUCCESS" && matchesCurrentTeacher(data)) {
+      payMap.forEach((data) => {
+        if (data && data.status === "SUCCESS") {
           if (data.moduleId === "ALL" || (data.paymentType === "FULL_YEAR" && data.moduleId === "annual-monthly-planning")) {
             CLASS_OPTIONS.forEach((c) => {
               MEDIUM_OPTIONS.forEach((m) => {
@@ -817,31 +810,91 @@ export function AcademicPlanningSystem({
           }
         }
       });
-
       syncUnlocked();
-    });
+    };
+
+    const unsubs: Array<() => void> = [];
+
+    if (teacherIdKeys.length > 0) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, "teacher_module_access"), where("teacherId", "in", teacherIdKeys)),
+          (snap) => {
+            snap.docs.forEach((d) => accessMap.set(d.id, d.data()));
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "removed") accessMap.delete(ch.doc.id);
+            });
+            rebuildAccess();
+          }
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, "teacher_module_payments"), where("teacherId", "in", teacherIdKeys)),
+          (snap) => {
+            snap.docs.forEach((d) => payMap.set(d.id, d.data()));
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "removed") payMap.delete(ch.doc.id);
+            });
+            rebuildPay();
+          }
+        )
+      );
+    }
+
+    if (emailKeys.length > 0) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, "teacher_module_access"), where("teacherEmail", "in", emailKeys)),
+          (snap) => {
+            snap.docs.forEach((d) => accessMap.set(d.id, d.data()));
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "removed") accessMap.delete(ch.doc.id);
+            });
+            rebuildAccess();
+          }
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, "teacher_module_payments"), where("teacherEmail", "in", emailKeys)),
+          (snap) => {
+            snap.docs.forEach((d) => payMap.set(d.id, d.data()));
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "removed") payMap.delete(ch.doc.id);
+            });
+            rebuildPay();
+          }
+        )
+      );
+    }
 
     return () => {
-      unsubAccess();
-      unsubPay();
+      unsubs.forEach((u) => u());
     };
-  }, [user?.uid, user?.email]);
+  }, [user?.uid, user?.email, mode, isSuperAdmin]);
 
-  // Firestore listener for dynamic planning pricing set by Admin
+  // Cached planning pricing set by Admin (reduces Firestore reads)
   const [planningPricing, setPlanningPricing] = useState<{ price: number; enabled?: boolean; classPrices?: Record<string, number> }>({ price: 199, enabled: true });
 
   useEffect(() => {
-    const unsub = onSnapshot(doc(db, "cce_module_pricing", "annual-monthly-planning"), (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        setPlanningPricing({
-          price: typeof data.price === "number" ? data.price : 199,
-          enabled: data.enabled !== undefined ? data.enabled : true,
-          classPrices: data.classPrices || {},
-        });
-      }
-    });
-    return () => unsub();
+    let active = true;
+    getCachedModulePricing(db)
+      .then((allPricing) => {
+        if (!active) return;
+        const data = allPricing?.["annual-monthly-planning"];
+        if (data) {
+          setPlanningPricing({
+            price: typeof data.price === "number" ? data.price : 199,
+            enabled: data.enabled !== undefined ? data.enabled : true,
+            classPrices: data.classPrices || {},
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const currentClassKey = `${selectedMedium}_${selectedClass}`;

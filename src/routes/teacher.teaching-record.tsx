@@ -25,6 +25,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { showToast as toast } from "@/lib/custom-toast";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, doc, setDoc, getDoc, onSnapshot, query, where } from "firebase/firestore";
+import { getCachedModulePricing } from "@/utils/firestoreReadCache";
 import { useAuth } from "@/hooks/use-auth";
 import { useDiaryProcessing } from "@/contexts/DiaryProcessingContext";
 import { useAuthenticatedPdf } from "@/lib/bunny-auth-pdf";
@@ -109,45 +110,42 @@ function TeachingRecordPage() {
     (user?.email || "").toLowerCase().trim() === "abhishekkore90@gmail.com" ||
     (user?.email || "").toLowerCase().trim() === "admin@gmail.com";
 
-  // Firestore listener for teaching record pricing
+  // Cached teaching record pricing (reduces Firestore reads)
   useEffect(() => {
-    const unsub = onSnapshot(doc(db, "cce_module_pricing", "teaching-record"), (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        setTeachingPricing({
-          price: typeof data.price === "number" ? data.price : 299,
-          enabled: data.enabled !== undefined ? data.enabled : true,
-          classPrices: data.classPrices || {},
-        });
-      }
-    });
-    return () => unsub();
+    let active = true;
+    getCachedModulePricing(db)
+      .then((allPricing) => {
+        if (!active) return;
+        const data = allPricing?.["teaching-record"];
+        if (data) {
+          setTeachingPricing({
+            price: typeof data.price === "number" ? data.price : 299,
+            enabled: data.enabled !== undefined ? data.enabled : true,
+            classPrices: data.classPrices || {},
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Firestore listener for teacher module access & payments
+  // Scoped real-time listener for this teacher's module access & payments only
   useEffect(() => {
-    const effectiveUserId = user?.uid || (user?.email || "").toLowerCase().trim();
-    const teacherEmail = (
+    if (isSuperAdmin) return;
+
+    const rawUid = user?.uid || "";
+    const rawEmail = (
       user?.email ||
       profile?.email ||
       (typeof window !== "undefined" ? localStorage.getItem("teacher_email") || localStorage.getItem("user_email") : "") ||
       ""
-    ).toLowerCase().trim();
-    if (!effectiveUserId && !teacherEmail) return;
-
-    const matchesTeacher = (data: any) => {
-      const recId = String(data.teacherId || "").toLowerCase().trim();
-      const recEmail = String(data.teacherEmail || "").toLowerCase().trim();
-      return (
-        (effectiveUserId && recId === effectiveUserId.toLowerCase().trim()) ||
-        (teacherEmail && (recEmail === teacherEmail || recId === teacherEmail))
-      );
-    };
-
-    const qAccess = query(
-      collection(db, "teacher_module_access"),
-      where("status", "==", "GRANTED")
-    );
+    ).trim();
+    const lowerEmail = rawEmail.toLowerCase();
+    const teacherIdKeys = Array.from(new Set([rawUid, rawEmail, lowerEmail].filter(Boolean))).slice(0, 10);
+    const emailKeys = Array.from(new Set([rawEmail, lowerEmail].filter(Boolean))).slice(0, 10);
+    if (teacherIdKeys.length === 0 && emailKeys.length === 0) return;
 
     const addAccessKeys = (data: any, targetSet: Set<string>) => {
       if (data.unlockedKey) targetSet.add(data.unlockedKey);
@@ -170,17 +168,19 @@ function TeachingRecordPage() {
       }
     };
 
+    const accessMap = new Map<string, any>();
+    const payMap = new Map<string, any>();
     const accessSet = new Set<string>();
     const paySet = new Set<string>();
+
     const syncUnlocked = () => {
       setUnlockedClassMediums(Array.from(new Set([...accessSet, ...paySet])));
     };
 
-    const unsubAccess = onSnapshot(qAccess, (snap) => {
+    const rebuildAccess = () => {
       accessSet.clear();
-      snap.docs.forEach((d) => {
-        const data = d.data();
-        if (matchesTeacher(data)) {
+      accessMap.forEach((data) => {
+        if (data && data.status === "GRANTED") {
           if (data.moduleId === "ALL") {
             accessSet.add("ALL");
           } else if (data.moduleId === "teaching-record" || data.moduleId === "teaching-record-notebook") {
@@ -189,18 +189,12 @@ function TeachingRecordPage() {
         }
       });
       syncUnlocked();
-    });
+    };
 
-    const qPay = query(
-      collection(db, "teacher_module_payments"),
-      where("status", "==", "SUCCESS")
-    );
-
-    const unsubPay = onSnapshot(qPay, (snapPay) => {
+    const rebuildPay = () => {
       paySet.clear();
-      snapPay.docs.forEach((d) => {
-        const data = d.data();
-        if (matchesTeacher(data)) {
+      payMap.forEach((data) => {
+        if (data && data.status === "SUCCESS") {
           if (data.moduleId === "ALL") {
             paySet.add("ALL");
           } else if (data.moduleId === "teaching-record" || data.moduleId === "teaching-record-notebook") {
@@ -209,13 +203,68 @@ function TeachingRecordPage() {
         }
       });
       syncUnlocked();
-    });
+    };
+
+    const unsubs: Array<() => void> = [];
+
+    if (teacherIdKeys.length > 0) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, "teacher_module_access"), where("teacherId", "in", teacherIdKeys)),
+          (snap) => {
+            snap.docs.forEach((d) => accessMap.set(d.id, d.data()));
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "removed") accessMap.delete(ch.doc.id);
+            });
+            rebuildAccess();
+          }
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, "teacher_module_payments"), where("teacherId", "in", teacherIdKeys)),
+          (snap) => {
+            snap.docs.forEach((d) => payMap.set(d.id, d.data()));
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "removed") payMap.delete(ch.doc.id);
+            });
+            rebuildPay();
+          }
+        )
+      );
+    }
+
+    if (emailKeys.length > 0) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, "teacher_module_access"), where("teacherEmail", "in", emailKeys)),
+          (snap) => {
+            snap.docs.forEach((d) => accessMap.set(d.id, d.data()));
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "removed") accessMap.delete(ch.doc.id);
+            });
+            rebuildAccess();
+          }
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, "teacher_module_payments"), where("teacherEmail", "in", emailKeys)),
+          (snap) => {
+            snap.docs.forEach((d) => payMap.set(d.id, d.data()));
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "removed") payMap.delete(ch.doc.id);
+            });
+            rebuildPay();
+          }
+        )
+      );
+    }
 
     return () => {
-      unsubAccess();
-      unsubPay();
+      unsubs.forEach((u) => u());
     };
-  }, [user?.uid, user?.email, profile?.email]);
+  }, [user?.uid, user?.email, profile?.email, isSuperAdmin]);
 
   const normMedium = selectedMedium === "Semi English" || selectedMedium === "semi" ? "semi" : "marathi";
   const normClassMap: Record<string, string> = {
