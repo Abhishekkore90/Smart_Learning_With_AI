@@ -90,6 +90,25 @@ export async function updateMCQHomework(
 }
 
 /**
+ * Builds a shareable MCQ link preserving teacher and school names in query params
+ * so each sharer's link is isolated without overwriting the shared quiz document.
+ */
+export function buildMCQShareUrl(
+  quizId: string,
+  teacherName?: string,
+  schoolName?: string
+): string {
+  if (typeof window === "undefined" || !quizId) return "";
+  const params = new URLSearchParams();
+  params.set("id", quizId);
+  const t = teacherName?.trim();
+  const s = schoolName?.trim();
+  if (t) params.set("teacher", t);
+  if (s) params.set("school", s);
+  return `${window.location.origin}/mcq?${params.toString()}`;
+}
+
+/**
  * Updates teacher & school details for an MCQ Homework Set (saves into Firestore)
  */
 export async function updateMCQHomeworkShareDetails(

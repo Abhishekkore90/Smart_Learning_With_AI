@@ -36,6 +36,7 @@ import {
   saveLocalSubmission,
   getLocalSubmission,
   clearLocalQuizData,
+  buildMCQShareUrl,
 } from "@/services/mcqHomeworkService";
 import { MCQPrintDocument } from "./MCQPrintDocument";
 import { MCQCertificate } from "./MCQCertificate";
@@ -73,17 +74,19 @@ export const MCQQuizPlayer: React.FC<MCQQuizPlayerProps> = ({
   const [isSharing, setIsSharing] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
-  // Effective Teacher Name & School Name passed from props, quiz document, share link, or local storage
+  // Effective Teacher Name & School Name: URL share params & explicit props take priority over quiz doc / localStorage
   const [effectiveTeacherName, setEffectiveTeacherName] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search);
+      const t = p.get("teacher") || p.get("t");
+      if (t && t.trim()) return t.trim();
+    }
     if (propsTeacherName && propsTeacherName.trim()) return propsTeacherName.trim();
     if (quiz.teacherName && quiz.teacherName.trim()) return quiz.teacherName.trim();
     if (quiz.createdBy?.name && quiz.createdBy.name !== "शिक्षक" && quiz.createdBy.name !== "विद्यार्थी" && quiz.createdBy.name !== "शिक्षक / प्रशासन") {
       return quiz.createdBy.name.trim();
     }
     if (typeof window !== "undefined") {
-      const p = new URLSearchParams(window.location.search);
-      const t = p.get("teacher") || p.get("t");
-      if (t && t.trim()) return t.trim();
       const stored = localStorage.getItem("mcq_share_teacher_name");
       if (stored && stored.trim()) return stored.trim();
     }
@@ -91,20 +94,30 @@ export const MCQQuizPlayer: React.FC<MCQQuizPlayerProps> = ({
   });
 
   const [effectiveSchoolName, setEffectiveSchoolName] = useState<string>(() => {
-    if (propsSchoolName && propsSchoolName.trim()) return propsSchoolName.trim();
-    if (quiz.schoolName && quiz.schoolName.trim()) return quiz.schoolName.trim();
     if (typeof window !== "undefined") {
       const p = new URLSearchParams(window.location.search);
       const s = p.get("school") || p.get("s");
       if (s && s.trim()) return s.trim();
+    }
+    if (propsSchoolName && propsSchoolName.trim()) return propsSchoolName.trim();
+    if (quiz.schoolName && quiz.schoolName.trim()) return quiz.schoolName.trim();
+    if (typeof window !== "undefined") {
       const stored = localStorage.getItem("mcq_share_school_name");
       if (stored && stored.trim()) return stored.trim();
     }
     return "";
   });
 
-  // Sync state if quiz or props update asynchronously
+  // Sync state if quiz or props update asynchronously (preserve URL share params if present)
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search);
+      const t = p.get("teacher") || p.get("t");
+      if (t && t.trim()) {
+        setEffectiveTeacherName(t.trim());
+        return;
+      }
+    }
     if (propsTeacherName && propsTeacherName.trim()) {
       setEffectiveTeacherName(propsTeacherName.trim());
     } else if (quiz.teacherName && quiz.teacherName.trim()) {
@@ -113,6 +126,14 @@ export const MCQQuizPlayer: React.FC<MCQQuizPlayerProps> = ({
   }, [propsTeacherName, quiz.teacherName]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search);
+      const s = p.get("school") || p.get("s");
+      if (s && s.trim()) {
+        setEffectiveSchoolName(s.trim());
+        return;
+      }
+    }
     if (propsSchoolName && propsSchoolName.trim()) {
       setEffectiveSchoolName(propsSchoolName.trim());
     } else if (quiz.schoolName && quiz.schoolName.trim()) {
@@ -272,13 +293,10 @@ export const MCQQuizPlayer: React.FC<MCQQuizPlayerProps> = ({
     }
   };
 
-  // Generate clean, short shareable link
+  // Generate shareable link preserving teacher & school query params
   const shareableUrl = useMemo(() => {
-    if (typeof window !== "undefined" && quiz?.id) {
-      return `${window.location.origin}/mcq?id=${quiz.id}`;
-    }
-    return "";
-  }, [quiz?.id]);
+    return buildMCQShareUrl(quiz?.id, effectiveTeacherName, effectiveSchoolName);
+  }, [quiz?.id, effectiveTeacherName, effectiveSchoolName]);
 
   const handleShareQuiz = () => {
     setIsShareModalOpen(true);
@@ -1069,8 +1087,8 @@ export const MCQQuizPlayer: React.FC<MCQQuizPlayerProps> = ({
           initialTeacherName={effectiveTeacherName}
           initialSchoolName={effectiveSchoolName}
           onShareCompleted={(t, s) => {
-            if (t) setEffectiveTeacherName(t);
-            if (s) setEffectiveSchoolName(s);
+            setEffectiveTeacherName(t);
+            setEffectiveSchoolName(s);
           }}
         />
       </div>

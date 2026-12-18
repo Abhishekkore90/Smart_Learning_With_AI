@@ -529,14 +529,14 @@ export const MCQCertificate: React.FC<MCQCertificateProps> = ({
 
 
               {/* Authority Signature: Teacher & School */}
-              <div className="text-right space-y-1 min-w-[180px] max-w-[280px]">
-                <div className="font-serif italic font-bold text-sm sm:text-base text-indigo-950 border-b border-slate-300 pb-0.5 truncate">
+              <div className="text-right space-y-1 min-w-[180px] max-w-[380px]">
+                <div className="font-serif italic font-bold text-sm sm:text-base text-indigo-950 border-b border-slate-300 pb-0.5 break-words">
                   {teacherName?.trim() || "वर्ग शिक्षक"}
                 </div>
                 <div className="text-[11px] font-bold text-slate-700">
                   वर्ग शिक्षक (Class Teacher)
                 </div>
-                <div className="text-[10px] sm:text-[11px] font-extrabold text-indigo-700 truncate">
+                <div className="text-[10px] sm:text-[11px] font-extrabold text-indigo-700 break-words">
                   {schoolName?.trim() || "स्मार्ट लर्निंग डिजिटल अकॅडमी"}
                 </div>
               </div>

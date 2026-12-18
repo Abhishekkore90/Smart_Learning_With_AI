@@ -91,6 +91,19 @@ interface UniqueTeacher {
   loginProvider?: "google" | "facebook" | "manual";
 }
 
+const CLASS_WISE_ACCESS_MODULES = new Set(["annual-monthly-planning", "teaching-record"]);
+
+const ACCESS_CLASS_OPTIONS: { id: string; label: string }[] = [
+  { id: "1st", label: "१ ली" },
+  { id: "2nd", label: "२ री" },
+  { id: "3rd", label: "३ री" },
+  { id: "4th", label: "४ थी" },
+  { id: "5th", label: "५ वी" },
+  { id: "6th", label: "६ वी" },
+  { id: "7th", label: "७ वी" },
+  { id: "8th", label: "८ वी" },
+];
+
 const DEFAULT_MODULES: { id: string; title: string; defaultPrice: number }[] = [
   { id: "timetable", title: "१. वेळापत्रक (Timetable)", defaultPrice: 0 },
   { id: "templates", title: "२. टेम्पलेट (Templates)", defaultPrice: 149 },
@@ -679,6 +692,37 @@ function AdminModulePaymentsPage() {
     );
   };
 
+  // Resolve class-wise access for modules that support per-class grants
+  const getModuleGrantedClasses = (
+    tId: string,
+    mId: string,
+    tEmail?: string
+  ): { isAllClasses: boolean; classes: string[] } => {
+    const resolvedEmail = tEmail ?? teacherMap.get(tId)?.teacherEmail;
+    const matching = accessRecords.filter(
+      (r) => matchesTeacherAccess(r, tId, resolvedEmail) && (r.moduleId === "ALL" || r.moduleId === mId)
+    );
+    if (matching.length === 0) return { isAllClasses: false, classes: [] };
+
+    const hasFullGrant = matching.some(
+      (r) =>
+        r.moduleId === "ALL" ||
+        (!Array.isArray(r.unlockedClasses) && !r.unlockedClass)
+    );
+    if (hasFullGrant) return { isAllClasses: true, classes: [] };
+
+    const classSet = new Set<string>();
+    matching.forEach((r) => {
+      if (Array.isArray(r.unlockedClasses)) {
+        r.unlockedClasses.forEach((c: string) => c && classSet.add(c));
+      }
+      if (r.unlockedClass) {
+        classSet.add(r.unlockedClass);
+      }
+    });
+    return { isAllClasses: false, classes: Array.from(classSet) };
+  };
+
   // Check if ALL modules access is granted
   const isAllModulesGranted = (tId: string, tEmail?: string) => {
     const resolvedEmail = tEmail ?? teacherMap.get(tId)?.teacherEmail;
@@ -804,6 +848,172 @@ function AdminModulePaymentsPage() {
       }
     } catch (err: any) {
       toast.error("ॲक्सेस बदलताना त्रुटी: " + err.message);
+    }
+  };
+
+  // Toggle class-wise access for Planning & Teaching Diary modules
+  const handleToggleModuleClassAccess = async (
+    teacher: UniqueTeacher,
+    moduleId: string,
+    targetClassId: string | "ALL"
+  ) => {
+    const tId = (teacher.teacherId || "").trim();
+    if (!tId) return;
+    const tEmail = (teacher.teacherEmail || (tId.includes("@") ? tId : "")).trim();
+    const docKey = `${tId}_${moduleId}`;
+    const allDocKey = `${tId}_ALL`;
+    const modTitle = DEFAULT_MODULES.find((m) => m.id === moduleId)?.title || moduleId;
+
+    const now = new Date();
+    const expYear = now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear();
+    const academicYearEnd = new Date(expYear, 4, 31, 23, 59, 59, 999).toISOString();
+    const academicYearLabel = `${now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1}-${(now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear()).toString().slice(-2)}`;
+
+    try {
+      const current = getModuleGrantedClasses(tId, moduleId, tEmail);
+
+      // Expand ALL doc into individual module grants if restricting a single module
+      const allSnap = await getDoc(doc(db, "teacher_module_access", allDocKey));
+      const matchingAllDocs = accessRecords.filter(
+        (r) => matchesTeacherAccess(r, tId, tEmail) && r.moduleId === "ALL"
+      );
+      const hadAll = allSnap.exists() || matchingAllDocs.length > 0;
+      const newlyGrantedOthers: any[] = [];
+
+      if (hadAll && targetClassId !== "ALL") {
+        await Promise.all([
+          deleteDoc(doc(db, "teacher_module_access", allDocKey)),
+          ...matchingAllDocs.map((r) => deleteDoc(doc(db, "teacher_module_access", r.id))),
+        ]);
+        const grantedAt = new Date().toISOString();
+        await Promise.all(
+          DEFAULT_MODULES.filter((mod) => mod.id !== moduleId).map((mod) => {
+            const mKey = `${tId}_${mod.id}`;
+            const p = {
+              id: mKey,
+              teacherId: tId,
+              teacherEmail: tEmail,
+              teacherName: teacher.teacherName,
+              moduleId: mod.id,
+              moduleTitle: mod.title,
+              status: "GRANTED",
+              grantedAt,
+              validTill: academicYearEnd,
+              academicYear: academicYearLabel,
+            };
+            newlyGrantedOthers.push(p);
+            return setDoc(doc(db, "teacher_module_access", mKey), p);
+          })
+        );
+      }
+
+      if (targetClassId === "ALL") {
+        if (current.isAllClasses) {
+          // Turn OFF completely
+          await handleToggleModuleAccess(teacher, moduleId, true);
+          return;
+        }
+        // Grant all classes for this module
+        const existingModDocs = accessRecords.filter(
+          (r) => matchesTeacherAccess(r, tId, tEmail) && r.moduleId === moduleId && r.id !== docKey
+        );
+        const payload = {
+          id: docKey,
+          teacherId: tId,
+          teacherEmail: tEmail,
+          teacherName: teacher.teacherName,
+          moduleId,
+          moduleTitle: modTitle,
+          status: "GRANTED",
+          grantedAt: new Date().toISOString(),
+          validTill: academicYearEnd,
+          academicYear: academicYearLabel,
+        };
+        await Promise.all([
+          setDoc(doc(db, "teacher_module_access", docKey), payload),
+          ...existingModDocs.map((r) => deleteDoc(doc(db, "teacher_module_access", r.id))),
+        ]);
+        setAccessRecords((prev) => [
+          ...prev.filter((r) => !(matchesTeacherAccess(r, tId, tEmail) && r.moduleId === moduleId)),
+          payload,
+        ]);
+        toast.success(`'${modTitle}' साठी सर्व इयत्तांचा ॲक्सेस चालू केला!`);
+        return;
+      }
+
+      // Specific class toggled
+      let nextClasses: string[];
+      if (current.isAllClasses) {
+        // Restrict from all classes to just the clicked class
+        nextClasses = [targetClassId];
+      } else if (current.classes.includes(targetClassId)) {
+        nextClasses = current.classes.filter((c) => c !== targetClassId);
+      } else {
+        nextClasses = [...current.classes, targetClassId];
+      }
+
+      const existingModDocs = accessRecords.filter(
+        (r) => matchesTeacherAccess(r, tId, tEmail) && r.moduleId === moduleId
+      );
+
+      if (nextClasses.length === 0) {
+        setAccessRecords((prev) => {
+          const base = prev.filter(
+            (r) => !(matchesTeacherAccess(r, tId, tEmail) && (r.moduleId === moduleId || r.moduleId === "ALL"))
+          );
+          return [...base, ...newlyGrantedOthers];
+        });
+        await Promise.all([
+          deleteDoc(doc(db, "teacher_module_access", docKey)),
+          ...existingModDocs.map((r) => deleteDoc(doc(db, "teacher_module_access", r.id))),
+        ]);
+        toast.success(`'${modTitle}' ॲक्सेस बंद केला!`);
+        return;
+      }
+
+      const isAllSelected = nextClasses.length >= ACCESS_CLASS_OPTIONS.length;
+      const payload: any = {
+        id: docKey,
+        teacherId: tId,
+        teacherEmail: tEmail,
+        teacherName: teacher.teacherName,
+        moduleId,
+        moduleTitle: modTitle,
+        status: "GRANTED",
+        grantedAt: new Date().toISOString(),
+        validTill: academicYearEnd,
+        academicYear: academicYearLabel,
+      };
+      if (!isAllSelected) {
+        payload.unlockedClasses = nextClasses;
+        payload.unlockedMedium = "ALL";
+      }
+
+      // Optimistic state update so rapid multi-class clicks never overwrite each other
+      setAccessRecords((prev) => {
+        const base = prev.filter(
+          (r) => !(matchesTeacherAccess(r, tId, tEmail) && (r.moduleId === moduleId || r.moduleId === "ALL"))
+        );
+        return [...base, ...newlyGrantedOthers, payload];
+      });
+
+      await Promise.all([
+        setDoc(doc(db, "teacher_module_access", docKey), payload),
+        ...existingModDocs
+          .filter((r) => r.id !== docKey)
+          .map((r) => deleteDoc(doc(db, "teacher_module_access", r.id))),
+      ]);
+
+      if (isAllSelected) {
+        toast.success(`'${modTitle}' साठी सर्व इयत्तांचा ॲक्सेस चालू केला!`);
+      } else {
+        const labels = nextClasses
+          .map((c) => ACCESS_CLASS_OPTIONS.find((o) => o.id === c)?.label || c)
+          .join(", ");
+        toast.success(`'${modTitle}' साठी फक्त ${labels} चा ॲक्सेस सेट केला!`);
+      }
+    } catch (err: any) {
+      toast.error("वर्गनिहाय ॲक्सेस बदलताना त्रुटी: " + err.message);
     }
   };
 
@@ -1708,6 +1918,10 @@ function AdminModulePaymentsPage() {
                     const modalPaidList = getTeacherPaidPayments(selectedTeacher);
                     return DEFAULT_MODULES.map((mod) => {
                       const isOn = isModuleGranted(selectedTeacher.teacherId, mod.id);
+                      const supportsClassWise = CLASS_WISE_ACCESS_MODULES.has(mod.id);
+                      const classGrant = supportsClassWise
+                        ? getModuleGrantedClasses(selectedTeacher.teacherId, mod.id, selectedTeacher.teacherEmail)
+                        : { isAllClasses: false, classes: [] };
                       const pricing = pricings[mod.id];
                       const priceStr = pricing?.price ? `₹${pricing.price}` : "मोफत";
                       const paidForMod = getModulePaidPayment(modalPaidList, mod.id, mod.title);
@@ -1715,7 +1929,7 @@ function AdminModulePaymentsPage() {
                       return (
                         <div
                           key={mod.id}
-                          className={`p-4 rounded-2xl border transition-all flex items-center justify-between gap-4 ${
+                          className={`p-4 rounded-2xl border transition-all space-y-3 ${
                             isOn
                               ? "bg-emerald-50/40 border-emerald-200 shadow-xs"
                               : paidForMod
@@ -1723,49 +1937,110 @@ function AdminModulePaymentsPage() {
                               : "bg-slate-50 border-slate-200"
                           }`}
                         >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-extrabold text-xs text-slate-900 truncate">
-                                {mod.title}
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-extrabold text-xs text-slate-900 truncate">
+                                  {mod.title}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${
+                                    isOn
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-slate-200 text-slate-600"
+                                }`}
+                              >
+                                {priceStr}
                               </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${
-                                  isOn
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-slate-200 text-slate-600"
+                              {supportsClassWise && isOn && (
+                                <span className="px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                  {classGrant.isAllClasses
+                                    ? "सर्व इयत्ता"
+                                    : `फक्त: ${classGrant.classes
+                                        .map((c) => ACCESS_CLASS_OPTIONS.find((o) => o.id === c)?.label || c)
+                                        .join(", ")}`}
+                                </span>
+                              )}
+                              {paidForMod && (
+                                <span className="px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 bg-amber-100 text-amber-900 border border-amber-300">
+                                  💳 Paid ₹{Number(paidForMod.amount || 0).toLocaleString("en-IN")}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                              {isOn
+                                ? supportsClassWise && !classGrant.isAllClasses
+                                  ? "शिक्षकाला फक्त निवडलेल्या इयत्तेच्या फाईल्स दिसतील"
+                                  : "शिक्षकाला हा विभाग वापरासाठी उपलब्ध आहे"
+                                : "पेवॉल चालू (Locked)"}
+                            </p>
+                          </div>
+
+                          {/* Interactive Toggle Switch Button */}
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span
+                              className={`text-xs font-black uppercase tracking-wider ${
+                                isOn ? "text-emerald-700" : "text-slate-400"
                               }`}
                             >
-                              {priceStr}
+                              {isOn ? "चालू (ON)" : "बंद (OFF)"}
                             </span>
-                            {paidForMod && (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 bg-amber-100 text-amber-900 border border-amber-300">
-                                💳 Paid ₹{Number(paidForMod.amount || 0).toLocaleString("en-IN")}
-                              </span>
-                            )}
+                            <button
+                              onClick={() => handleToggleModuleAccess(selectedTeacher, mod.id, isOn)}
+                              className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer flex items-center ${
+                                isOn ? "bg-emerald-600 justify-end" : "bg-slate-300 justify-start"
+                              }`}
+                            >
+                              <div className="w-5 h-5 rounded-full bg-white shadow-md" />
+                            </button>
                           </div>
-                          <p className="text-[11px] font-medium text-slate-500 mt-0.5">
-                            {isOn ? "शिक्षकाला हा विभाग वापरासाठी उपलब्ध आहे" : "पेवॉल चालू (Locked)"}
-                          </p>
                         </div>
 
-                        {/* Interactive Toggle Switch Button */}
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`text-xs font-black uppercase tracking-wider ${
-                              isOn ? "text-emerald-700" : "text-slate-400"
-                            }`}
-                          >
-                            {isOn ? "चालू (ON)" : "बंद (OFF)"}
-                          </span>
-                          <button
-                            onClick={() => handleToggleModuleAccess(selectedTeacher, mod.id, isOn)}
-                            className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer flex items-center ${
-                              isOn ? "bg-emerald-600 justify-end" : "bg-slate-300 justify-start"
-                            }`}
-                          >
-                            <div className="w-5 h-5 rounded-full bg-white shadow-md" />
-                          </button>
-                        </div>
+                        {supportsClassWise && (
+                          <div className="pt-2.5 border-t border-slate-200/80 space-y-2">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[11px] font-extrabold text-indigo-800">
+                                वर्गनिहाय ॲक्सेस (Class-wise Access):
+                              </span>
+                              <span className="text-[10px] font-semibold text-slate-500">
+                                निवडलेल्या इयत्तेचीच फाईल शिक्षकाला दिसेल
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleModuleClassAccess(selectedTeacher, mod.id, "ALL")}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer border ${
+                                  classGrant.isAllClasses
+                                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                                    : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300"
+                                }`}
+                              >
+                                सर्व (All)
+                              </button>
+                              {ACCESS_CLASS_OPTIONS.map((cls) => {
+                                const isClassActive =
+                                  classGrant.isAllClasses || classGrant.classes.includes(cls.id);
+                                return (
+                                  <button
+                                    key={cls.id}
+                                    type="button"
+                                    onClick={() =>
+                                      handleToggleModuleClassAccess(selectedTeacher, mod.id, cls.id)
+                                    }
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer border ${
+                                      isClassActive
+                                        ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                                        : "bg-white text-slate-600 border-slate-200 hover:border-emerald-400"
+                                    }`}
+                                  >
+                                    {cls.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   });

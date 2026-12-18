@@ -293,7 +293,7 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
       const hasMultiSections = parsed.sections && parsed.sections.length > 1;
       const autoSub = hasMultiSections ? "सर्व विषय" : (selectedSubject && selectedSubject !== "all" ? selectedSubject : "मराठी");
       setWordFormTitle(parsed.title || `दैनिक MCQ स्वाध्याय - ${autoSub}`);
-      setWordFormClass(parsed.detectedClass || (selectedClass !== "all" ? selectedClass : "4th"));
+      setWordFormClass(selectedClass !== "all" ? selectedClass : (parsed.detectedClass || "1st"));
       setWordFormSubject(autoSub);
       setWordFormMedium(parsed.detectedMedium || (selectedMedium !== "all" ? (selectedMedium as any) : "marathi"));
       setWordFormDate(activeDate || todayStr);
@@ -326,7 +326,7 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
       const hasMultiSections = parsed.sections && parsed.sections.length > 1;
       const autoSub = hasMultiSections ? "सर्व विषय" : (selectedSubject && selectedSubject !== "all" ? selectedSubject : "मराठी");
       setWordFormTitle(parsed.title || `दैनिक MCQ स्वाध्याय - ${autoSub}`);
-      setWordFormClass(parsed.detectedClass || (selectedClass !== "all" ? selectedClass : "4th"));
+      setWordFormClass(selectedClass !== "all" ? selectedClass : (parsed.detectedClass || "1st"));
       setWordFormSubject(autoSub);
       setWordFormMedium(parsed.detectedMedium || (selectedMedium !== "all" ? (selectedMedium as any) : "marathi"));
       setWordFormDate(activeDate || todayStr);

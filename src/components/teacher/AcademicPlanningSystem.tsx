@@ -724,81 +724,106 @@ export function AcademicPlanningSystem({
     }
 
     const effectiveUserId = user?.uid || auth?.currentUser?.uid || "guest_teacher";
-    const userEmail = user?.email || localStorage.getItem("teacher_email") || "";
-    const userKeys = Array.from(new Set([effectiveUserId, userEmail].filter(Boolean)));
+    const userEmail = (
+      user?.email ||
+      localStorage.getItem("teacher_email") ||
+      localStorage.getItem("user_email") ||
+      ""
+    ).toLowerCase().trim();
+    const userKeys = Array.from(new Set([effectiveUserId, userEmail].filter(Boolean))).map((k) =>
+      k.toLowerCase().trim()
+    );
+
+    const matchesCurrentTeacher = (data: any) => {
+      const recId = String(data.teacherId || "").toLowerCase().trim();
+      const recEmail = String(data.teacherEmail || "").toLowerCase().trim();
+      const docId = String(data.id || "").toLowerCase().trim();
+      return userKeys.some(
+        (k) => k === recId || k === recEmail || (docId && docId.startsWith(`${k}_`))
+      );
+    };
+
+    const accessUnlocked = new Set<string>();
+    const payUnlocked = new Set<string>();
+    const syncUnlocked = () => {
+      setUnlockedClassMediums(Array.from(new Set([...accessUnlocked, ...payUnlocked])));
+    };
 
     // Real-time listener for admin granted access
     const unsubAccess = onSnapshot(collection(db, "teacher_module_access"), (snap) => {
-      const unlockedSet = new Set<string>();
+      accessUnlocked.clear();
 
       snap.docs.forEach((docSnap) => {
         const data = docSnap.data();
-        if (data && data.status === "GRANTED") {
-          const matchesUser = userKeys.some(
-            (k) => k === data.teacherId || k === data.teacherEmail || (data.id && data.id.startsWith(k))
-          );
-          if (matchesUser) {
-            if (
-              data.moduleId === "ALL" ||
-              data.moduleId === "annual-monthly-planning" ||
-              data.moduleId === "academic-planning" ||
-              data.moduleId === "question-bank"
-            ) {
-              if (data.unlockedKey) unlockedSet.add(data.unlockedKey);
-              if (data.unlockedClass && data.unlockedMedium) {
-                unlockedSet.add(`${data.unlockedMedium}_${data.unlockedClass}`);
-              }
-              if (!data.unlockedClass && !data.unlockedMedium) {
-                CLASS_OPTIONS.forEach((c) => {
-                  MEDIUM_OPTIONS.forEach((m) => {
-                    unlockedSet.add(`${m.id}_${c.id}`);
-                  });
+        if (data && data.status === "GRANTED" && matchesCurrentTeacher(data)) {
+          if (
+            data.moduleId === "ALL" ||
+            data.moduleId === "annual-monthly-planning" ||
+            data.moduleId === "academic-planning" ||
+            data.moduleId === "question-bank"
+          ) {
+            if (data.unlockedKey) accessUnlocked.add(data.unlockedKey);
+            if (Array.isArray(data.unlockedClasses) && data.unlockedClasses.length > 0) {
+              data.unlockedClasses.forEach((cls: string) => {
+                if (!cls) return;
+                if (data.unlockedMedium && data.unlockedMedium !== "ALL") {
+                  accessUnlocked.add(`${data.unlockedMedium}_${cls}`);
+                } else {
+                  accessUnlocked.add(`ALL_${cls}`);
+                }
+              });
+            } else if (data.unlockedClass && data.unlockedMedium && data.unlockedMedium !== "ALL") {
+              accessUnlocked.add(`${data.unlockedMedium}_${data.unlockedClass}`);
+            } else if (data.unlockedClass) {
+              accessUnlocked.add(`ALL_${data.unlockedClass}`);
+            } else {
+              CLASS_OPTIONS.forEach((c) => {
+                MEDIUM_OPTIONS.forEach((m) => {
+                  accessUnlocked.add(`${m.id}_${c.id}`);
                 });
-              }
+              });
             }
-            if (data.targetClassKey) unlockedSet.add(data.targetClassKey);
+          }
+          if (data.targetClassKey) accessUnlocked.add(data.targetClassKey);
+        }
+      });
+
+      syncUnlocked();
+    });
+
+    // Real-time listener for paid records
+    const unsubPay = onSnapshot(collection(db, "teacher_module_payments"), (paySnap) => {
+      payUnlocked.clear();
+
+      paySnap.docs.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (data && data.status === "SUCCESS" && matchesCurrentTeacher(data)) {
+          if (data.moduleId === "ALL" || (data.paymentType === "FULL_YEAR" && data.moduleId === "annual-monthly-planning")) {
+            CLASS_OPTIONS.forEach((c) => {
+              MEDIUM_OPTIONS.forEach((m) => {
+                payUnlocked.add(`${m.id}_${c.id}`);
+              });
+            });
+          } else if (
+            data.moduleId === "annual-monthly-planning" ||
+            data.moduleId === "academic-planning" ||
+            data.moduleId === "question-bank"
+          ) {
+            if (data.unlockedKey) payUnlocked.add(data.unlockedKey);
+            if (data.targetClassKey) payUnlocked.add(data.targetClassKey);
+            if (data.unlockedClass && data.unlockedMedium) {
+              payUnlocked.add(`${data.unlockedMedium}_${data.unlockedClass}`);
+            }
           }
         }
       });
 
-      // Real-time listener for paid records
-      const unsubPay = onSnapshot(collection(db, "teacher_module_payments"), (paySnap) => {
-        paySnap.docs.forEach((docSnap) => {
-          const data = docSnap.data();
-          if (data && data.status === "SUCCESS") {
-            const matchesUser = userKeys.some(
-              (k) => k === data.teacherId || k === data.teacherEmail || (data.id && data.id.startsWith(k))
-            );
-            if (matchesUser) {
-              if (data.moduleId === "ALL" || (data.paymentType === "FULL_YEAR" && data.moduleId === "annual-monthly-planning")) {
-                CLASS_OPTIONS.forEach((c) => {
-                  MEDIUM_OPTIONS.forEach((m) => {
-                    unlockedSet.add(`${m.id}_${c.id}`);
-                  });
-                });
-              } else if (
-                data.moduleId === "annual-monthly-planning" ||
-                data.moduleId === "academic-planning" ||
-                data.moduleId === "question-bank"
-              ) {
-                if (data.unlockedKey) unlockedSet.add(data.unlockedKey);
-                if (data.targetClassKey) unlockedSet.add(data.targetClassKey);
-                if (data.unlockedClass && data.unlockedMedium) {
-                  unlockedSet.add(`${data.unlockedMedium}_${data.unlockedClass}`);
-                }
-              }
-            }
-          }
-        });
-
-        setUnlockedClassMediums(Array.from(unlockedSet));
-      });
-
-      return () => unsubPay();
+      syncUnlocked();
     });
 
     return () => {
       unsubAccess();
+      unsubPay();
     };
   }, [user?.uid, user?.email]);
 
@@ -838,11 +863,11 @@ export function AcademicPlanningSystem({
     unlockedClassMediums.includes("ALL");
 
   useEffect(() => {
-    if (selectedClass && !isCurrentClassUnlocked && step === "subject" && selectedPlanningType !== "annual") {
+    if (selectedClass && !isCurrentClassUnlocked && step === "subject") {
       setStep("type");
       setShowClassPaywallModal(true);
     }
-  }, [selectedClass, isCurrentClassUnlocked, step, selectedPlanningType]);
+  }, [selectedClass, isCurrentClassUnlocked, step]);
 
   const handleBuyClassAccess = async () => {
     try {
@@ -3171,6 +3196,11 @@ export function AcademicPlanningSystem({
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (!isCurrentClassUnlocked) {
+                              setSelectedPlanningType("annual");
+                              setShowClassPaywallModal(true);
+                              return;
+                            }
                             if (isAnnualAvailable && annualFile) {
                               handleViewFile({
                                 ...annualFile,
@@ -3183,7 +3213,15 @@ export function AcademicPlanningSystem({
                           }}
                           className="w-full py-3.5 px-4 rounded-xl bg-white text-indigo-950 hover:bg-amber-300 text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-95"
                         >
-                          <Eye className="size-4 text-indigo-700" /> VIEW PDF (मोफत पहा)
+                          {isCurrentClassUnlocked ? (
+                            <>
+                              <Eye className="size-4 text-indigo-700" /> VIEW PDF (पहा)
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="size-4 text-amber-600" /> इयत्ता {selectedClass} अनलॉक करा
+                            </>
+                          )}
                         </button>
 
                         {/* Admin Upload / Replace Class File */}

@@ -14,7 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { updateMCQHomeworkShareDetails } from "@/services/mcqHomeworkService";
+import { buildMCQShareUrl } from "@/services/mcqHomeworkService";
 
 export interface MCQShareModalProps {
   isOpen: boolean;
@@ -52,9 +52,6 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
     try {
       localStorage.setItem("mcq_share_teacher_name", t);
       localStorage.setItem("mcq_share_school_name", s);
-      if (quiz?.id) {
-        await updateMCQHomeworkShareDetails(quiz.id, t, s);
-      }
       if (onShareCompleted) onShareCompleted(t, s);
       setIsSaved(true);
       toast.success("शिक्षक व शाळा माहिती यशस्वीपणे सेव्ह झाली! ✓");
@@ -69,31 +66,25 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
   // Load remembered teacher and school name for sharing
   useEffect(() => {
     if (isOpen) {
-      const savedTeacher =
-        localStorage.getItem("mcq_share_teacher_name") || initialTeacherName || "";
-      const savedSchool =
-        localStorage.getItem("mcq_share_school_name") || initialSchoolName || "";
-      setTeacherName(savedTeacher);
-      setSchoolName(savedSchool);
+      const storedTeacher = localStorage.getItem("mcq_share_teacher_name");
+      const storedSchool = localStorage.getItem("mcq_share_school_name");
+      setTeacherName(storedTeacher !== null ? storedTeacher : initialTeacherName || "");
+      setSchoolName(storedSchool !== null ? storedSchool : initialSchoolName || "");
       setCopied(false);
     }
   }, [isOpen, initialTeacherName, initialSchoolName]);
 
-  // Construct clean, compact shareable URL (without long Unicode encoded query strings)
+  // Construct shareable URL with teacher and school query params so each sharer's link is independent
   const shareableUrl = useMemo(() => {
-    if (typeof window === "undefined" || !quiz?.id) return "";
-    return `${window.location.origin}/mcq?id=${quiz.id}`;
-  }, [quiz?.id]);
+    return buildMCQShareUrl(quiz?.id, teacherName, schoolName);
+  }, [quiz?.id, teacherName, schoolName]);
 
-  // Save current values to localStorage and persist into Firestore quiz doc
+  // Save current values to localStorage and notify parent without overwriting the shared Firestore quiz doc
   const saveShareProfile = () => {
     const t = teacherName.trim();
     const s = schoolName.trim();
-    if (t) localStorage.setItem("mcq_share_teacher_name", t);
-    if (s) localStorage.setItem("mcq_share_school_name", s);
-    if (quiz?.id) {
-      updateMCQHomeworkShareDetails(quiz.id, t, s);
-    }
+    localStorage.setItem("mcq_share_teacher_name", t);
+    localStorage.setItem("mcq_share_school_name", s);
     if (onShareCompleted) onShareCompleted(t, s);
   };
 

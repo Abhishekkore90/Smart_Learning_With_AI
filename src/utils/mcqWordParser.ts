@@ -29,16 +29,27 @@ export function toDevanagariNum(num: number | string): string {
   return String(num).replace(/[0-9]/g, (d) => map[d] || d);
 }
 
+const CLASS_DETECTION_RULES: Array<{ id: string; num: string; word: string; suffix: string; ord: string }> = [
+  { id: "1st", num: "1", word: "पहिली", suffix: "ली", ord: "1st" },
+  { id: "2nd", num: "2", word: "दुसरी", suffix: "री", ord: "2nd" },
+  { id: "3rd", num: "3", word: "तिसरी", suffix: "री", ord: "3rd" },
+  { id: "4th", num: "4", word: "चौथी", suffix: "थी", ord: "4th" },
+  { id: "5th", num: "5", word: "पाचवी", suffix: "वी", ord: "5th" },
+  { id: "6th", num: "6", word: "सहावी", suffix: "वी", ord: "6th" },
+  { id: "7th", num: "7", word: "सातवी", suffix: "वी", ord: "7th" },
+  { id: "8th", num: "8", word: "आठवी", suffix: "वी", ord: "8th" },
+];
+
 function detectClassFromText(text: string): string {
   const w = toWesternNum(text).toLowerCase();
-  if (w.includes("पहिली") || /1\s*ली|\b1st\b|\b(?:class|std)\s*[-:.]?\s*1\b/.test(w)) return "1st";
-  if (w.includes("दुसरी") || /2\s*री|\b2nd\b|\b(?:class|std)\s*[-:.]?\s*2\b/.test(w)) return "2nd";
-  if (w.includes("तिसरी") || /3\s*री|\b3rd\b|\b(?:class|std)\s*[-:.]?\s*3\b/.test(w)) return "3rd";
-  if (w.includes("चौथी") || /4\s*थी|\b4th\b|\b(?:class|std)\s*[-:.]?\s*4\b/.test(w)) return "4th";
-  if (w.includes("पाचवी") || /5\s*वी|\b5th\b|\b(?:class|std)\s*[-:.]?\s*5\b/.test(w)) return "5th";
-  if (w.includes("सहावी") || /6\s*वी|\b6th\b|\b(?:class|std)\s*[-:.]?\s*6\b/.test(w)) return "6th";
-  if (w.includes("सातवी") || /7\s*वी|\b7th\b|\b(?:class|std)\s*[-:.]?\s*7\b/.test(w)) return "7th";
-  if (w.includes("आठवी") || /8\s*वी|\b8th\b|\b(?:class|std)\s*[-:.]?\s*8\b/.test(w)) return "8th";
+  for (const rule of CLASS_DETECTION_RULES) {
+    const pattern = new RegExp(
+      `${rule.num}\\s*${rule.suffix}|\\b${rule.ord}\\b|\\b(?:class|std)\\s*[-:.]?\\s*${rule.num}\\b|इयत्ता\\s*[-:.–—]?\\s*${rule.num}\\b`
+    );
+    if (w.includes(rule.word) || pattern.test(w)) {
+      return rule.id;
+    }
+  }
   return "";
 }
 
@@ -456,7 +467,7 @@ export function parseMCQFromDOM(doc: Document, fileName?: string): ParsedMCQResu
       if (!title && !rawLine.includes("नाव") && !rawLine.includes("सूचना") && !rawLine.includes("गृहपाठ")) {
         title = rawLine.replace(/[|]/g, "").trim();
       }
-      if (!detectedClass) {
+      if (!detectedClass && (rawLine.includes("इयत्ता") || /\b(?:class|std)\b/i.test(rawLine))) {
         detectedClass = detectClassFromText(rawLine);
       }
       if (rawLine.includes("सेमी") || rawLine.toLowerCase().includes("semi")) {
