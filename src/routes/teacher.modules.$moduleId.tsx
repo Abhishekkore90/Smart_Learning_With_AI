@@ -78,6 +78,8 @@ import { uploadBlobToBunny } from "@/lib/bunnyStorage";
 import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
 import { ModulePaywall } from "@/components/teacher/ModulePaywall";
+import { ShareLinkBar } from "@/components/common/ShareLinkBar";
+import { syncUrlSearchParams, redirectToLoginWithReturn } from "@/utils/shareLinkHelper";
 import { TeacherStatisticsEditor } from "@/components/teacher/TeacherStatisticsEditor";
 import { MonthlyParipathRegister } from "@/components/teacher/MonthlyParipathRegister";
 import class1SyllabusData from "./class1_syllabus.json";
@@ -1785,6 +1787,7 @@ function AssemblyBookViewer() {
    ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ */
 function DailyAssemblyContent() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [assemblyMode, setAssemblyMode] = useState<"daily" | "monthly">("daily");
   const [lang, setLang] = useState<"mr" | "en" | "hi">("mr");
 
@@ -1813,14 +1816,23 @@ function DailyAssemblyContent() {
   });
   const [showSchoolInfoModal, setShowSchoolInfoModal] = useState(false);
 
-  // Set selectedDate on client only to avoid SSR hydration mismatch
+  // Set selectedDate from ?date= query param or today's date on client mount
   useEffect(() => {
+    const sp = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const urlDate = sp?.get("date")?.trim() || "";
+    const isValidDate = /^\d{4}-\d{2}-\d{2}$/.test(urlDate);
     setSelectedDate((prev) => {
-      const initial = prev || getLocalDateString();
+      const initial = prev || (isValidDate ? urlDate : "") || getLocalDateString();
       const maxAllowed = getTomorrowLocalDateString();
       return initial > maxAllowed ? maxAllowed : initial;
     });
   }, []);
+
+  // Sync selectedDate to URL query params for WhatsApp deep-linking
+  useEffect(() => {
+    if (!selectedDate) return;
+    syncUrlSearchParams({ date: selectedDate });
+  }, [selectedDate]);
 
   // Restrict selectedDate to max tomorrow (current day + next day) and all past dates
   useEffect(() => {
@@ -2282,6 +2294,11 @@ function DailyAssemblyContent() {
   };
 
   const handleDownloadPdf = async () => {
+    const isSuperAdmin = typeof window !== "undefined" && Boolean(sessionStorage.getItem("is_super_admin"));
+    if (!user && !isSuperAdmin) {
+      redirectToLoginWithReturn(navigate, "teacher");
+      return;
+    }
     if (!requirePdfProfileFields()) return;
     if (!formData) {
       toast.error("परिपाठ content सापडला नाही. कृपया पुन्हा प्रयत्न करा.");
@@ -2309,6 +2326,11 @@ function DailyAssemblyContent() {
   };
 
   const handleShareWhatsAppPdf = async () => {
+    const isSuperAdmin = typeof window !== "undefined" && Boolean(sessionStorage.getItem("is_super_admin"));
+    if (!user && !isSuperAdmin) {
+      redirectToLoginWithReturn(navigate, "teacher");
+      return;
+    }
     if (!formData) {
       toast.error("परिपाठ content सापडला नाही. कृपया पुन्हा प्रयत्न करा.");
       return;
@@ -2653,6 +2675,10 @@ function DailyAssemblyContent() {
                   className="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10"
                 />
               </div>
+              <ShareLinkBar
+                shareTitle={`🌅 दैनिक परिपाठ (${selectedDate || ""}) — SGK Brainova`}
+                compact
+              />
               <button
                 onClick={() => setShowSchoolInfoModal(true)}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold text-xs uppercase tracking-wider transition-all border border-amber-400/30 shadow-md active:scale-95"

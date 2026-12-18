@@ -75,6 +75,7 @@ export interface MCQHomeworkSectionProps {
   initialMedium?: "marathi" | "semi" | "all";
   initialDate?: string;
   onDateChange?: (dateStr: string) => void;
+  onActiveQuizChange?: (quizId: string | null) => void;
 }
 
 export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
@@ -91,6 +92,7 @@ export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
   initialMedium = "all",
   initialDate,
   onDateChange,
+  onActiveQuizChange,
 }) => {
   const { user, profile } = useAuth();
 
@@ -111,6 +113,18 @@ export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
   const [selectedMedium, setSelectedMedium] = useState<"marathi" | "semi" | "all">(initialMedium || "all");
   const [selectedSubject, setSelectedSubject] = useState(embedded ? "all" : initialSubject);
   const [selectedDate, setSelectedDate] = useState<string>(initialDate || "all");
+
+  useEffect(() => {
+    if (initialQuizId !== undefined && initialQuizId !== activeQuizId) {
+      setActiveQuizId(initialQuizId || null);
+    }
+  }, [initialQuizId]);
+
+  useEffect(() => {
+    if (onActiveQuizChange) {
+      onActiveQuizChange(activeQuizId);
+    }
+  }, [activeQuizId]);
 
   useEffect(() => {
     if (initialDate && initialDate !== selectedDate) {

@@ -38,6 +38,9 @@ import {
   HOMEWORK_WEBSITE_LABEL,
   HOMEWORK_APP_URL,
 } from "@/utils/homeworkDocHelper";
+import { useAuth } from "@/hooks/use-auth";
+import { useNavigate } from "@tanstack/react-router";
+import { redirectToLoginWithReturn } from "@/utils/shareLinkHelper";
 
 interface DailyHomeworkTemplateProps {
   homework: HomeworkItem;
@@ -66,6 +69,9 @@ export function DailyHomeworkTemplate({
       />
     );
   }
+
+  const navigate = useNavigate();
+  const { user } = useAuth();
 
   // Initialize dynamic variables from homework record or fallback defaults
   const [variables, setVariables] = useState<DailyHomeworkVariables>(() => {
@@ -198,6 +204,11 @@ export function DailyHomeworkTemplate({
 
   // Download PDF
   const handleDownloadPdf = async () => {
+    const isSuperAdmin = typeof window !== "undefined" && Boolean(sessionStorage.getItem("is_super_admin"));
+    if (!user && !isSuperAdmin) {
+      redirectToLoginWithReturn(navigate, "teacher");
+      return;
+    }
     if (!requirePdfProfileFields()) return;
     if (!worksheetRef.current) return;
     try {
@@ -219,6 +230,11 @@ export function DailyHomeworkTemplate({
 
   // Direct WhatsApp PDF Sharing (No links, No extra text messages)
   const handleDirectShareWhatsAppPdf = async () => {
+    const isSuperAdmin = typeof window !== "undefined" && Boolean(sessionStorage.getItem("is_super_admin"));
+    if (!user && !isSuperAdmin) {
+      redirectToLoginWithReturn(navigate, "teacher");
+      return;
+    }
     if (!requirePdfProfileFields()) return;
     if (!worksheetRef.current) return;
     try {

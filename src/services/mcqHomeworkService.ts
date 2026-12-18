@@ -99,10 +99,25 @@ export function buildMCQShareUrl(
   schoolName?: string
 ): string {
   if (typeof window === "undefined" || !quizId) return "";
-  const params = new URLSearchParams();
-  params.set("id", quizId);
+  const currentUrl = new URL(window.location.href);
   const t = teacherName?.trim();
   const s = schoolName?.trim();
+
+  if (currentUrl.pathname.startsWith("/teacher/homework")) {
+    const params = new URLSearchParams(currentUrl.search);
+    params.set("type", "mcq");
+    params.set("paper", quizId);
+    if (!params.get("medium")) params.set("medium", "marathi");
+    if (!params.get("class")) params.set("class", "1");
+    if (t) params.set("teacher", t);
+    else params.delete("teacher");
+    if (s) params.set("school", s);
+    else params.delete("school");
+    return `${window.location.origin}/teacher/homework?${params.toString()}`;
+  }
+
+  const params = new URLSearchParams();
+  params.set("id", quizId);
   if (t) params.set("teacher", t);
   if (s) params.set("school", s);
   return `${window.location.origin}/mcq?${params.toString()}`;

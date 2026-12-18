@@ -52,6 +52,13 @@ import { DailyHomeworkCalendar, formatISODate } from "@/components/homework/Dail
 import { directShareHomeworkPdfToWhatsApp } from "@/utils/homeworkPdfShare";
 import { MCQHomeworkSection } from "@/components/homework/MCQHomeworkSection";
 import { WordQuestionPaperEditor } from "@/components/questionPaper/WordQuestionPaperEditor";
+import { ShareLinkBar } from "@/components/common/ShareLinkBar";
+import {
+  normalizeClassQueryParam,
+  toNumericClassParam,
+  syncUrlSearchParams,
+  redirectToLoginWithReturn,
+} from "@/utils/shareLinkHelper";
 import {
   isWordHomework,
   getHomeworkHeaderProfile,
@@ -117,18 +124,48 @@ function HomeworkPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
 
+  const initialQuery = useMemo(() => {
+    if (typeof window === "undefined") {
+      return { medium: "", cls: "", type: "" as any, date: "", paper: "", teacher: "", school: "" };
+    }
+    const sp = new URLSearchParams(window.location.search);
+    const med = (sp.get("medium") || "").trim().toLowerCase();
+    const cls = normalizeClassQueryParam(sp.get("class"), "ordinal");
+    const paper = (sp.get("paper") || sp.get("id") || "").trim();
+    const rawType = (sp.get("type") || "").trim().toLowerCase();
+    const type =
+      rawType === "mcq" || rawType === "diwali" || rawType === "unhali" || rawType === "homework"
+        ? (rawType as "homework" | "mcq" | "diwali" | "unhali")
+        : paper
+        ? "mcq"
+        : "";
+    const date = (sp.get("date") || "").trim();
+    const teacher = (sp.get("teacher") || sp.get("t") || "").trim();
+    const school = (sp.get("school") || sp.get("s") || "").trim();
+    return { medium: med === "marathi" || med === "semi" ? med : "", cls, type, date, paper, teacher, school };
+  }, []);
+
   // Main Homework Co-Tabs: "homework", "mcq", "diwali", "unhali"
-  const [mainTab, setMainTab] = useState<"homework" | "mcq" | "diwali" | "unhali">("homework");
+  const [mainTab, setMainTab] = useState<"homework" | "mcq" | "diwali" | "unhali">(
+    initialQuery.type || "homework"
+  );
 
   // Wizard state: "medium" -> "class" -> "subject" -> "list"
-  const [step, setStep] = useState<"medium" | "class" | "subject" | "list">("medium");
+  const [step, setStep] = useState<"medium" | "class" | "subject" | "list">(() => {
+    if (initialQuery.cls || initialQuery.paper || initialQuery.type === "mcq") return "list";
+    if (initialQuery.medium) return "class";
+    return "medium";
+  });
 
-  const [selectedMedium, setSelectedMedium] = useState<string>("marathi");
-  const [selectedClass, setSelectedClass] = useState<string>("1st");
+  const [selectedMedium, setSelectedMedium] = useState<string>(initialQuery.medium || "marathi");
+  const [selectedClass, setSelectedClass] = useState<string>(initialQuery.cls || "1st");
   const [selectedSubject, setSelectedSubject] = useState<string>("");
   const [filterDate, setFilterDate] = useState<string>("");
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
-  const [calendarDate, setCalendarDate] = useState<string>(() => formatISODate(new Date()));
+  const [calendarDate, setCalendarDate] = useState<string>(
+    () => initialQuery.date || formatISODate(new Date())
+  );
+  const [activeMcqPaperId, setActiveMcqPaperId] = useState<string | null>(initialQuery.paper || null);
   const todayStr = useMemo(() => formatISODate(new Date()), []);
   const tomorrowStr = useMemo(() => {
     const t = new Date();
@@ -171,6 +208,11 @@ function HomeworkPage() {
   const [isSharingPdf, setIsSharingPdf] = useState(false);
 
   const handleDirectSharePdf = async (item: HomeworkItem) => {
+    const isSuperAdmin = typeof window !== "undefined" && Boolean(sessionStorage.getItem("is_super_admin"));
+    if (!user && !isSuperAdmin) {
+      redirectToLoginWithReturn(navigate, "teacher");
+      return;
+    }
     setIsSharingPdf(true);
     try {
       await directShareHomeworkPdfToWhatsApp({
@@ -227,19 +269,22 @@ function HomeworkPage() {
     toast.success("शाळा व शिक्षक माहिती सेव्ह झाली! आता सर्व दैनिक गृहपाठांवर ही माहिती आपोआप दिसेल.");
   };
 
-  // Auth guard
+  // Publicly readable for WhatsApp deep-links; login is requested only on Download / Payment actions
   useEffect(() => {
-    if (!authLoading) {
-      if (sessionStorage.getItem("is_super_admin")) {
-        // Super Admin allowed
-      } else if (!user || profile?.role !== "teacher") {
-        navigate({
-          to: "/login",
-          search: { redirect: "/teacher/homework", role: "teacher" } as any,
-        });
-      }
+    if (step === "medium") {
+      syncUrlSearchParams({ medium: null, class: null, type: null, date: null, paper: null });
+    } else if (step === "class") {
+      syncUrlSearchParams({ medium: selectedMedium, class: null, type: null, date: null, paper: null });
+    } else {
+      syncUrlSearchParams({
+        medium: selectedMedium,
+        class: toNumericClassParam(selectedClass),
+        type: mainTab,
+        date: mainTab === "homework" || mainTab === "mcq" ? calendarDate : null,
+        paper: mainTab === "mcq" ? activeMcqPaperId : null,
+      });
     }
-  }, [user, profile, authLoading, navigate]);
+  }, [step, selectedMedium, selectedClass, mainTab, calendarDate, activeMcqPaperId]);
 
   // Real-time listener from canonical admin_homework
   useEffect(() => {
@@ -507,6 +552,10 @@ function HomeworkPage() {
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap">
+                          <ShareLinkBar
+                            shareTitle={`📚 घरचा अभ्यास (${currentClassObj?.mr || ""}) — SGK Brainova`}
+                            compact
+                          />
                           {/* Small Calendar Button (only for Daily Homework & MCQ) */}
                           {(mainTab === "homework" || mainTab === "mcq") ? (
                           <div
@@ -743,6 +792,10 @@ function HomeworkPage() {
                           initialSubject="all"
                           initialDate={calendarDate}
                           onDateChange={(d) => setCalendarDate(d)}
+                          initialQuizId={activeMcqPaperId || undefined}
+                          onActiveQuizChange={(qId) => setActiveMcqPaperId(qId)}
+                          sharedTeacherName={initialQuery.teacher || undefined}
+                          sharedSchoolName={initialQuery.school || undefined}
                         />
                       ) : (
                         <div className="space-y-4">

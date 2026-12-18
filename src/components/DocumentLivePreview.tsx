@@ -17,6 +17,9 @@ import {
 } from "lucide-react";
 import { getBunnyStorageUrl } from "@/lib/bunny-auth-pdf";
 import { showToast as toast } from "@/lib/custom-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { useNavigate } from "@tanstack/react-router";
+import { redirectToLoginWithReturn } from "@/utils/shareLinkHelper";
 import { db } from "@/lib/firebase";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { doc, updateDoc, setDoc, getDoc, collection, getDocs } from "firebase/firestore";
@@ -1712,6 +1715,8 @@ export const DocumentLivePreview = forwardRef<DocumentLivePreviewRef, DocumentLi
   onRequirePayment
 }, ref) => {
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [structuredPages, setStructuredPages] = useState<StructuredDayPage[]>([]);
   const structuredListRef = useRef<StructuredDayPageListRef>(null);
 
@@ -2471,6 +2476,11 @@ export const DocumentLivePreview = forwardRef<DocumentLivePreviewRef, DocumentLi
   const downloadUrl = savedRecord?.pageUrl || (selectedFile ? localPdfBlobUrl : null);
 
   const handleDownloadWord = async () => {
+    const isSuperAdmin = typeof window !== "undefined" && Boolean(sessionStorage.getItem("is_super_admin"));
+    if (!user && !isSuperAdmin) {
+      redirectToLoginWithReturn(navigate, "teacher");
+      return;
+    }
     if (!isUnlocked && onRequirePayment) {
       onRequirePayment();
       return;

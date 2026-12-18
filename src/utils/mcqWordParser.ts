@@ -154,7 +154,8 @@ function mapAnswerSymbolToIndex(rawAns: string): number {
 }
 
 function isAnswerKeyHeaderLine(line: string): boolean {
-  return /^(?:\|?\s*(?:उत्तरसूची|उत्तरपत्रिका|उत्तरे\s*[:\-–—]|Answer\s*Key))/i.test(line.trim());
+  const t = line.replace(/[|*_`]/g, " ").trim();
+  return t.length > 0 && t.length < 120 && /(?:उत्तरसूची|उत्तरपत्रिका|उत्तरे\s*[:\-–—]|Answer\s*Key)/i.test(t);
 }
 
 function isIgnorableMetaLine(line: string): boolean {
@@ -438,12 +439,16 @@ export function parseMCQFromDOM(doc: Document, fileName?: string): ParsedMCQResu
         marks: 1,
       };
 
-      questions.push({ ...qItem, section: currentQ.section, qNumber: currentQ.qNumber });
+      const isBlankOrDashes = (val: string) => !val || /^[\s\-–—_.|*•]+$/.test(val);
+      const validOptionCount = qItem.options.filter((o) => !isBlankOrDashes(o)).length;
+      if (!isBlankOrDashes(qItem.question) && validOptionCount >= 2) {
+        questions.push({ ...qItem, section: currentQ.section, qNumber: currentQ.qNumber });
 
-      if (!sectionQuestions[currentQ.section]) {
-        sectionQuestions[currentQ.section] = [];
+        if (!sectionQuestions[currentQ.section]) {
+          sectionQuestions[currentQ.section] = [];
+        }
+        sectionQuestions[currentQ.section].push(qItem);
       }
-      sectionQuestions[currentQ.section].push(qItem);
 
       currentQ = null;
     }
@@ -483,10 +488,10 @@ export function parseMCQFromDOM(doc: Document, fileName?: string): ParsedMCQResu
       continue;
     }
 
-    // Check if line is Answer Key header or title
-    if (rawLine.includes("उत्तरसूची") || rawLine.includes("Answer Key")) {
+    // Check if line is Answer Key header or title — stop parsing further lines as questions
+    if (isAnswerKeyHeaderLine(rawLine)) {
       flushCurrentQ();
-      continue;
+      break;
     }
 
     // Check if line has inline answer: e.g. "उत्तर : (2) रवी" or "उत्तर : 2"
@@ -679,12 +684,16 @@ export function parseMCQRawText(rawText: string, fileName?: string): ParsedMCQRe
         marks: 1,
       };
 
-      questions.push({ ...qItem, section: currentQ.section, qNumber: currentQ.qNumber });
+      const isBlankOrDashes = (val: string) => !val || /^[\s\-–—_.|*•]+$/.test(val);
+      const validOptionCount = qItem.options.filter((o) => !isBlankOrDashes(o)).length;
+      if (!isBlankOrDashes(qItem.question) && validOptionCount >= 2) {
+        questions.push({ ...qItem, section: currentQ.section, qNumber: currentQ.qNumber });
 
-      if (!sectionQuestions[currentQ.section]) {
-        sectionQuestions[currentQ.section] = [];
+        if (!sectionQuestions[currentQ.section]) {
+          sectionQuestions[currentQ.section] = [];
+        }
+        sectionQuestions[currentQ.section].push(qItem);
       }
-      sectionQuestions[currentQ.section].push(qItem);
 
       currentQ = null;
     }
@@ -704,6 +713,11 @@ export function parseMCQRawText(rawText: string, fileName?: string): ParsedMCQRe
     if (/^(?:दिवस क्र\.?|दिनांक|वार|विषय|पाठ\s*\/\s*घटक|पान|विद्यार्थ्याचे नाव|गुण)\s*[:\-–—]?\s*$/i.test(line)) {
       skipNextMetaValue = true;
       continue;
+    }
+
+    if (isAnswerKeyHeaderLine(line)) {
+      flushCurrentQ();
+      break;
     }
 
     const sectionMatch = line.match(/(?:\|?\s*(?:भाग|विभाग|विषय)\s*(?:[0-9०-९]+|[अ-डA-Da-d])?\s*[:\-–—]\s*([^|]+)\s*\|?)/i);

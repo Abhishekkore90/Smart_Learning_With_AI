@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
 import { ModulePaywall } from "@/components/teacher/ModulePaywall";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   BookOpen,
   ChevronRight,
@@ -34,6 +34,13 @@ import { DocumentLivePreview } from "@/components/DocumentLivePreview";
 import { uploadFileWithProgress } from "@/lib/upload";
 import { processRazorpayPayment } from "@/lib/razorpayService";
 import { Lock, CreditCard, RefreshCw, Clock } from "lucide-react";
+import { ShareLinkBar } from "@/components/common/ShareLinkBar";
+import {
+  normalizeClassQueryParam,
+  toNumericClassParam,
+  syncUrlSearchParams,
+  redirectToLoginWithReturn,
+} from "@/utils/shareLinkHelper";
 
 export const Route = createFileRoute("/teacher/teaching-record")({
   head: () => ({
@@ -94,12 +101,58 @@ function TeachingRecordPage() {
 
   const [activeMainTab, setActiveMainTab] = useState<"diary" | "school_profile">("diary");
 
-  const [selectedClass, setSelectedClass] = useState<string | null>(null);
-  const [selectedMedium, setSelectedMedium] = useState<string | null>(null);
-  const [selectedYear, setSelectedYear] = useState<number>(2026);
-  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
-  const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const initialDiaryQuery = useMemo(() => {
+    if (typeof window === "undefined") {
+      return { medium: null, cls: null, year: 2026, month: null, week: null, dateObj: new Date() };
+    }
+    const sp = new URLSearchParams(window.location.search);
+    const rawMed = (sp.get("medium") || "").trim().toLowerCase();
+    const medium = rawMed === "marathi" ? "Marathi" : rawMed === "semi" || rawMed === "semi english" ? "Semi English" : null;
+    const cls = normalizeClassQueryParam(sp.get("class"), "diary") || null;
+    const rawDate = (sp.get("date") || "").trim();
+    const dateMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    let year = 2026;
+    let month: string | null = (sp.get("month") || "").trim() || null;
+    let week: string | null = (sp.get("week") || "").trim() || null;
+    let dateObj = new Date();
+    if (dateMatch) {
+      const y = parseInt(dateMatch[1], 10);
+      const m = dateMatch[2];
+      const d = parseInt(dateMatch[3], 10);
+      year = y;
+      month = m;
+      week = d <= 10 ? "1 to 10" : d <= 20 ? "11 to 20" : "21 to 31";
+      dateObj = new Date(y, parseInt(m, 10) - 1, d);
+    }
+    return { medium, cls, year, month, week, dateObj };
+  }, []);
+
+  const [selectedClass, setSelectedClass] = useState<string | null>(initialDiaryQuery.cls);
+  const [selectedMedium, setSelectedMedium] = useState<string | null>(initialDiaryQuery.medium);
+  const [selectedYear, setSelectedYear] = useState<number>(initialDiaryQuery.year);
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(initialDiaryQuery.month);
+  const [selectedWeek, setSelectedWeek] = useState<string | null>(initialDiaryQuery.week);
+  const [selectedDate, setSelectedDate] = useState<Date>(initialDiaryQuery.dateObj);
+
+  // Sync Teaching Record selections to URL query params for WhatsApp deep-linking
+  useEffect(() => {
+    const medParam =
+      selectedMedium === "Marathi" ? "marathi" : selectedMedium === "Semi English" ? "semi" : null;
+    const clsParam = selectedClass ? toNumericClassParam(selectedClass) : null;
+    let dateParam: string | null = null;
+    if (selectedMedium && selectedClass && selectedMonth) {
+      const y = selectedDate ? selectedDate.getFullYear() : selectedYear;
+      const d = selectedDate ? String(selectedDate.getDate()).padStart(2, "0") : "01";
+      dateParam = `${y}-${selectedMonth}-${d}`;
+    }
+    syncUrlSearchParams({
+      medium: medParam,
+      class: clsParam,
+      date: dateParam,
+      month: selectedMonth && !dateParam ? selectedMonth : null,
+      week: selectedWeek || null,
+    });
+  }, [selectedMedium, selectedClass, selectedMonth, selectedWeek, selectedYear, selectedDate]);
 
   // Class & Medium level access control & pricing state for Teaching Record
   const [unlockedClassMediums, setUnlockedClassMediums] = useState<string[]>([]);
@@ -291,6 +344,10 @@ function TeachingRecordPage() {
     unlockedClassMediums.includes("ALL");
 
   const handleBuyClassAccess = async () => {
+    if (!user && !isSuperAdmin) {
+      redirectToLoginWithReturn(navigate, "teacher");
+      return;
+    }
     try {
       setPurchasingClass(true);
       const effectiveUserId = user?.uid || "guest_teacher";
@@ -902,14 +959,20 @@ function TeachingRecordPage() {
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setActiveMainTab(activeMainTab === "school_profile" ? "diary" : "school_profile")}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-orange-50 text-slate-700 hover:text-orange-700 border border-slate-200 hover:border-orange-200 rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer"
-              >
-                <GraduationCap className="size-4 text-orange-600" />
-                <span>{activeMainTab === "school_profile" ? "टाचणवही पहा (View Diary)" : "शाळेची माहिती (School Info)"}</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <ShareLinkBar
+                  shareTitle={`📖 पाठ टाचणवही${selectedClass ? ` (${selectedClass})` : ""} — SGK Brainova`}
+                  compact
+                />
+                <button
+                  type="button"
+                  onClick={() => setActiveMainTab(activeMainTab === "school_profile" ? "diary" : "school_profile")}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-orange-50 text-slate-700 hover:text-orange-700 border border-slate-200 hover:border-orange-200 rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+                >
+                  <GraduationCap className="size-4 text-orange-600" />
+                  <span>{activeMainTab === "school_profile" ? "टाचणवही पहा (View Diary)" : "शाळेची माहिती (School Info)"}</span>
+                </button>
+              </div>
             </div>
 
             <AnimatePresence mode="wait">
