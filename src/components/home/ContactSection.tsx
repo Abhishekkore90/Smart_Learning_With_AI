@@ -129,7 +129,7 @@ export function ContactPage() {
                     <input
                       required
                       type="text"
-                      placeholder="John Doe"
+                      placeholder="तुमचे पूर्ण नाव"
                       value={formData.name}
                       onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
                       className="w-full px-6 py-4 bg-slate-50 border border-border rounded-2xl focus:border-primary/50 focus:bg-white focus:text-slate-900 dark:bg-slate-900/50 dark:border-white/10 dark:focus:bg-slate-900 dark:focus:border-teal-500/30 dark:focus:text-white transition-all outline-none text-text dark:text-white font-bold placeholder:text-slate-400 dark:placeholder:text-slate-500"
@@ -142,7 +142,7 @@ export function ContactPage() {
                     <input
                       required
                       type="email"
-                      placeholder="john@example.com"
+                      placeholder="teacher@example.com"
                       value={formData.email}
                       onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
                       className="w-full px-6 py-4 bg-slate-50 border border-border rounded-2xl focus:border-primary/50 focus:bg-white focus:text-slate-900 dark:bg-slate-900/50 dark:border-white/10 dark:focus:bg-slate-900 dark:focus:border-teal-500/30 dark:focus:text-white transition-all outline-none text-text dark:text-white font-bold placeholder:text-slate-400 dark:placeholder:text-slate-500"
@@ -231,7 +231,8 @@ export function ContactPage() {
                       icon: Phone,
                       title: t.contact_info_phone,
                       detail: "9730784233",
-                      sub: "Contact Number",
+                      href: "tel:+919730784233",
+                      sub: "कॉल करण्यासाठी टॅप करा (Tap to Call)",
                     },
                   ].map((item, i) => (
                     <motion.div
@@ -246,15 +247,35 @@ export function ContactPage() {
                         <p className="text-[10px] font-black text-light-text dark:text-slate-300 uppercase tracking-widest mb-1">
                           {item.title}
                         </p>
-                        <p className="text-lg font-bold text-heading dark:text-white leading-tight mb-1">
-                          {item.detail}
-                        </p>
+                        {"href" in item && item.href ? (
+                          <a
+                            href={item.href}
+                            className="text-lg font-bold text-primary hover:underline leading-tight mb-1 block"
+                          >
+                            {item.detail}
+                          </a>
+                        ) : (
+                          <p className="text-lg font-bold text-heading dark:text-white leading-tight mb-1">
+                            {item.detail}
+                          </p>
+                        )}
                         <p className="text-xs text-light-text dark:text-slate-300 font-medium">
                           {item.sub}
                         </p>
                       </div>
                     </motion.div>
                   ))}
+                </div>
+
+                <div>
+                  <a
+                    href="https://wa.me/919730784233?text=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A4%BE%E0%A4%B0%2C%20SGK%20BRAINOVA%20%E0%A4%AC%E0%A4%A6%E0%A5%8D%E0%A4%A6%E0%A4%B2%20%E0%A4%AE%E0%A4%BE%E0%A4%B9%E0%A4%BF%E0%A4%A4%E0%A5%80%20%E0%A4%B9%E0%A4%B5%E0%A5%80%20%E0%A4%86%E0%A4%B9%E0%A5%87."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-black text-xs sm:text-sm shadow-lg transition-all active:scale-95"
+                  >
+                    <span>📲 WhatsApp वर विचारा</span>
+                  </a>
                 </div>
               </motion.div>
 

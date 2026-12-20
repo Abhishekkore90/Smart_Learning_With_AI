@@ -40,9 +40,13 @@ import {
   AlertCircle,
   LogIn,
   Clock,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { invalidateModulePricingCache } from "@/utils/firestoreReadCache";
+
+const ADMIN_PAYMENTS_CACHE_KEY = "sgk_admin_module_payments_cache_v1";
+const ADMIN_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 export const Route = createFileRoute("/admin/module-payments")({
   component: AdminModulePaymentsPage,
@@ -288,11 +292,34 @@ function AdminModulePaymentsPage() {
       setPayments(merged);
     };
 
-    const loadCollections = async () => {
+    const loadCollections = async (forceRefresh = false) => {
       try {
+        if (!forceRefresh && typeof window !== "undefined") {
+          try {
+            const raw = sessionStorage.getItem(ADMIN_PAYMENTS_CACHE_KEY);
+            if (raw) {
+              const cached = JSON.parse(raw);
+              if (cached?.ts && Date.now() - cached.ts < ADMIN_CACHE_TTL_MS) {
+                modPayments = cached.modPayments || [];
+                rzpTransactions = cached.rzpTransactions || [];
+                digitalPayments = cached.digitalPayments || [];
+                razorpayDirectPayments = cached.razorpayDirectPayments || [];
+                rebuildMergedPayments();
+                setAccessRecords(cached.accessRecords || []);
+                setUsersTeachers(cached.usersTeachers || []);
+                setTeachersList(cached.teachersList || []);
+                setLoggedUsers(cached.loggedUsers || []);
+                return;
+              }
+            }
+          } catch {
+            // ignore storage errors
+          }
+        }
+
         const fetchUsersPromise = getDocs(
-          query(collection(db, "users"), where("role", "!=", "student"))
-        ).catch(() => getDocs(collection(db, "users")));
+          query(collection(db, "users"), where("role", "!=", "student"), limit(500))
+        ).catch(() => getDocs(query(collection(db, "users"), limit(500))));
 
         const isLocal =
           typeof window !== "undefined" &&
@@ -312,13 +339,13 @@ function AdminModulePaymentsPage() {
 
         const [snapPay, snapRzp, snapDigital, snapAccess, snapUsers, snapTeachers, snapLogged, rzpDirectRes] =
           await Promise.all([
-            getDocs(collection(db, "teacher_module_payments")),
-            getDocs(collection(db, "razorpay_transactions")),
-            getDocs(collection(db, "digital_school_payments")),
-            getDocs(collection(db, "teacher_module_access")),
+            getDocs(query(collection(db, "teacher_module_payments"), limit(500))),
+            getDocs(query(collection(db, "razorpay_transactions"), limit(500))),
+            getDocs(query(collection(db, "digital_school_payments"), limit(500))),
+            getDocs(query(collection(db, "teacher_module_access"), limit(500))),
             fetchUsersPromise,
-            getDocs(collection(db, "teachers")),
-            getDocs(collection(db, "logged_users")),
+            getDocs(query(collection(db, "teachers"), limit(500))),
+            getDocs(query(collection(db, "logged_users"), limit(500))),
             fetchRazorpayDirectPromise,
           ]);
         if (!active) return;
@@ -361,9 +388,13 @@ function AdminModulePaymentsPage() {
 
         rebuildMergedPayments();
 
-        setAccessRecords(snapAccess.docs.map((d) => ({ id: d.id, ...d.data() })));
-        setUsersTeachers(snapUsers.docs.map((d) => ({ id: d.id, ...d.data() })));
-        setTeachersList(snapTeachers.docs.map((d) => ({ id: d.id, ...d.data() })));
+        const nextAccess = snapAccess.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const nextUsers = snapUsers.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const nextTeachers = snapTeachers.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+        setAccessRecords(nextAccess);
+        setUsersTeachers(nextUsers);
+        setTeachersList(nextTeachers);
 
         const loggedList = snapLogged.docs.map((d) => ({ id: d.id, ...d.data() }));
         loggedList.sort((a: any, b: any) => {
@@ -372,15 +403,36 @@ function AdminModulePaymentsPage() {
           return bTime - aTime;
         });
         setLoggedUsers(loggedList);
+
+        try {
+          sessionStorage.setItem(
+            ADMIN_PAYMENTS_CACHE_KEY,
+            JSON.stringify({
+              ts: Date.now(),
+              modPayments,
+              rzpTransactions,
+              digitalPayments,
+              razorpayDirectPayments,
+              accessRecords: nextAccess,
+              usersTeachers: nextUsers,
+              teachersList: nextTeachers,
+              loggedUsers: loggedList,
+            })
+          );
+        } catch {
+          // ignore storage quota errors
+        }
       } catch (err) {
         console.warn("Admin payment collections fetch warning:", err);
       }
     };
 
-    loadCollections();
+    (window as any).__reloadAdminModulePayments = () => loadCollections(true);
+    loadCollections(false);
 
     return () => {
       active = false;
+      delete (window as any).__reloadAdminModulePayments;
     };
   }, []);
 
@@ -1167,6 +1219,21 @@ function AdminModulePaymentsPage() {
           >
             <Users className="size-4" />
             <span>पेमेंट इतिहास ({filteredPayments.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                sessionStorage.removeItem(ADMIN_PAYMENTS_CACHE_KEY);
+                await (window as any).__reloadAdminModulePayments?.();
+                toast.success("डेटा ताजा झाला (Refreshed)!");
+              } catch {}
+            }}
+            className="py-3 px-4 rounded-xl font-black text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+            title="Firestore मधून ताजा डेटा आणा"
+          >
+            <RefreshCw className="size-4" />
+            <span>Refresh</span>
           </button>
         </div>
 

@@ -188,15 +188,33 @@ function AdminWhatsAppPage() {
     }
   };
 
-  const loadTeachers = async () => {
+  const WA_TEACHERS_CACHE_KEY = "sgk_admin_wa_teachers_cache_v1";
+  const WA_TEACHERS_TTL_MS = 10 * 60 * 1000;
+
+  const loadTeachers = async (forceRefresh = false) => {
+    if (!forceRefresh && typeof window !== "undefined") {
+      try {
+        const raw = sessionStorage.getItem(WA_TEACHERS_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.ts && Date.now() - parsed.ts < WA_TEACHERS_TTL_MS && Array.isArray(parsed.list)) {
+            setTeachers(parsed.list);
+            setLoadingTeachers(false);
+            return;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
     setLoadingTeachers(true);
     try {
       const [snapTeachers, snapUsers, snapLogged, snapPay, snapAccess] = await Promise.all([
-        getDocs(collection(db, "teachers")),
-        getDocs(collection(db, "users")),
-        getDocs(collection(db, "logged_users")),
-        getDocs(collection(db, "teacher_module_payments")),
-        getDocs(collection(db, "teacher_module_access")),
+        getDocs(query(collection(db, "teachers"), limit(500))),
+        getDocs(query(collection(db, "users"), limit(500))),
+        getDocs(query(collection(db, "logged_users"), limit(500))),
+        getDocs(query(collection(db, "teacher_module_payments"), limit(500))),
+        getDocs(query(collection(db, "teacher_module_access"), limit(500))),
       ]);
 
       const byPhoneOrEmail = new Map<string, TeacherContact>();
@@ -314,6 +332,11 @@ function AdminWhatsAppPage() {
 
       const list = Array.from(byPhoneOrEmail.values()).sort((a, b) => a.name.localeCompare(b.name));
       setTeachers(list);
+      try {
+        sessionStorage.setItem(WA_TEACHERS_CACHE_KEY, JSON.stringify({ ts: Date.now(), list }));
+      } catch {
+        // ignore storage errors
+      }
     } catch (err) {
       console.error("Failed loading teachers:", err);
       toast.error("शिक्षकांची यादी लोड करताना त्रुटी आली.");
@@ -326,7 +349,7 @@ function AdminWhatsAppPage() {
     setLoadingLogs(true);
     try {
       const q = query(collection(db, "whatsapp_logs"), orderBy("createdAt", "desc"), limit(100));
-      const snap = await getDocs(q).catch(() => getDocs(collection(db, "whatsapp_logs")));
+      const snap = await getDocs(q).catch(() => getDocs(query(collection(db, "whatsapp_logs"), limit(100))));
       const items = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as WhatsAppLogEntry[];
       items.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
       setLogs(items.slice(0, 100));
@@ -635,14 +658,25 @@ function AdminWhatsAppPage() {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={refreshConnectionAndTemplates}
-              className="px-4 py-3 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs flex items-center gap-2 shadow-md cursor-pointer transition-all"
-            >
-              <RefreshCw className={`size-4 ${loadingTemplates ? "animate-spin" : ""}`} />
-              <span>Sync API</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => loadTeachers(true)}
+                className="px-4 py-3 rounded-2xl bg-white/15 text-white hover:bg-white/25 border border-white/25 font-black text-xs flex items-center gap-2 shadow-md cursor-pointer transition-all"
+                title="Firestore मधून शिक्षकांची यादी ताजी करा"
+              >
+                <RefreshCw className={`size-4 ${loadingTeachers ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </button>
+              <button
+                type="button"
+                onClick={refreshConnectionAndTemplates}
+                className="px-4 py-3 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs flex items-center gap-2 shadow-md cursor-pointer transition-all"
+              >
+                <RefreshCw className={`size-4 ${loadingTemplates ? "animate-spin" : ""}`} />
+                <span>Sync API</span>
+              </button>
+            </div>
           </div>
         </div>
 

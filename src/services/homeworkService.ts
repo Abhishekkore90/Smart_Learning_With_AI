@@ -2,37 +2,66 @@ import { db } from "@/lib/firebase";
 import {
   collection,
   getDocs,
+  query,
+  where,
+  limit,
   Unsubscribe,
 } from "firebase/firestore";
 import type { HomeworkItem } from "@/types/documentEditor";
 
-let cachedHomework: { items: HomeworkItem[]; ts: number } | null = null;
-const HOMEWORK_CACHE_TTL_MS = 2 * 60 * 1000;
+const HOMEWORK_SESSION_CACHE_PREFIX = "sgk_cached_homework_v2_";
+const cachedHomeworkByClass = new Map<string, { items: HomeworkItem[]; ts: number }>();
+const HOMEWORK_CACHE_TTL_MS = 5 * 60 * 1000;
 const activeListeners = new Set<{
+  classKey: string;
   callback: (items: HomeworkItem[]) => void;
   onError?: (error: any) => void;
 }>();
 
-export function invalidateHomeworkCache(): void {
-  cachedHomework = null;
+function normalizeClassScope(classFilter?: string): string {
+  const c = (classFilter || "").trim();
+  return c && c !== "all" ? c : "all";
 }
 
-async function fetchAndBroadcastHomework(): Promise<HomeworkItem[]> {
+export function invalidateHomeworkCache(): void {
+  cachedHomeworkByClass.clear();
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(HOMEWORK_SESSION_CACHE_PREFIX)) {
+        sessionStorage.removeItem(k);
+      }
+    }
+  } catch {}
+}
+
+async function fetchAndBroadcastHomework(classFilter?: string): Promise<HomeworkItem[]> {
+  const classKey = normalizeClassScope(classFilter);
   let adminItems: HomeworkItem[] = [];
   let legacyItems: HomeworkItem[] = [];
 
   try {
-    const adminSnap = await getDocs(collection(db, "admin_homework"));
+    const adminQ =
+      classKey !== "all"
+        ? query(collection(db, "admin_homework"), where("class", "==", classKey), limit(150))
+        : query(collection(db, "admin_homework"), limit(300));
+    const adminSnap = await getDocs(adminQ);
     adminItems = adminSnap.docs.map((docSnap) =>
       normalizeHomeworkItem(docSnap.data(), docSnap.id)
     );
   } catch (err) {
     console.warn("admin_homework fetch warning:", err);
-    activeListeners.forEach((l) => l.onError?.(err));
+    activeListeners.forEach((l) => {
+      if (l.classKey === classKey) l.onError?.(err);
+    });
   }
 
   try {
-    const legacySnap = await getDocs(collection(db, "homework"));
+    const legacyQ =
+      classKey !== "all"
+        ? query(collection(db, "homework"), where("class", "==", classKey), limit(150))
+        : query(collection(db, "homework"), limit(300));
+    const legacySnap = await getDocs(legacyQ);
     legacyItems = legacySnap.docs.map((docSnap) =>
       normalizeHomeworkItem(docSnap.data(), docSnap.id)
     );
@@ -49,8 +78,14 @@ async function fetchAndBroadcastHomework(): Promise<HomeworkItem[]> {
     return dateB.localeCompare(dateA);
   });
 
-  cachedHomework = { items: combined, ts: Date.now() };
-  activeListeners.forEach((l) => l.callback(combined));
+  const entry = { items: combined, ts: Date.now() };
+  cachedHomeworkByClass.set(classKey, entry);
+  try {
+    sessionStorage.setItem(`${HOMEWORK_SESSION_CACHE_PREFIX}${classKey}`, JSON.stringify(entry));
+  } catch {}
+  activeListeners.forEach((l) => {
+    if (l.classKey === classKey) l.callback(combined);
+  });
   return combined;
 }
 
@@ -113,16 +148,31 @@ export function normalizeHomeworkItem(raw: any, id: string): HomeworkItem {
  */
 export function subscribeToHomework(
   callback: (items: HomeworkItem[]) => void,
-  onError?: (error: any) => void
+  onError?: (error: any) => void,
+  classFilter?: string
 ): Unsubscribe {
-  const listener = { callback, onError };
+  const classKey = normalizeClassScope(classFilter);
+  const listener = { classKey, callback, onError };
   activeListeners.add(listener);
 
   const now = Date.now();
-  if (cachedHomework && now - cachedHomework.ts < HOMEWORK_CACHE_TTL_MS) {
-    callback(cachedHomework.items);
+  let cached = cachedHomeworkByClass.get(classKey);
+  if (!cached || now - cached.ts >= HOMEWORK_CACHE_TTL_MS) {
+    try {
+      const raw = sessionStorage.getItem(`${HOMEWORK_SESSION_CACHE_PREFIX}${classKey}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.ts && now - parsed.ts < HOMEWORK_CACHE_TTL_MS && Array.isArray(parsed.items)) {
+          cached = parsed;
+          cachedHomeworkByClass.set(classKey, parsed);
+        }
+      }
+    } catch {}
+  }
+  if (cached && now - cached.ts < HOMEWORK_CACHE_TTL_MS) {
+    callback(cached.items);
   } else {
-    fetchAndBroadcastHomework();
+    fetchAndBroadcastHomework(classKey);
   }
 
   return () => {

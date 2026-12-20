@@ -1,13 +1,14 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import { MCQHomeworkSection } from "@/components/homework/MCQHomeworkSection";
-import { clearLocalQuizData } from "@/services/mcqHomeworkService";
+import { clearLocalQuizData, resolveShortShareCode } from "@/services/mcqHomeworkService";
 import logoImg from "@/assets/logo.jpeg";
 
 export const Route = createFileRoute("/mcq")({
   validateSearch: (search: Record<string, unknown>) => ({
     id: (search.id as string) || undefined,
+    c: (search.c as string) || undefined,
     teacher: (search.teacher as string) || (search.t as string) || undefined,
     school: (search.school as string) || (search.s as string) || undefined,
   }),
@@ -22,17 +23,34 @@ export const Route = createFileRoute("/mcq")({
 });
 
 function MCQPublicPage() {
-  const { id, teacher, school } = Route.useSearch();
+  const { id, c, teacher, school } = Route.useSearch();
+  const [resolvedId, setResolvedId] = useState<string | undefined>(id);
+  const [resolvedTeacher, setResolvedTeacher] = useState<string | undefined>(teacher);
+  const [resolvedSchool, setResolvedSchool] = useState<string | undefined>(school);
+
+  useEffect(() => {
+    if (!c) return;
+    let active = true;
+    resolveShortShareCode(c).then((data) => {
+      if (!active || !data) return;
+      if (data.quizId) setResolvedId(data.quizId);
+      if (data.teacherName) setResolvedTeacher(data.teacherName);
+      if (data.schoolName) setResolvedSchool(data.schoolName);
+    });
+    return () => {
+      active = false;
+    };
+  }, [c]);
 
   // Clean up any guest quiz data when the visitor navigates away
   useEffect(() => {
     return () => {
-      if (id) {
-        clearLocalQuizData(id);
+      if (resolvedId) {
+        clearLocalQuizData(resolvedId);
       }
       sessionStorage.removeItem("mcq_guest_student_name");
     };
-  }, [id]);
+  }, [resolvedId]);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100">
@@ -79,11 +97,11 @@ function MCQPublicPage() {
       {/* Main Content */}
       <main className="flex-1 py-4 sm:py-8 px-2 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
         <MCQHomeworkSection
-          initialQuizId={id}
+          initialQuizId={resolvedId}
           defaultRole="user"
           userName="विद्यार्थी"
-          sharedTeacherName={teacher}
-          sharedSchoolName={school}
+          sharedTeacherName={resolvedTeacher}
+          sharedSchoolName={resolvedSchool}
         />
       </main>
 

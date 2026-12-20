@@ -213,6 +213,55 @@ function buildBlogPostHtml(baseHtml, post) {
   return html.replace(/<body([^>]*)>/i, `<body$1>${seoBody}`);
 }
 
+function buildHomePrerenderedHtml(baseHtml, pages, posts) {
+  const title = "SGK Brainova Smart Learning With AI — शिक्षकांचा विश्वासू डिजिटल साथीदार २०२६–२७";
+  const description =
+    "इयत्ता १ ली ते ८ वी मराठी व सेमी इंग्रजी माध्यमासाठी दैनिक पाठ टाचण, दैनिक परिपाठ, घरचा अभ्यास, MCQ स्वाध्याय, वेळापत्रक, CCE निकाल, HPC कार्ड व MDM अहवाल एका क्लिकवर!";
+  let html = replaceHeadMeta(baseHtml, {
+    title,
+    description,
+    canonicalUrl: "https://sgkbrainova.com/",
+  });
+
+  const featureLinks = pages
+    .map((p) => `<li><a href="/${escapeHtml(p.slug)}">${escapeHtml(p.h1)}</a> — ${escapeHtml(p.shortDesc || p.metaDescription || "")}</li>`)
+    .join("");
+  const blogLinks = posts
+    .map((b) => `<li><a href="/blog/${escapeHtml(b.slug)}">${escapeHtml(b.h1)}</a></li>`)
+    .join("");
+
+  const homeSeoBody = `
+<main id="seo-prerender-home" style="max-width:960px;margin:80px auto;padding:24px;font-family:'Noto Sans Devanagari',sans-serif;line-height:1.7;">
+  <h1>SGK BRAINOVA — शिक्षकांचा विश्वासू डिजिटल साथीदार २०२६–२७</h1>
+  <p>इयत्ता १ ली ते ८ वी • मराठी व सेमी इंग्रजी माध्यम • १,४७०+ शिक्षक जोडलेले</p>
+  <p>${escapeHtml(description)}</p>
+  <p>
+    <a href="/teacher/teaching-record">दैनिक पाठ टाचण</a> |
+    <a href="/teacher/modules/special-day">दैनिक परिपाठ</a> |
+    <a href="/teacher/homework">घरचा अभ्यास व MCQ स्वाध्याय</a> |
+    <a href="/teacher/timetable">वेळापत्रक</a> |
+    <a href="/teacher/result">CCE निकाल</a> |
+    <a href="/teacher/hpc">HPC कार्ड</a> |
+    <a href="/blog">ब्लॉग व लेख</a> |
+    <a href="${PLAY_STORE_URL}">Play Store वरून डाउनलोड करा</a>
+  </p>
+  <section>
+    <h2>प्रमुख शिक्षक व विद्यार्थी सुविधा</h2>
+    <ul>${featureLinks}</ul>
+  </section>
+  <section>
+    <h2>ताजे शैक्षणिक लेख (Blog)</h2>
+    <ul>${blogLinks}</ul>
+  </section>
+  <section>
+    <h2>संपर्क व सहाय्य</h2>
+    <p>फोन: <a href="tel:+919730784233">9730784233</a> | <a href="https://wa.me/919730784233">WhatsApp वर विचारा</a> | ईमेल: sgkbrainova@gmail.com</p>
+  </section>
+</main>`;
+
+  return html.replace(/<body([^>]*)>/i, `<body$1>${homeSeoBody}`);
+}
+
 function generateSeoPrerenderFiles(targetDir) {
   const indexPath = path.join(targetDir, "index.html");
   if (!fs.existsSync(indexPath)) return;
@@ -220,6 +269,9 @@ function generateSeoPrerenderFiles(targetDir) {
   const baseHtml = fs.readFileSync(indexPath, "utf-8");
   const pages = parseTsArrayExport("src/data/seoPagesData.ts", "SEO_PAGES", "SeoPageConfig");
   const posts = parseTsArrayExport("src/data/blogPostsData.ts", "BLOG_POSTS", "BlogPostConfig");
+
+  // Write SEO pre-rendered static HTML to root index.html so crawlers see full Marathi content without JS
+  fs.writeFileSync(indexPath, buildHomePrerenderedHtml(baseHtml, pages, posts), "utf-8");
 
   for (const page of pages) {
     const pageDir = path.join(targetDir, page.slug);

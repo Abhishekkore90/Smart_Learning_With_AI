@@ -100,11 +100,11 @@ export function ModulePaywall({
   isPaidTab = true,
   selectedMonth,
 }: ModulePaywallProps) {
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isPaidTab);
   const [paying, setPaying] = useState(false);
   const [proceedToPayment, setProceedToPayment] = useState(false);
   const [pricing, setPricing] = useState<ModulePricing | null>(null);
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(!isPaidTab);
   const [paymentInfo, setPaymentInfo] = useState<any>(null);
 
   const [meetingPlan, setMeetingPlan] = useState<"monthly" | "yearly">("monthly");
@@ -144,6 +144,12 @@ export function ModulePaywall({
   }, [pricing]);
 
   useEffect(() => {
+    if (!isPaidTab) {
+      setIsUnlocked(true);
+      setLoading(false);
+      return;
+    }
+
     let unsubPricing: () => void;
     let unsubPayment: () => void;
     let unsubAccess: () => void;

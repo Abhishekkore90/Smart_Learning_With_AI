@@ -51,6 +51,7 @@ import { ModulePaywall } from "@/components/teacher/ModulePaywall";
 import { DailyHomeworkCalendar, formatISODate } from "@/components/homework/DailyHomeworkCalendar";
 import { directShareHomeworkPdfToWhatsApp } from "@/utils/homeworkPdfShare";
 import { MCQHomeworkSection } from "@/components/homework/MCQHomeworkSection";
+import { resolveShortShareCode } from "@/services/mcqHomeworkService";
 import { WordQuestionPaperEditor } from "@/components/questionPaper/WordQuestionPaperEditor";
 import { ShareLinkBar } from "@/components/common/ShareLinkBar";
 import {
@@ -126,9 +127,10 @@ function HomeworkPage() {
 
   const initialQuery = useMemo(() => {
     if (typeof window === "undefined") {
-      return { medium: "", cls: "", type: "" as any, date: "", paper: "", teacher: "", school: "" };
+      return { medium: "", cls: "", type: "" as any, date: "", paper: "", teacher: "", school: "", shortCode: "" };
     }
     const sp = new URLSearchParams(window.location.search);
+    const shortCode = (sp.get("c") || "").trim();
     const med = (sp.get("medium") || "").trim().toLowerCase();
     const cls = normalizeClassQueryParam(sp.get("class"), "ordinal");
     const paper = (sp.get("paper") || sp.get("id") || "").trim();
@@ -136,14 +138,17 @@ function HomeworkPage() {
     const type =
       rawType === "mcq" || rawType === "diwali" || rawType === "unhali" || rawType === "homework"
         ? (rawType as "homework" | "mcq" | "diwali" | "unhali")
-        : paper
+        : paper || shortCode
         ? "mcq"
         : "";
     const date = (sp.get("date") || "").trim();
     const teacher = (sp.get("teacher") || sp.get("t") || "").trim();
     const school = (sp.get("school") || sp.get("s") || "").trim();
-    return { medium: med === "marathi" || med === "semi" ? med : "", cls, type, date, paper, teacher, school };
+    return { medium: med === "marathi" || med === "semi" ? med : "", cls, type, date, paper, teacher, school, shortCode };
   }, []);
+
+  const [resolvedTeacherName, setResolvedTeacherName] = useState<string>(initialQuery.teacher);
+  const [resolvedSchoolName, setResolvedSchoolName] = useState<string>(initialQuery.school);
 
   // Main Homework Co-Tabs: "homework", "mcq", "diwali", "unhali"
   const [mainTab, setMainTab] = useState<"homework" | "mcq" | "diwali" | "unhali">(
@@ -152,7 +157,7 @@ function HomeworkPage() {
 
   // Wizard state: "medium" -> "class" -> "subject" -> "list"
   const [step, setStep] = useState<"medium" | "class" | "subject" | "list">(() => {
-    if (initialQuery.cls || initialQuery.paper || initialQuery.type === "mcq") return "list";
+    if (initialQuery.cls || initialQuery.paper || initialQuery.shortCode || initialQuery.type === "mcq") return "list";
     if (initialQuery.medium) return "class";
     return "medium";
   });
@@ -166,6 +171,27 @@ function HomeworkPage() {
     () => initialQuery.date || formatISODate(new Date())
   );
   const [activeMcqPaperId, setActiveMcqPaperId] = useState<string | null>(initialQuery.paper || null);
+
+  // Resolve ?c= short share code into full quiz, teacher, school, class, medium, date
+  useEffect(() => {
+    if (!initialQuery.shortCode) return;
+    let active = true;
+    resolveShortShareCode(initialQuery.shortCode).then((data) => {
+      if (!active || !data) return;
+      if (data.medium === "marathi" || data.medium === "semi") setSelectedMedium(data.medium);
+      const normCls = normalizeClassQueryParam(data.classNum, "ordinal");
+      if (normCls) setSelectedClass(normCls);
+      if (data.date) setCalendarDate(data.date);
+      if (data.quizId) setActiveMcqPaperId(data.quizId);
+      if (data.teacherName) setResolvedTeacherName(data.teacherName);
+      if (data.schoolName) setResolvedSchoolName(data.schoolName);
+      setMainTab("mcq");
+      setStep("list");
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialQuery.shortCode]);
   const todayStr = useMemo(() => formatISODate(new Date()), []);
   const tomorrowStr = useMemo(() => {
     const t = new Date();
@@ -286,8 +312,9 @@ function HomeworkPage() {
     }
   }, [step, selectedMedium, selectedClass, mainTab, calendarDate, activeMcqPaperId]);
 
-  // Real-time listener from canonical admin_homework
+  // Class-scoped homework fetch (only reads selected class instead of all 8 classes)
   useEffect(() => {
+    if (step !== "list" || !selectedClass) return;
     setLoading(true);
     const unsub = subscribeToHomework(
       (items) => {
@@ -297,10 +324,11 @@ function HomeworkPage() {
       (error) => {
         console.error("Error listening to admin homework:", error);
         setLoading(false);
-      }
+      },
+      selectedClass
     );
     return () => unsub();
-  }, []);
+  }, [step, selectedClass]);
 
   // Compute available subjects
   const availableSubjects = useMemo(() => {
@@ -383,7 +411,7 @@ function HomeworkPage() {
       </div>
 
       <main className="pt-20 pb-16 px-3 sm:px-6 max-w-7xl mx-auto space-y-6">
-        <ModulePaywall moduleId="homework" defaultTitle="दैनिक गृहपाठ (Daily Homework)">
+        <ModulePaywall moduleId="homework" defaultTitle="दैनिक गृहपाठ (Daily Homework)" isPaidTab={false}>
           {/* Back Navigation Bar: Go One Step Back + Back to Main Dashboard */}
           <div className="no-print flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -794,8 +822,8 @@ function HomeworkPage() {
                           onDateChange={(d) => setCalendarDate(d)}
                           initialQuizId={activeMcqPaperId || undefined}
                           onActiveQuizChange={(qId) => setActiveMcqPaperId(qId)}
-                          sharedTeacherName={initialQuery.teacher || undefined}
-                          sharedSchoolName={initialQuery.school || undefined}
+                          sharedTeacherName={resolvedTeacherName || undefined}
+                          sharedSchoolName={resolvedSchoolName || undefined}
                         />
                       ) : (
                         <div className="space-y-4">

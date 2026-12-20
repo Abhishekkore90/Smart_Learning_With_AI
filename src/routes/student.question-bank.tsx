@@ -17,7 +17,7 @@ import { useState, useEffect, useMemo } from "react";
 import { StudentSidebar } from "@/components/student/StudentSidebar";
 import { StudentHeader } from "@/components/student/StudentHeader";
 import { db } from "@/lib/firebase";
-import { collection, query, orderBy, onSnapshot } from "firebase/firestore";
+import { collection, query, where, orderBy, getDocs, limit } from "firebase/firestore";
 
 export const Route = createFileRoute("/student/question-bank")({
   component: StudentQuestionBank,
@@ -55,21 +55,59 @@ function StudentQuestionBank() {
 
   useEffect(() => {
     setMounted(true);
-    const q = query(
-      collection(db, "question_bank"),
-      orderBy("createdAt", "desc"),
-    );
+    let active = true;
+    const cacheKey = `sgk_student_qb_cache_v1_${selectedClass}`;
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.ts && Date.now() - parsed.ts < 5 * 60 * 1000 && Array.isArray(parsed.data)) {
+          setQuestions(parsed.data);
+          return;
+        }
+      }
+    } catch {}
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-      setQuestions(data);
-    });
+    const loadQuestions = async () => {
+      try {
+        let snapshot;
+        try {
+          snapshot = await getDocs(
+            query(
+              collection(db, "question_bank"),
+              where("class", "==", selectedClass),
+              orderBy("createdAt", "desc"),
+              limit(100)
+            )
+          );
+        } catch {
+          snapshot = await getDocs(
+            query(
+              collection(db, "question_bank"),
+              where("class", "==", selectedClass),
+              limit(100)
+            )
+          );
+        }
+        if (!active) return;
+        const data = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setQuestions(data);
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+        } catch {}
+      } catch (err) {
+        console.warn("Student question bank fetch warning:", err);
+      }
+    };
+    loadQuestions();
 
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [selectedClass]);
 
   const handleDownload = (unitName: string, subjectId: string) => {
     const subject = SUBJECTS.find((s) => s.id === subjectId)?.name || "Subject";

@@ -42,6 +42,7 @@ import { db } from "@/lib/firebase";
 import {
   collection,
   query,
+  where,
   orderBy,
   getDocs,
   limit,
@@ -395,10 +396,11 @@ function QuestionPaperPage() {
     }
   }, [user?.uid]);
 
-  // Fetch canonical admin_question_papers once with 5-minute session cache (no live full-collection listener)
+  // Fetch canonical admin_question_papers scoped by selectedClass with 5-minute session cache
   useEffect(() => {
+    if (!selectedClass) return;
     let active = true;
-    const cacheKey = "sgk_cached_admin_qp_v1";
+    const cacheKey = `sgk_cached_admin_qp_v2_${selectedClass}`;
     try {
       const raw = sessionStorage.getItem(cacheKey);
       if (raw) {
@@ -414,14 +416,34 @@ function QuestionPaperPage() {
     }
 
     setLoading(true);
-    const q = query(collection(db, "admin_question_papers"), orderBy("uploadedAt", "desc"), limit(300));
-    getDocs(q)
-      .then((snapshot) => {
+    const loadClassPapers = async () => {
+      try {
+        let snapshot;
+        try {
+          snapshot = await getDocs(
+            query(
+              collection(db, "admin_question_papers"),
+              where("class", "==", selectedClass),
+              orderBy("uploadedAt", "desc"),
+              limit(150)
+            )
+          );
+        } catch {
+          snapshot = await getDocs(
+            query(
+              collection(db, "admin_question_papers"),
+              where("class", "==", selectedClass),
+              limit(150)
+            )
+          );
+        }
         if (!active) return;
-        const items = snapshot.docs.map((docSnap) => ({
+        const items = (snapshot.docs.map((docSnap) => ({
           id: docSnap.id,
           ...docSnap.data(),
-        })) as QuestionPaperItem[];
+        })) as QuestionPaperItem[]).sort((a, b) =>
+          String(b.uploadedAt || "").localeCompare(String(a.uploadedAt || ""))
+        );
         setPaperList(items);
         setLoading(false);
         try {
@@ -429,16 +451,17 @@ function QuestionPaperPage() {
         } catch {
           // ignore storage quota
         }
-      })
-      .catch((error) => {
+      } catch (error) {
         console.error("Error fetching admin question papers:", error);
         if (active) setLoading(false);
-      });
+      }
+    };
+    loadClassPapers();
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [selectedClass]);
 
   // Compute available subjects
   const availableSubjects = useMemo(() => {

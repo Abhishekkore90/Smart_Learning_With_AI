@@ -14,7 +14,10 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { buildMCQShareUrl } from "@/services/mcqHomeworkService";
+import {
+  createOrReuseShortShareLink,
+  getShortSharePreviewUrl,
+} from "@/services/mcqHomeworkService";
 
 export interface MCQShareModalProps {
   isOpen: boolean;
@@ -74,10 +77,19 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
     }
   }, [isOpen, initialTeacherName, initialSchoolName]);
 
-  // Construct shareable URL with teacher and school query params so each sharer's link is independent
+  // Construct short shareable preview URL (zero encoded Marathi text)
   const shareableUrl = useMemo(() => {
-    return buildMCQShareUrl(quiz?.id, teacherName, schoolName);
-  }, [quiz?.id, teacherName, schoolName]);
+    if (typeof window === "undefined" || !quiz?.id) return "";
+    const sp = new URLSearchParams(window.location.search);
+    return getShortSharePreviewUrl({
+      quizId: quiz.id,
+      teacherName,
+      schoolName,
+      medium: sp.get("medium") || "",
+      classNum: sp.get("class") || quiz.classId?.replace(/\D/g, "") || "",
+      date: sp.get("date") || "",
+    });
+  }, [quiz?.id, quiz?.classId, teacherName, schoolName]);
 
   // Save current values to localStorage and notify parent without overwriting the shared Firestore quiz doc
   const saveShareProfile = () => {
@@ -88,11 +100,24 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
     if (onShareCompleted) onShareCompleted(t, s);
   };
 
+  const resolveFinalShortUrl = async () => {
+    const sp = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    return createOrReuseShortShareLink({
+      quizId: quiz.id,
+      teacherName,
+      schoolName,
+      medium: sp?.get("medium") || "",
+      classNum: sp?.get("class") || quiz.classId?.replace(/\D/g, "") || "",
+      date: sp?.get("date") || "",
+    });
+  };
+
   // WhatsApp share message
-  const handleShareWhatsApp = () => {
+  const handleShareWhatsApp = async () => {
     saveShareProfile();
     const t = teacherName.trim();
     const s = schoolName.trim();
+    const finalUrl = await resolveFinalShortUrl();
 
     let text = `🎯 *स्मार्ट लर्निंग दैनिक MCQ स्वाध्याय*\n`;
     if (quiz.subject) text += `📚 *विषय:* ${quiz.subject} (${quiz.classId || "सर्व इयत्ता"})\n`;
@@ -100,7 +125,7 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
     if (t) text += `👨‍🏫 *वर्ग शिक्षक:* ${t}\n`;
     if (s) text += `🏫 *शाळा:* ${s}\n`;
     text += `━━━━━━━━━━━━━━━━━━━━\n`;
-    text += `👉 *खालील लिंकवर क्लिक करून विनामूल्य स्वाध्याय सोडवा व अधिकृत डिजिटल प्रमाणपत्र मिळवा:*\n${shareableUrl}`;
+    text += `👉 *खालील लिंकवर क्लिक करून विनामूल्य स्वाध्याय सोडवा व अधिकृत डिजिटल प्रमाणपत्र मिळवा:*\n${finalUrl}`;
 
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank");
@@ -111,7 +136,8 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
   const handleCopyLink = async () => {
     saveShareProfile();
     try {
-      await navigator.clipboard.writeText(shareableUrl);
+      const finalUrl = await resolveFinalShortUrl();
+      await navigator.clipboard.writeText(finalUrl);
       setCopied(true);
       toast.success("स्वाध्याय लिंक कॉपी झाली! आपण आता कोणालाही पाठवू शकता.");
       setTimeout(() => setCopied(false), 2500);
@@ -123,13 +149,14 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
   // Native Web Share
   const handleNativeShare = async () => {
     saveShareProfile();
+    const finalUrl = await resolveFinalShortUrl();
     if (navigator.share) {
       try {
         await navigator.share({
           title: quiz.title,
           text: `🎯 स्मार्ट लर्निंग MCQ स्वाध्याय: ${quiz.title}${teacherName.trim() ? ` (वर्ग शिक्षक: ${teacherName.trim()})` : ""
             }`,
-          url: shareableUrl,
+          url: finalUrl,
         });
         toast.success("लिंक यशस्वीरीत्या शेअर केली!");
         return;
@@ -137,7 +164,14 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
         if (err.name === "AbortError") return;
       }
     }
-    handleCopyLink();
+    try {
+      await navigator.clipboard.writeText(finalUrl);
+      setCopied(true);
+      toast.success("स्वाध्याय लिंक कॉपी झाली!");
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      toast.error("लिंक कॉपी करता आली नाही.");
+    }
   };
 
   if (!isOpen) return null;

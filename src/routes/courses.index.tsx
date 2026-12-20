@@ -112,16 +112,6 @@ function InteractiveCourseSelection() {
         <StudentHeader />
 
         <main className="pt-16 min-h-screen relative overflow-hidden flex flex-col justify-center">
-          {/* Under Development Tip Banner */}
-          <div className="max-w-5xl mx-auto px-6 pt-6 w-full relative z-20">
-            <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 flex items-center gap-3 shadow-lg backdrop-blur-md">
-              <AlertCircle className="size-5 shrink-0 text-amber-400" />
-              <p className="text-xs sm:text-sm font-bold leading-relaxed text-amber-100">
-                <span className="font-extrabold text-amber-300">टीप -</span> हा विभाग अजून पूर्ण झालेला नाही हा विभाग तुम्हाला लवकरात लवकर उपलब्ध करून देण्यात येईल
-              </p>
-            </div>
-          </div>
-
           <div className="max-w-7xl mx-auto px-6 py-12 md:py-20 relative z-10 min-h-[80vh] flex flex-col justify-center w-full">
             <AnimatePresence mode="wait">
               {!userAction ? (
@@ -207,12 +197,13 @@ function InteractiveCourseSelection() {
                       <div className="absolute -top-20 -left-20 w-60 h-60 bg-amber-500/10 rounded-full blur-[80px] group-hover:bg-amber-500/20 transition-all duration-700" />
                       <div className="absolute -bottom-20 -right-20 w-48 h-48 bg-orange-500/10 rounded-full blur-[60px] group-hover:bg-orange-400/15 transition-all duration-700" />
 
-                      <div className="mb-8 rounded-[2.5rem] overflow-hidden border-2 border-amber-500/15 group-hover:border-amber-400/30 group-hover:scale-[1.02] transition-all duration-500 relative aspect-video bg-slate-900/50 shadow-inner">
-                        <img
-                          src={uploadImg}
-                          alt="Upload"
-                          className="w-full h-full object-cover"
-                        />
+                      <div className="mb-8 rounded-[2.5rem] border-2 border-amber-500/15 group-hover:border-amber-400/30 transition-all duration-500 relative aspect-video bg-gradient-to-br from-amber-500/15 via-slate-900 to-indigo-950 flex flex-col items-center justify-center gap-3 shadow-inner">
+                        <div className="size-16 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center">
+                          <CloudUpload className="size-9 text-amber-400" />
+                        </div>
+                        <span className="text-xs font-black uppercase tracking-widest text-amber-300">
+                          शैक्षणिक अभ्यासक्रम शेअर करा
+                        </span>
                       </div>
 
                       <div className="flex-1 space-y-4 relative z-10">
@@ -429,7 +420,7 @@ function InteractiveCourseSelection() {
                                 },
                                 {
                                   label: "Step 3",
-                                  val: "Publish & Earn",
+                                  val: "Publish & Share",
                                   icon: Star,
                                 },
                               ].map((s, i) => (

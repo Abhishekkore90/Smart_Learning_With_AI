@@ -117,6 +117,10 @@ function LandingPage() {
   const [heroExpandedIndex, setHeroExpandedIndex] = useState<number | null>(null);
   const [gridExpandedIndex, setGridExpandedIndex] = useState<number | null>(null);
 
+  useEffect(() => {
+    document.getElementById("seo-prerender-home")?.remove();
+  }, []);
+
   const landingCards = [
     {
       title: t.c2_title || "Teacher Section",
@@ -146,7 +150,7 @@ function LandingPage() {
     },
     {
       title: "AI Teacher",
-      desc: t.c1_desc || "Access virtual AI mentors, study bots, and real-time coding assistance.",
+      desc: t.c1_desc || "Access virtual AI mentors, study bots, and instant academic guidance.",
       icon: Bot,
       color: "blue",
       softBg: "bg-feature-blue/90",
@@ -543,6 +547,66 @@ function LandingPage() {
           })}
         </motion.div>
       </main>
+
+      {/* Trust & Play Store Download Section */}
+      <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-8 pb-12 space-y-8">
+        <div className="rounded-3xl bg-gradient-to-r from-indigo-900 via-blue-900 to-slate-900 text-white p-6 sm:p-10 shadow-xl border border-indigo-700/40 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="space-y-3 text-center md:text-left">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-black">
+              <span>✓ १,४७०+ शिक्षक जोडलेले • महाराष्ट्रभर विश्वासू</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
+              SGK BRAINOVA अ‍ॅप आता तुमच्या मोबाईलवर!
+            </h2>
+            <p className="text-xs sm:text-sm text-indigo-100 max-w-xl leading-relaxed">
+              दैनिक पाठ टाचण, परिपाठ, घरचा अभ्यास, MCQ स्वाध्याय, वेळापत्रक, CCE निकाल व HPC कार्ड — सर्व शालेय कामकाज एका क्लिकवर.
+            </p>
+          </div>
+          <a
+            href="https://play.google.com/store/apps/details?id=com.spark.sgkbrainova"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 inline-flex items-center gap-3 px-6 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg transition-all active:scale-95"
+          >
+            <span>📲 Play Store वरून डाउनलोड करा</span>
+            <ArrowRight className="size-4" />
+          </a>
+        </div>
+
+        {/* Teacher Testimonials */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            {
+              quote: "दररोजचे पाठ टाचण आणि परिपाठ आता काही मिनिटांत तयार होतात. खूप वेळ वाचतो!",
+              name: "बाळासाहेब केंद्रे",
+              place: "जि. प. शाळा धोंडेवाडी, ता. जि. परभणी",
+            },
+            {
+              quote: "MCQ स्वाध्याय आणि विद्यार्थ्यांचे डिजिटल प्रमाणपत्र पालक व विद्यार्थ्यांना खूप आवडते.",
+              name: "सुनीता पाटील",
+              place: "जि. प. प्राथमिक शाळा, ता. मिरज, जि. सांगली",
+            },
+            {
+              quote: "CCE निकाल व HPC कार्डातील माहिती आपोआप येत असल्याने वर्षाअखेरीचे काम खूप सोपे झाले.",
+              name: "राजेश देशमुख",
+              place: "जि. प. केंद्र शाळा, ता. इंदापूर, जि. पुणे",
+            },
+          ].map((item, idx) => (
+            <div
+              key={idx}
+              className="p-5 rounded-2xl bg-white/95 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3"
+            >
+              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
+                “{item.quote}”
+              </p>
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                <p className="text-xs font-black text-slate-900 dark:text-white">{item.name}</p>
+                <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">{item.place}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Pages sections & Footer */}
       <div className="relative z-10">

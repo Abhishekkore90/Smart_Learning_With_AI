@@ -32,7 +32,7 @@ export default defineConfig({
       enabled: false,
     },
     tsr: {
-      autoCodeSplitting: false,
+      autoCodeSplitting: true,
     },
   },
   vite: {

@@ -89,7 +89,7 @@ function StudentHomeworkPage() {
     }
     setMounted(true);
 
-    // Canonical real-time listener from admin_homework (with fallback)
+    // Class-scoped homework fetch (only reads selected class instead of all 8 classes)
     const unsub = subscribeToHomework(
       (items) => {
         setHomeworkList(items);
@@ -98,11 +98,12 @@ function StudentHomeworkPage() {
       (error) => {
         console.error("Error fetching homework:", error);
         setLoading(false);
-      }
+      },
+      selectedClass
     );
 
     return () => unsub();
-  }, [user, profile, authLoading, navigate]);
+  }, [user, profile, authLoading, navigate, selectedClass]);
 
   // Compute available subjects for selected class & medium
   const availableSubjects = useMemo(() => {

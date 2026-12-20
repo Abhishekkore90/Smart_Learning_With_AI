@@ -119,6 +119,9 @@ if (fs.existsSync(clientPath)) {
         { source: "/api/bunny-stream/(.*)", destination: "https://video.bunnycdn.com/$1" },
         { source: "/api/bunny-storage/(.*)", destination: "/api/bunny-storage?path=$1" },
         { source: "/api/anthropic/(.*)", destination: "https://api.anthropic.com/$1" },
+        { source: "/teacher/(.*)", destination: "/api/og-page?__ogPath=/teacher/$1" },
+        { source: "/student/(.*)", destination: "/api/og-page?__ogPath=/student/$1" },
+        { source: "/mcq", destination: "/api/og-page?__ogPath=/mcq" },
         { source: "/((?!api/).*)", destination: "/index.html" }
       ]
     };

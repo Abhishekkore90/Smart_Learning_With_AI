@@ -155,14 +155,19 @@ export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
     });
   }, [activeQuizId]);
 
-  // Subscribe to all public & custom MCQ quizzes
+  // Subscribe to MCQ quizzes scoped by selectedClass
   useEffect(() => {
-    const unsub = subscribeToMCQHomework((items) => {
-      setQuizzes(items);
-      setLoadingList(false);
-    });
+    setLoadingList(true);
+    const unsub = subscribeToMCQHomework(
+      (items) => {
+        setQuizzes(items);
+        setLoadingList(false);
+      },
+      undefined,
+      selectedClass
+    );
     return () => unsub();
-  }, []);
+  }, [selectedClass]);
 
   // Today's date string YYYY-MM-DD
   const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);

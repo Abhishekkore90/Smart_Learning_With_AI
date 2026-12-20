@@ -83,6 +83,26 @@ export function Footer() {
                 <YouTubeIcon className="size-5 group-hover:scale-110 transition-transform" />
               </a>
               <a
+                href="https://www.facebook.com/sgkbrainova"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="SGK Brainova Facebook"
+                aria-label="SGK Brainova Facebook"
+                className="size-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-[#1877F2] hover:border-[#1877F2] hover:text-white transition-all text-[#1877F2] group shadow-sm text-xs font-black"
+              >
+                f
+              </a>
+              <a
+                href="https://www.instagram.com/sgkbrainova"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="SGK Brainova Instagram"
+                aria-label="SGK Brainova Instagram"
+                className="size-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-pink-600 hover:border-pink-600 hover:text-white transition-all text-pink-400 group shadow-sm text-xs font-black"
+              >
+                IG
+              </a>
+              <a
                 href="https://sgkbrainova.com"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -186,12 +206,6 @@ export function Footer() {
             <Link to="/privacy-policy" className="hover:text-footer-heading transition-colors">
               {t.footer_privacy}
             </Link>
-            <a href="#" className="hover:text-footer-heading transition-colors">
-              {t.footer_terms}
-            </a>
-            <a href="#" className="hover:text-footer-heading transition-colors">
-              {t.footer_cookies}
-            </a>
           </div>
         </div>
       </div>

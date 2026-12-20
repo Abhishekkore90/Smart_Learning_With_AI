@@ -110,7 +110,7 @@ export const DICTIONARY = {
     btnLearn: "Learn More",
     c1_title: "Study",
     c1_desc:
-      "Access virtual AI mentors, study bots, and real-time coding assistance.",
+      "Access virtual AI mentors, study bots, and instant academic guidance.",
     c1_action: "Launch AI Suite",
     c2_title: "Teacher Section",
     c2_desc:
@@ -179,8 +179,8 @@ export const DICTIONARY = {
     contact_enterprise_desc:
       "Interested in deploying SGK Brainova Smart Learning With AI for your school, college, or institution? Let's discuss a custom digital solution.",
     contact_enterprise_btn: "Institutional Sales",
-    contact_gdpr: "GDPR Compliant",
-    contact_support: "Global Support",
+    contact_gdpr: "Secure Data",
+    contact_support: "Teacher Support",
 
     // AI Workspace
     ai_landing_title: "Study Buddy AI",
@@ -655,8 +655,8 @@ export const DICTIONARY = {
     contact_enterprise_desc:
       "तुमच्या शाळा, कॉलेज किंवा शैक्षणिक संस्थेसाठी एसजीके ब्रेनोव्हा स्मार्ट लर्निंग विथ एआय प्लॅटफॉर्म वापरण्यास उत्सुक आहात? सानुकूल डिजिटल समाधानासाठी आजच संपर्क साधा.",
     contact_enterprise_btn: "संस्थात्मक संपर्क",
-    contact_gdpr: "GDPR सुसंगत",
-    contact_support: "जागतिक सहाय्य",
+    contact_gdpr: "सुरक्षित व खात्रीशीर डेटा",
+    contact_support: "शिक्षक सहाय्य",
 
     // AI Workspace
     ai_landing_title: "स्टडी बडी एआय (Study Buddy AI)",
@@ -865,8 +865,8 @@ export const DICTIONARY = {
     contact_enterprise_desc:
       "क्या आप अपने विश्वविद्यालय या कॉर्पोरेट प्रशिक्षण के लिए प्योरपिक्सेल को लाइसेंस देने में रुचि रखते हैं? आइए एक कस्टम वास्तुकला समाधान पर चर्चा करें।",
     contact_enterprise_btn: "संस्थागत बिक्री",
-    contact_gdpr: "GDPR अनुपालन",
-    contact_support: "वैश्विक सहायता",
+    contact_gdpr: "सुरक्षित डेटा",
+    contact_support: "शिक्षक सहायता",
 
     // AI Workspace
     ai_landing_title: "स्टडी बडी एआय (Study Buddy AI)",

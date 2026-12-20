@@ -85,7 +85,7 @@ function UploaderSignupPage() {
                 <User className="size-4 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="John Doe"
+                  placeholder="तुमचे पूर्ण नाव"
                   className="bg-transparent outline-none w-full py-5 text-sm font-bold text-slate-900"
                   value={name}
                   onChange={(e) => setName(e.target.value)}

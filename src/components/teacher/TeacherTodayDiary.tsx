@@ -2,6 +2,62 @@ import React, { useState, useEffect, useRef } from "react";
 import { format, addDays, subDays } from "date-fns";
 import { doc, getDoc, collection, getDocs, writeBatch, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+
+const DIARY_SUBCOL_TTL_MS = 10 * 60 * 1000;
+const memDiarySubcolCache = new Map<string, { docs: Array<{ id: string; data: () => any }>; ts: number }>();
+const inflightDiarySubcol = new Map<string, Promise<Array<{ id: string; data: () => any }>>>();
+
+async function getCachedTeacherDiariesDocs(
+  cls: string,
+  med: string
+): Promise<Array<{ id: string; data: () => any }>> {
+  const key = `${cls}_${med}`;
+  const now = Date.now();
+  const mem = memDiarySubcolCache.get(key);
+  if (mem && now - mem.ts < DIARY_SUBCOL_TTL_MS) {
+    return mem.docs;
+  }
+
+  try {
+    const raw = sessionStorage.getItem(`sgk_td_subcol_${key}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.ts && now - parsed.ts < DIARY_SUBCOL_TTL_MS && Array.isArray(parsed.items)) {
+        const docs = parsed.items.map((item: { id: string; data: any }) => ({
+          id: item.id,
+          data: () => item.data,
+        }));
+        memDiarySubcolCache.set(key, { docs, ts: parsed.ts });
+        return docs;
+      }
+    }
+  } catch {}
+
+  const existingInflight = inflightDiarySubcol.get(key);
+  if (existingInflight) return existingInflight;
+
+  const promise = getDocs(collection(db, "teacher_diaries", cls, med))
+    .then((snap) => {
+      const rawItems = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+      const docs = rawItems.map((item) => ({ id: item.id, data: () => item.data }));
+      memDiarySubcolCache.set(key, { docs, ts: Date.now() });
+      try {
+        sessionStorage.setItem(
+          `sgk_td_subcol_${key}`,
+          JSON.stringify({ ts: Date.now(), items: rawItems })
+        );
+      } catch {}
+      inflightDiarySubcol.delete(key);
+      return docs;
+    })
+    .catch((err) => {
+      inflightDiarySubcol.delete(key);
+      throw err;
+    });
+
+  inflightDiarySubcol.set(key, promise);
+  return promise;
+}
 import { toast } from "sonner";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { tryDownloadServerPdf } from "@/utils/fastPdfHelper";
@@ -460,6 +516,8 @@ interface Props {
   selectedMedium?: string;
   selectedMonth?: string | null;
   selectedWeek?: string | null;
+  selectedDate?: Date | null;
+  onDateChange?: (date: Date) => void;
   onSelectWeek?: (week: string) => void;
   onBack?: () => void;
   isStudent?: boolean;
@@ -481,6 +539,8 @@ export const TeacherTodayDiary: React.FC<Props> = ({
   selectedMedium = "Marathi",
   selectedMonth = null,
   selectedWeek = null,
+  selectedDate = null,
+  onDateChange,
   onSelectWeek,
   onBack,
   isStudent = false,
@@ -489,7 +549,7 @@ export const TeacherTodayDiary: React.FC<Props> = ({
   onBuyAccess,
   price = 199
 }) => {
-  const [activeDate, setActiveDate] = useState<Date | null>(null);
+  const [activeDate, setActiveDate] = useState<Date | null>(() => selectedDate || null);
   const [todayDiary, setTodayDiary] = useState<DailyDiary | null>(null);
   const [specialRemarks, setSpecialRemarks] = useState("");
   const specialRemarksRef = useRef<HTMLDivElement>(null);
@@ -737,15 +797,32 @@ export const TeacherTodayDiary: React.FC<Props> = ({
   };
 
   useEffect(() => {
+    if (activeDate && onDateChange) {
+      onDateChange(activeDate);
+    }
+  }, [activeDate]);
+
+  useEffect(() => {
     if (selectedMonth) {
       const today = new Date();
-      const year = activeDate ? activeDate.getFullYear() : today.getFullYear();
+      const year = (selectedDate || activeDate) ? (selectedDate || activeDate)!.getFullYear() : today.getFullYear();
       const monthIdx = parseInt(selectedMonth, 10) - 1;
       const isCurrentMonth = year === today.getFullYear() && monthIdx === today.getMonth();
       const todayDay = today.getDate();
       const todayWeek = todayDay <= 10 ? "1 to 10" : todayDay <= 20 ? "11 to 20" : "21 to 31";
       const normalizedWeek =
         selectedWeek === "21 to 30" ? "21 to 31" : (selectedWeek || (isCurrentMonth ? todayWeek : "1 to 10"));
+
+      // Preserve explicit selectedDate / activeDate if it already belongs to this month & week
+      const candidate = activeDate || selectedDate;
+      if (candidate && candidate.getFullYear() === year && candidate.getMonth() === monthIdx) {
+        const cDay = candidate.getDate();
+        const cWeek = cDay <= 10 ? "1 to 10" : cDay <= 20 ? "11 to 20" : "21 to 31";
+        if (cWeek === normalizedWeek && !isDayInFuture(candidate)) {
+          if (!activeDate) setActiveDate(candidate);
+          return;
+        }
+      }
 
       let startDay = 1;
       if (isCurrentMonth && normalizedWeek === todayWeek) {
@@ -762,7 +839,7 @@ export const TeacherTodayDiary: React.FC<Props> = ({
         setActiveDate(newDateObj);
       }
     } else if (!activeDate) {
-      setActiveDate(new Date());
+      setActiveDate(selectedDate || new Date());
     }
   }, [selectedClass, selectedMedium, selectedMonth, selectedWeek]);
 
@@ -771,31 +848,14 @@ export const TeacherTodayDiary: React.FC<Props> = ({
       try {
         const foundDates = new Set<string>();
 
-        // Query teacher_diaries collection
-        const colRef = collection(db, "teacher_diaries", selectedClass, selectedMedium);
-        const snap = await getDocs(colRef);
-        snap.docs.forEach((dSnap) => {
+        // Query teacher_diaries collection via shared cache (no duplicate reads or full teaching_diaries scan)
+        const cachedDocs = await getCachedTeacherDiariesDocs(selectedClass, selectedMedium);
+        cachedDocs.forEach((dSnap) => {
           const data = dSnap.data();
           const dStr = data.diaryDate || data.date || dSnap.id;
           if (dStr && dStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
             if (!selectedMonth || dStr.split("-")[1] === selectedMonth) {
               foundDates.add(dStr);
-            }
-          }
-        });
-
-        // Also query teaching_diaries collection
-        const tdColRef = collection(db, "teaching_diaries");
-        const tdSnap = await getDocs(tdColRef);
-        tdSnap.docs.forEach((dSnap) => {
-          const id = dSnap.id;
-          const prefix = `${selectedClass}_${selectedMedium}_`;
-          if (id.startsWith(prefix)) {
-            const dStr = id.replace(prefix, "");
-            if (dStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-              if (!selectedMonth || dStr.split("-")[1] === selectedMonth) {
-                foundDates.add(dStr);
-              }
             }
           }
         });
@@ -822,13 +882,12 @@ export const TeacherTodayDiary: React.FC<Props> = ({
       setLoadingRangeMaster(true);
       try {
         const targetMonthStr = selectedMonth || (activeDate ? format(activeDate, "MM") : "08");
-        const colRef = collection(db, "teacher_diaries", selectedClass, selectedMedium);
-        const snap = await getDocs(colRef);
+        const docs = await getCachedTeacherDiariesDocs(selectedClass, selectedMedium);
 
         const masterDocs: any[] = [];
         const dayEntriesMap = new Map<string, any>();
 
-        snap.docs.forEach((dSnap) => {
+        docs.forEach((dSnap) => {
           const data = dSnap.data();
           const docId = dSnap.id;
           const isMaster = docId.startsWith("file_") ||
@@ -1125,13 +1184,12 @@ export const TeacherTodayDiary: React.FC<Props> = ({
       }
     } catch (e) {}
 
-    // 4. Check teacher_diaries master docs with structuredData for matching date
+    // 4. Check teacher_diaries master docs with structuredData for matching date (via shared cache)
     try {
-      const colRef = collection(db, "teacher_diaries", cls, med);
-      const snap = await getDocs(colRef);
+      const docs = await getCachedTeacherDiariesDocs(cls, med);
       const targetMonthStr = dateIso.split("-")[1];
       const targetCat = getTabCategory(currentTabId);
-      for (const dSnap of snap.docs) {
+      for (const dSnap of docs) {
         const dData = dSnap.data();
         if (!isDocMatchingMonth(dData, targetMonthStr)) continue;
         const dCat = getTabCategory(dData.week || dData.selectedWeek || dData.range || "", dData);
@@ -1268,10 +1326,11 @@ export const TeacherTodayDiary: React.FC<Props> = ({
           }
         }
 
-        // 2. Check primary teaching_diaries collection (user edited single day doc)
+        // 2 & 3. Fetch single-day docs in parallel instead of sequentially
         const docId = `${selectedClass}_${selectedMedium}_${isoDate}`;
         const docRef = doc(db, "teaching_diaries", docId);
-        const docSnap = await getDoc(docRef);
+        const altRef = doc(db, "teacher_diaries", selectedClass, selectedMedium, isoDate);
+        const [docSnap, altSnap] = await Promise.all([getDoc(docRef), getDoc(altRef)]);
 
         if (docSnap.exists()) {
           const data = docSnap.data() as DailyDiary;
@@ -1295,10 +1354,7 @@ export const TeacherTodayDiary: React.FC<Props> = ({
           }
         }
 
-        // 3. Fallback check teacher_diaries collection (teacher_diaries/{selectedClass}/{selectedMedium}/{isoDate})
-        const altRef = doc(db, "teacher_diaries", selectedClass, selectedMedium, isoDate);
-        const altSnap = await getDoc(altRef);
-
+        // 3. Fallback check teacher_diaries collection (already fetched in parallel above)
         if (altSnap.exists()) {
           const altData = altSnap.data();
           const altDate = altData.diaryDate || altData.date || isoDate;
@@ -1352,14 +1408,13 @@ export const TeacherTodayDiary: React.FC<Props> = ({
           }
         }
 
-        // 4. Fallback: Search all uploaded records in teacher_diaries for selectedClass & selectedMedium matching currentTabId
-        const colRef = collection(db, "teacher_diaries", selectedClass, selectedMedium);
-        const snap = await getDocs(colRef);
+        // 4. Fallback: Search cached records in teacher_diaries for selectedClass & selectedMedium
+        const cachedDocs = await getCachedTeacherDiariesDocs(selectedClass, selectedMedium);
         
         let masterDoc: any = null;
         let matchedEntryFromList: any = null;
 
-        snap.docs.forEach((dSnap) => {
+        cachedDocs.forEach((dSnap) => {
           const data = dSnap.data();
           if (!isDocMatchingMonth(data, targetMonthStr)) return;
           const docCategory = getTabCategory(data.week || data.selectedWeek || data.range || "", data);
@@ -1989,10 +2044,10 @@ export const TeacherTodayDiary: React.FC<Props> = ({
                   !hasFullAccess ? "hover:bg-amber-100 cursor-pointer" : "cursor-default"
                 }`}
               >
-                <span className="text-emerald-700 font-black">✓ दैनंदिन पाहणे व एडिट मोफत</span>
+                <span className="text-emerald-700 font-black">✓ दैनंदिन पाठ टाचण पाहणे व पाहून लिहणे अगदी मोफत</span>
                 <span className="text-slate-400">•</span>
                 <span>
-                  PDF डाऊनलोड व १० दिवसांची फाईल: <strong className="text-orange-700">₹{price || 199}</strong> (पूर्ण वर्ष)
+                  पूर्ण वर्षाचे टाचण PDF स्वरूपात download करण्यासाठी <strong className="text-orange-700">{price || 199} रुपये</strong> प्रती वर्ष
                 </span>
               </button>
             )}
@@ -2366,7 +2421,7 @@ export const TeacherTodayDiary: React.FC<Props> = ({
       ) : loading ? (
         <div className="p-12 rounded-3xl bg-white border border-slate-200/80 text-slate-700 shadow-sm flex flex-col items-center justify-center min-h-[300px]">
           <Loader2 className="w-10 h-10 animate-spin text-orange-500 mb-4" />
-          <p className="text-slate-500 font-bold text-sm">निवडलेल्या दिनांकाची टाचण नोंद शोधत आहे... (Fetching Diary Data)</p>
+          <p className="text-slate-500 font-bold text-sm">निवडलेल्या दिनांकाचे टाचण नोंद शोधत आहे... (Fetching Diary Data)</p>
         </div>
       ) : !todayDiary || todayDiary.isHoliday || !(todayDiary.periods && todayDiary.periods.length > 0) ? (
         /* FALLBACK UI: Holiday or Missing Data */

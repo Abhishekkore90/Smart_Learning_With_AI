@@ -3,12 +3,15 @@ import {
   collection,
   doc,
   addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   getDoc,
+  getDocs,
   query,
+  where,
   orderBy,
-  onSnapshot,
+  limit,
   Unsubscribe,
   serverTimestamp,
 } from "firebase/firestore";
@@ -72,6 +75,10 @@ export async function createMCQHomework(
     createdAt: new Date().toISOString(),
     timestamp: serverTimestamp(),
   });
+  invalidateMCQHomeworkCache();
+  Array.from(new Set(Array.from(mcqListeners).map((l) => l.classKey))).forEach((k) =>
+    fetchAndBroadcastMCQ(k)
+  );
   return docRef.id;
 }
 
@@ -87,6 +94,10 @@ export async function updateMCQHomework(
     ...data,
     updatedAt: new Date().toISOString(),
   });
+  invalidateMCQHomeworkCache();
+  Array.from(new Set(Array.from(mcqListeners).map((l) => l.classKey))).forEach((k) =>
+    fetchAndBroadcastMCQ(k)
+  );
 }
 
 /**
@@ -121,6 +132,140 @@ export function buildMCQShareUrl(
   if (t) params.set("teacher", t);
   if (s) params.set("school", s);
   return `${window.location.origin}/mcq?${params.toString()}`;
+}
+
+const SHARE_PROFILES_COLLECTION = "mcq_share_profiles";
+
+export interface ShortMCQSharePayload {
+  quizId: string;
+  teacherName?: string;
+  schoolName?: string;
+  medium?: string;
+  classNum?: string;
+  date?: string;
+}
+
+function computeShortShareCode(payload: ShortMCQSharePayload): string {
+  const raw = [
+    payload.quizId || "",
+    (payload.teacherName || "").trim(),
+    (payload.schoolName || "").trim(),
+    (payload.medium || "").trim(),
+    (payload.classNum || "").trim(),
+    (payload.date || "").trim(),
+  ].join("|");
+
+  // Deterministic 2-part 32-bit FNV-1a hash -> 8-char alphanumeric code
+  let h1 = 2166136261;
+  let h2 = 33554467;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 16777619);
+    h2 ^= ch;
+    h2 = Math.imul(h2, 16777619);
+  }
+  const part1 = (h1 >>> 0).toString(36).slice(0, 4).padStart(4, "0");
+  const part2 = (h2 >>> 0).toString(36).slice(0, 4).padStart(4, "0");
+  return `${part1}${part2}`;
+}
+
+export function getShortSharePreviewUrl(payload: ShortMCQSharePayload): string {
+  if (typeof window === "undefined" || !payload.quizId) return "";
+  const code = computeShortShareCode(payload);
+  const currentPath = window.location.pathname || "";
+  const basePath = currentPath.startsWith("/teacher/homework") ? "/teacher/homework" : "/mcq";
+  return `${window.location.origin}${basePath}?c=${code}`;
+}
+
+/**
+ * Persists a compact share profile in Firestore under a deterministic short code
+ * and returns an ultra-short shareable URL (e.g. /teacher/homework?c=ab12cd34).
+ * Falls back to full query-param URL if Firestore write fails.
+ */
+export async function createOrReuseShortShareLink(
+  payload: ShortMCQSharePayload
+): Promise<string> {
+  if (typeof window === "undefined" || !payload.quizId) return "";
+
+  const currentUrl = new URL(window.location.href);
+  const enriched: ShortMCQSharePayload = {
+    quizId: payload.quizId,
+    teacherName: (payload.teacherName || "").trim(),
+    schoolName: (payload.schoolName || "").trim(),
+    medium: payload.medium || currentUrl.searchParams.get("medium") || "",
+    classNum: payload.classNum || currentUrl.searchParams.get("class") || "",
+    date: payload.date || currentUrl.searchParams.get("date") || "",
+  };
+
+  const code = computeShortShareCode(enriched);
+  const basePath = currentUrl.pathname.startsWith("/teacher/homework")
+    ? "/teacher/homework"
+    : "/mcq";
+  const shortUrl = `${window.location.origin}${basePath}?c=${code}`;
+
+  const createdFlagKey = `sgk_short_share_saved_${code}`;
+  try {
+    if (sessionStorage.getItem(createdFlagKey) === "1") {
+      return shortUrl;
+    }
+  } catch {}
+
+  try {
+    await setDoc(
+      doc(db, SHARE_PROFILES_COLLECTION, code),
+      {
+        code,
+        quizId: enriched.quizId,
+        teacherName: enriched.teacherName,
+        schoolName: enriched.schoolName,
+        medium: enriched.medium,
+        classNum: enriched.classNum,
+        date: enriched.date,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+    try {
+      sessionStorage.setItem(createdFlagKey, "1");
+      sessionStorage.setItem(`sgk_short_share_data_${code}`, JSON.stringify(enriched));
+    } catch {}
+    return shortUrl;
+  } catch (err) {
+    console.warn("Short share link save failed, falling back to full URL:", err);
+    return buildMCQShareUrl(payload.quizId, payload.teacherName, payload.schoolName);
+  }
+}
+
+/**
+ * Resolves a short share code (?c=...) back into quizId, teacherName, schoolName, medium, classNum, date.
+ */
+export async function resolveShortShareCode(
+  code: string
+): Promise<ShortMCQSharePayload | null> {
+  const cleanCode = (code || "").trim();
+  if (!cleanCode) return null;
+
+  const cacheKey = `sgk_short_share_data_${cleanCode}`;
+  try {
+    const raw = sessionStorage.getItem(cacheKey);
+    if (raw) {
+      return JSON.parse(raw) as ShortMCQSharePayload;
+    }
+  } catch {}
+
+  try {
+    const snap = await getDoc(doc(db, SHARE_PROFILES_COLLECTION, cleanCode));
+    if (!snap.exists()) return null;
+    const data = snap.data() as ShortMCQSharePayload;
+    try {
+      sessionStorage.setItem(cacheKey, JSON.stringify(data));
+    } catch {}
+    return data;
+  } catch (err) {
+    console.warn("Failed resolving short share code:", err);
+    return null;
+  }
 }
 
 /**
@@ -180,6 +325,10 @@ export async function deleteMCQHomework(id: string): Promise<void> {
   } catch (err) {
     console.warn("Firestore delete notice (document may have been seed or already removed):", err);
   }
+  invalidateMCQHomeworkCache();
+  Array.from(new Set(Array.from(mcqListeners).map((l) => l.classKey))).forEach((k) =>
+    fetchAndBroadcastMCQ(k)
+  );
 }
 
 /**
@@ -202,45 +351,118 @@ export async function getMCQHomeworkById(id: string): Promise<MCQHomeworkSet | n
   }
 }
 
+const MCQ_CACHE_PREFIX = "sgk_cached_mcq_homework_v2_";
+const MCQ_CACHE_TTL_MS = 5 * 60 * 1000;
+const memMcqCacheByClass = new Map<string, { items: MCQHomeworkSet[]; ts: number }>();
+const mcqListeners = new Set<{
+  classKey: string;
+  callback: (items: MCQHomeworkSet[]) => void;
+  onError?: (error: any) => void;
+}>();
+
+function normalizeMcqClassScope(classFilter?: string): string {
+  const c = (classFilter || "").trim();
+  return c && c !== "all" ? c : "all";
+}
+
+export function invalidateMCQHomeworkCache(): void {
+  memMcqCacheByClass.clear();
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(MCQ_CACHE_PREFIX)) {
+        sessionStorage.removeItem(k);
+      }
+    }
+  } catch {}
+}
+
+async function fetchAndBroadcastMCQ(classFilter?: string): Promise<void> {
+  const classKey = normalizeMcqClassScope(classFilter);
+  try {
+    let snap;
+    if (classKey !== "all") {
+      try {
+        snap = await getDocs(
+          query(
+            collection(db, COLLECTION_NAME),
+            where("classId", "==", classKey),
+            orderBy("createdAt", "desc"),
+            limit(100)
+          )
+        );
+      } catch {
+        snap = await getDocs(
+          query(collection(db, COLLECTION_NAME), where("classId", "==", classKey), limit(100))
+        );
+      }
+    } else {
+      try {
+        snap = await getDocs(
+          query(collection(db, COLLECTION_NAME), orderBy("createdAt", "desc"), limit(150))
+        );
+      } catch {
+        snap = await getDocs(query(collection(db, COLLECTION_NAME), limit(150)));
+      }
+    }
+    const deleted = getDeletedMCQIds();
+    const items = snap.docs
+      .map((docSnap) => normalizeMCQHomework(docSnap.id, docSnap.data()))
+      .filter((item) => !deleted.has(item.id))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    const entry = { items, ts: Date.now() };
+    memMcqCacheByClass.set(classKey, entry);
+    try {
+      sessionStorage.setItem(`${MCQ_CACHE_PREFIX}${classKey}`, JSON.stringify(entry));
+    } catch {}
+    mcqListeners.forEach((l) => {
+      if (l.classKey === classKey) l.callback(items);
+    });
+  } catch (err) {
+    mcqListeners.forEach((l) => {
+      if (l.classKey === classKey) l.onError?.(err);
+    });
+  }
+}
+
 /**
- * Real-time subscription to all MCQ Homework Sets
+ * Cached & class-scoped subscription to MCQ Homework Sets (reduces Firestore reads)
  */
 export function subscribeToMCQHomework(
   callback: (items: MCQHomeworkSet[]) => void,
-  onError?: (error: any) => void
+  onError?: (error: any) => void,
+  classFilter?: string
 ): Unsubscribe {
-  try {
-    const q = query(collection(db, COLLECTION_NAME), orderBy("createdAt", "desc"));
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        const deleted = getDeletedMCQIds();
-        const items = snapshot.docs
-          .map((docSnap) => normalizeMCQHomework(docSnap.id, docSnap.data()))
-          .filter((item) => !deleted.has(item.id));
-        callback(items);
-      },
-      (err) => {
-        console.warn("Ordered MCQ homework query failed, falling back to unordered:", err);
-        const fallbackQ = collection(db, COLLECTION_NAME);
-        return onSnapshot(
-          fallbackQ,
-          (snapshot) => {
-            const deleted = getDeletedMCQIds();
-            const items = snapshot.docs
-              .map((docSnap) => normalizeMCQHomework(docSnap.id, docSnap.data()))
-              .filter((item) => !deleted.has(item.id))
-              .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-            callback(items);
-          },
-          onError
-        );
+  const classKey = normalizeMcqClassScope(classFilter);
+  const listener = { classKey, callback, onError };
+  mcqListeners.add(listener);
+
+  const now = Date.now();
+  let cached = memMcqCacheByClass.get(classKey);
+  if (!cached || now - cached.ts >= MCQ_CACHE_TTL_MS) {
+    try {
+      const raw = sessionStorage.getItem(`${MCQ_CACHE_PREFIX}${classKey}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.ts && now - parsed.ts < MCQ_CACHE_TTL_MS && Array.isArray(parsed.items)) {
+          cached = parsed;
+          memMcqCacheByClass.set(classKey, parsed);
+        }
       }
-    );
-  } catch (err) {
-    if (onError) onError(err);
-    return () => {};
+    } catch {}
   }
+
+  if (cached && now - cached.ts < MCQ_CACHE_TTL_MS) {
+    const deleted = getDeletedMCQIds();
+    callback(cached.items.filter((item) => !deleted.has(item.id)));
+  } else {
+    fetchAndBroadcastMCQ(classKey);
+  }
+
+  return () => {
+    mcqListeners.delete(listener);
+  };
 }
 
 /* =========================================================

@@ -106,6 +106,19 @@ function StudentTeachingRecordPage() {
   }, [mounted, studentClass, selectedMedium]);
 
   const fetchDiaryRecords = async (cls: string, med: string) => {
+    const cacheKey = `sgk_student_diary_cache_v1_${cls}_${med}`;
+    const DIARY_TTL_MS = 10 * 60 * 1000;
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.ts && Date.now() - parsed.ts < DIARY_TTL_MS && Array.isArray(parsed.docs)) {
+          setDiaryRecords(parsed.docs);
+          setLoading(false);
+          return;
+        }
+      }
+    } catch {}
     setLoading(true);
     try {
       const collectionRef = collection(db, "teacher_diaries", cls, med);
@@ -190,6 +203,9 @@ function StudentTeachingRecordPage() {
 
         allDocs.sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
         setDiaryRecords(allDocs);
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), docs: allDocs }));
+        } catch {}
       } else {
         setDiaryRecords([]);
       }
@@ -313,14 +329,6 @@ function StudentTeachingRecordPage() {
             <span className="text-xs font-bold text-slate-500 hidden sm:inline">
               विद्यार्थी टाचणवही अहवाल (Student Teaching Record)
             </span>
-          </div>
-
-          {/* Under Development Tip Banner */}
-          <div className="w-full p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 flex items-center gap-3 shadow-sm">
-            <AlertCircle className="size-5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <p className="text-xs sm:text-sm font-bold leading-relaxed">
-              <span className="font-extrabold text-amber-700 dark:text-amber-300">टीप -</span> हा विभाग अजून पूर्ण झालेला नाही हा विभाग तुम्हाला लवकरात लवकर उपलब्ध करून देण्यात येईल
-            </p>
           </div>
 
           {/* Header */}

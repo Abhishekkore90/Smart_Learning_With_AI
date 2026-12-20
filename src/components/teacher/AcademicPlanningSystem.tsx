@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { auth, db, storage } from "@/lib/firebase";
 import { requirePdfProfileFields } from "@/utils/pdfProfileGuard";
 import { useAuth } from "@/hooks/use-auth";
-import { doc, getDoc, setDoc, onSnapshot, collection, deleteDoc, query, where } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, onSnapshot, collection, deleteDoc, query, where } from "firebase/firestore";
 import { getCachedModulePricing } from "@/utils/firestoreReadCache";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { PDFDocument } from "pdf-lib";
@@ -1729,11 +1729,27 @@ export function AcademicPlanningSystem({
   const [newSubjectName, setNewSubjectName] = useState<string>("");
   const [isSavingSubject, setIsSavingSubject] = useState<boolean>(false);
 
-  // Real-time Firestore sync listener for custom subjects & arranged sequence
+  // Cached fetch for custom subjects & arranged sequence (reduces Firestore reads)
   useEffect(() => {
-    const unsubCustom = onSnapshot(
-      collection(db, "academic_custom_subjects"),
-      (snapshot) => {
+    let active = true;
+    const CUSTOM_SUBJ_TTL_KEY = "sgk_academic_custom_subjects_ttl_v1";
+    const TTL_MS = 15 * 60 * 1000;
+
+    const loadCustomSubjects = async () => {
+      try {
+        const raw = sessionStorage.getItem(CUSTOM_SUBJ_TTL_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.ts && Date.now() - parsed.ts < TTL_MS && parsed.data) {
+            if (active) setCustomSubjectsMap(parsed.data);
+            return;
+          }
+        }
+      } catch {}
+
+      try {
+        const snapshot = await getDocs(collection(db, "academic_custom_subjects"));
+        if (!active) return;
         const cMap: Record<string, any> = {};
         snapshot.docs.forEach((docSnap) => {
           const data = docSnap.data();
@@ -1748,90 +1764,100 @@ export function AcademicPlanningSystem({
             };
           }
         });
+        let finalMap = cMap;
         try {
           const cached = localStorage.getItem("cce_academic_custom_subjects_cache");
           if (cached) {
-            const parsed = JSON.parse(cached);
-            const merged = { ...parsed, ...cMap };
-            setCustomSubjectsMap(merged);
-            return;
+            finalMap = { ...JSON.parse(cached), ...cMap };
           }
-        } catch (e) { }
-        setCustomSubjectsMap(cMap);
-      },
-      (err) => {
-        console.warn("Custom subjects listener notice:", err);
+        } catch {}
+        setCustomSubjectsMap(finalMap);
+        try {
+          sessionStorage.setItem(CUSTOM_SUBJ_TTL_KEY, JSON.stringify({ ts: Date.now(), data: finalMap }));
+        } catch {}
+      } catch (err) {
+        console.warn("Custom subjects fetch notice:", err);
       }
-    );
+    };
 
-    return () => unsubCustom();
+    loadCustomSubjects();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Real-time Firestore sync listener for planning_files
+  // Scoped & sessionStorage-cached fetch for planning_files (filters by classId & medium)
   useEffect(() => {
-    setLoadingFiles(true);
-    const unsub = onSnapshot(
-      collection(db, "academic_plannings"),
-      (snapshot) => {
+    if (!selectedClass) return;
+    let active = true;
+    const scopeKey = `${selectedClass}_${selectedMedium || "all"}`;
+    const CACHE_KEY = `sgk_academic_plannings_ttl_${scopeKey}`;
+    const TTL_MS = 10 * 60 * 1000;
+
+    const loadScopedPlannings = async () => {
+      try {
+        const raw = sessionStorage.getItem(CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.ts && Date.now() - parsed.ts < TTL_MS && parsed.data) {
+            if (active) {
+              setPlanningFiles((prev) => ({ ...prev, ...parsed.data }));
+              setLoadingFiles(false);
+            }
+            return;
+          }
+        }
+      } catch {}
+
+      setLoadingFiles(true);
+      try {
+        const constraints = [where("classId", "==", selectedClass)];
+        if (selectedMedium) {
+          constraints.push(where("medium", "==", selectedMedium));
+        }
+        const snapshot = await getDocs(query(collection(db, "academic_plannings"), ...constraints));
+        if (!active) return;
+
         const filesMap: Record<string, PlanningFileRecord> = {};
         snapshot.docs.forEach((docSnap) => {
           const data = docSnap.data() as PlanningFileRecord;
           const id = data.id || docSnap.id;
           const record = { ...data, id, docId: docSnap.id };
 
-          // Skip ghost or deleted records with no valid fileName
           if (!isValidPlanningRecord(record)) {
             return;
           }
 
           filesMap[id] = record;
-          // Do NOT also store under docSnap.id when it differs from id —
-          // that would create two entries for the same logical record in planningFiles,
-          // causing Object.values(planningFiles) to yield the same record twice and
-          // showing data doubled in the monthly subject grid fallback scan.
-          // The semantic id (normalized record key) is the canonical key.
 
-          // If current modal file was replaced in Firestore, update active modal view
           const currentModal = viewModalFileRef.current;
           if (currentModal && (currentModal.id === docSnap.id || currentModal.id === id) && data.uploadedAt !== currentModal.uploadedAt) {
             setViewModalFile(record);
           }
         });
 
-        setPlanningFiles(filesMap);
-        setLoadingFiles(false);
-
+        setPlanningFiles((prev) => {
+          const merged = { ...prev, ...filesMap };
+          try {
+            localStorage.setItem("cce_academic_plannings_cache", JSON.stringify(merged));
+          } catch {}
+          return merged;
+        });
         try {
-          localStorage.setItem("cce_academic_plannings_cache", JSON.stringify(filesMap));
-        } catch (e) { }
-      },
-      (err) => {
-        console.warn("Planning files realtime listener notice:", err);
-        try {
-          const cached = localStorage.getItem("cce_academic_plannings_cache");
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            // Deduplicate by canonical id — old cache may have double-keyed entries
-            // (docSnap.id AND data.id as separate keys). Only keep one entry per id.
-            const sanitizedMap: Record<string, PlanningFileRecord> = {};
-            const seenIds = new Set<string>();
-            Object.entries(parsed).forEach(([k, v]) => {
-              const rec = v as PlanningFileRecord;
-              if (!isValidPlanningRecord(rec)) return;
-              const recId = rec.id || k;
-              if (seenIds.has(recId)) return; // skip duplicate
-              seenIds.add(recId);
-              sanitizedMap[recId] = { ...rec, id: recId };
-            });
-            setPlanningFiles(sanitizedMap);
-          }
-        } catch (e) { }
-        setLoadingFiles(false);
+          sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: filesMap }));
+        } catch {}
+      } catch (err) {
+        console.warn("Planning files fetch notice:", err);
+      } finally {
+        if (active) setLoadingFiles(false);
       }
-    );
+    };
 
-    return () => unsub();
-  }, []); // Run once on mount — viewModalFile updates go through viewModalFileRef
+    loadScopedPlannings();
+    return () => {
+      active = false;
+    };
+  }, [selectedClass, selectedMedium]); // Run once on mount — viewModalFile updates go through viewModalFileRef
 
   const customKey = `${selectedClass}_${selectedMedium}`;
 

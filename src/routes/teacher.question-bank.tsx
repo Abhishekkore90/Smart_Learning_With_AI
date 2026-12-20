@@ -156,6 +156,18 @@ function QuestionBankPage() {
   useEffect(() => {
     setMounted(true);
     let active = true;
+    const cacheKey = "sgk_teacher_qb_cache_v1";
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.ts && Date.now() - parsed.ts < 5 * 60 * 1000 && Array.isArray(parsed.data)) {
+          setQuestions(parsed.data);
+          return;
+        }
+      }
+    } catch {}
+
     const q = query(
       collection(db, "question_bank"),
       orderBy("createdAt", "desc"),
@@ -170,6 +182,9 @@ function QuestionBankPage() {
           ...doc.data(),
         }));
         setQuestions(data);
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+        } catch {}
       })
       .catch((err) => console.warn("Question bank fetch warning:", err));
 
