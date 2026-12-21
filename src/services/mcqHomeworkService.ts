@@ -173,9 +173,7 @@ function computeShortShareCode(payload: ShortMCQSharePayload): string {
 export function getShortSharePreviewUrl(payload: ShortMCQSharePayload): string {
   if (typeof window === "undefined" || !payload.quizId) return "";
   const code = computeShortShareCode(payload);
-  const currentPath = window.location.pathname || "";
-  const basePath = currentPath.startsWith("/teacher/homework") ? "/teacher/homework" : "/mcq";
-  return `${window.location.origin}${basePath}?c=${code}`;
+  return `${window.location.origin}/mcq?c=${code}`;
 }
 
 /**
@@ -199,10 +197,7 @@ export async function createOrReuseShortShareLink(
   };
 
   const code = computeShortShareCode(enriched);
-  const basePath = currentUrl.pathname.startsWith("/teacher/homework")
-    ? "/teacher/homework"
-    : "/mcq";
-  const shortUrl = `${window.location.origin}${basePath}?c=${code}`;
+  const shortUrl = `${window.location.origin}/mcq?c=${code}`;
 
   const createdFlagKey = `sgk_short_share_saved_${code}`;
   try {
@@ -351,7 +346,7 @@ export async function getMCQHomeworkById(id: string): Promise<MCQHomeworkSet | n
   }
 }
 
-const MCQ_CACHE_PREFIX = "sgk_cached_mcq_homework_v2_";
+const MCQ_CACHE_PREFIX = "sgk_cached_mcq_homework_v3_";
 const MCQ_CACHE_TTL_MS = 5 * 60 * 1000;
 const memMcqCacheByClass = new Map<string, { items: MCQHomeworkSet[]; ts: number }>();
 const mcqListeners = new Set<{
@@ -382,27 +377,16 @@ async function fetchAndBroadcastMCQ(classFilter?: string): Promise<void> {
   try {
     let snap;
     if (classKey !== "all") {
-      try {
-        snap = await getDocs(
-          query(
-            collection(db, COLLECTION_NAME),
-            where("classId", "==", classKey),
-            orderBy("createdAt", "desc"),
-            limit(100)
-          )
-        );
-      } catch {
-        snap = await getDocs(
-          query(collection(db, COLLECTION_NAME), where("classId", "==", classKey), limit(100))
-        );
-      }
+      snap = await getDocs(
+        query(collection(db, COLLECTION_NAME), where("classId", "==", classKey))
+      );
     } else {
       try {
         snap = await getDocs(
-          query(collection(db, COLLECTION_NAME), orderBy("createdAt", "desc"), limit(150))
+          query(collection(db, COLLECTION_NAME), orderBy("createdAt", "desc"), limit(500))
         );
       } catch {
-        snap = await getDocs(query(collection(db, COLLECTION_NAME), limit(150)));
+        snap = await getDocs(query(collection(db, COLLECTION_NAME), limit(500)));
       }
     }
     const deleted = getDeletedMCQIds();

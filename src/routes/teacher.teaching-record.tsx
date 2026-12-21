@@ -40,6 +40,7 @@ import {
   toNumericClassParam,
   syncUrlSearchParams,
   redirectToLoginWithReturn,
+  isSharedLinkMode,
 } from "@/utils/shareLinkHelper";
 
 export const Route = createFileRoute("/teacher/teaching-record")({
@@ -99,6 +100,7 @@ function TeachingRecordPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const { activeJobs } = useDiaryProcessing();
 
+  const isSharedView = useMemo(() => isSharedLinkMode(), []);
   const [activeMainTab, setActiveMainTab] = useState<"diary" | "school_profile">("diary");
 
   const initialDiaryQuery = useMemo(() => {
@@ -948,13 +950,16 @@ function TeachingRecordPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <div className="print:hidden">
-        <TeacherHeader />
-        <TeacherSidebar />
-      </div>
+      {!isSharedView && (
+        <div className="print:hidden">
+          <TeacherHeader />
+          <TeacherSidebar />
+        </div>
+      )}
 
-      <main className="w-full pt-16 min-h-screen print:pl-0 print:pt-0 pb-24">
+      <main className={isSharedView ? "w-full pt-4 min-h-screen print:pl-0 print:pt-0 pb-12" : "w-full pt-16 min-h-screen print:pl-0 print:pt-0 pb-24"}>
         <div className="p-3 sm:p-5 md:p-6 w-full max-w-[98%] xl:max-w-[96%] mx-auto space-y-6 print:p-0 print:max-w-full">
+          {!isSharedView && (
           <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
               <button
                 type="button"
@@ -992,6 +997,7 @@ function TeachingRecordPage() {
                 </button>
               </div>
             </div>
+            )}
 
             <AnimatePresence mode="wait">
               {activeMainTab === "school_profile" ? (
@@ -1353,6 +1359,7 @@ function TeachingRecordPage() {
                             isUnlocked={isCurrentClassUnlocked}
                             onBuyAccess={handleBuyClassAccess}
                             price={currentClassPrice}
+                            isSharedView={isSharedView}
                           />
                         </motion.div>
                       )}

@@ -158,6 +158,7 @@ function RootComponent() {
 
   React.useEffect(() => {
     document.getElementById("seo-prerender")?.remove();
+    document.getElementById("seo-prerender-home")?.remove();
   }, []);
 
   // Global copy, selection, right-click, and shortcut protection

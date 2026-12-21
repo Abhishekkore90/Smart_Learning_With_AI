@@ -79,7 +79,7 @@ import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
 import { ModulePaywall } from "@/components/teacher/ModulePaywall";
 import { ShareLinkBar } from "@/components/common/ShareLinkBar";
-import { syncUrlSearchParams, redirectToLoginWithReturn } from "@/utils/shareLinkHelper";
+import { syncUrlSearchParams, redirectToLoginWithReturn, isSharedLinkMode } from "@/utils/shareLinkHelper";
 import { TeacherStatisticsEditor } from "@/components/teacher/TeacherStatisticsEditor";
 import { MonthlyParipathRegister } from "@/components/teacher/MonthlyParipathRegister";
 import class1SyllabusData from "./class1_syllabus.json";
@@ -1788,6 +1788,7 @@ function AssemblyBookViewer() {
 function DailyAssemblyContent() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isSharedView = React.useMemo(() => isSharedLinkMode(), []);
   const [assemblyMode, setAssemblyMode] = useState<"daily" | "monthly">("daily");
   const [lang, setLang] = useState<"mr" | "en" | "hi">("mr");
 
@@ -2640,6 +2641,8 @@ function DailyAssemblyContent() {
                 </button>
               </div>
 
+              {!isSharedView && (
+              <>
               <div 
                 className="relative flex items-center gap-2.5 bg-white/15 hover:bg-white/25 px-4 py-2.5 rounded-2xl border border-white/30 text-white shadow-md transition-all cursor-pointer group"
                 onClick={(e) => {
@@ -2687,6 +2690,8 @@ function DailyAssemblyContent() {
                 <School className="size-4 text-amber-300" />
                 <span className="hidden sm:inline">शाळेची माहिती</span>
               </button>
+              </>
+              )}
               <button
                 onClick={handleDownloadPdf}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-xs md:text-sm uppercase tracking-wider transition-all shadow-lg shadow-orange-500/25 active:scale-95 border border-orange-400/30 cursor-pointer"

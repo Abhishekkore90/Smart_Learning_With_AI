@@ -9,7 +9,7 @@ import {
 } from "firebase/firestore";
 import type { HomeworkItem } from "@/types/documentEditor";
 
-const HOMEWORK_SESSION_CACHE_PREFIX = "sgk_cached_homework_v2_";
+const HOMEWORK_SESSION_CACHE_PREFIX = "sgk_cached_homework_v3_";
 const cachedHomeworkByClass = new Map<string, { items: HomeworkItem[]; ts: number }>();
 const HOMEWORK_CACHE_TTL_MS = 5 * 60 * 1000;
 const activeListeners = new Set<{
@@ -39,16 +39,18 @@ async function fetchAndBroadcastHomework(classFilter?: string): Promise<Homework
   const classKey = normalizeClassScope(classFilter);
   let adminItems: HomeworkItem[] = [];
   let legacyItems: HomeworkItem[] = [];
+  let adminFetchOk = false;
 
   try {
     const adminQ =
       classKey !== "all"
-        ? query(collection(db, "admin_homework"), where("class", "==", classKey), limit(150))
-        : query(collection(db, "admin_homework"), limit(300));
+        ? query(collection(db, "admin_homework"), where("class", "==", classKey))
+        : query(collection(db, "admin_homework"), limit(1000));
     const adminSnap = await getDocs(adminQ);
     adminItems = adminSnap.docs.map((docSnap) =>
       normalizeHomeworkItem(docSnap.data(), docSnap.id)
     );
+    adminFetchOk = true;
   } catch (err) {
     console.warn("admin_homework fetch warning:", err);
     activeListeners.forEach((l) => {
@@ -59,8 +61,8 @@ async function fetchAndBroadcastHomework(classFilter?: string): Promise<Homework
   try {
     const legacyQ =
       classKey !== "all"
-        ? query(collection(db, "homework"), where("class", "==", classKey), limit(150))
-        : query(collection(db, "homework"), limit(300));
+        ? query(collection(db, "homework"), where("class", "==", classKey))
+        : query(collection(db, "homework"), limit(500));
     const legacySnap = await getDocs(legacyQ);
     legacyItems = legacySnap.docs.map((docSnap) =>
       normalizeHomeworkItem(docSnap.data(), docSnap.id)
@@ -78,11 +80,13 @@ async function fetchAndBroadcastHomework(classFilter?: string): Promise<Homework
     return dateB.localeCompare(dateA);
   });
 
-  const entry = { items: combined, ts: Date.now() };
-  cachedHomeworkByClass.set(classKey, entry);
-  try {
-    sessionStorage.setItem(`${HOMEWORK_SESSION_CACHE_PREFIX}${classKey}`, JSON.stringify(entry));
-  } catch {}
+  if (adminFetchOk || combined.length > 0) {
+    const entry = { items: combined, ts: Date.now() };
+    cachedHomeworkByClass.set(classKey, entry);
+    try {
+      sessionStorage.setItem(`${HOMEWORK_SESSION_CACHE_PREFIX}${classKey}`, JSON.stringify(entry));
+    } catch {}
+  }
   activeListeners.forEach((l) => {
     if (l.classKey === classKey) l.callback(combined);
   });

@@ -56,10 +56,25 @@ export function syncUrlSearchParams(params: Record<string, string | null | undef
   }
 }
 
-/** Returns current full URL for sharing. */
-export function getCurrentShareUrl(): string {
-  if (typeof window === "undefined") return "";
-  return window.location.href;
+/** Returns true when the page was opened via a WhatsApp shared document link (?shared=1 or ?c=...). */
+export function isSharedLinkMode(): boolean {
+  if (typeof window === "undefined") return false;
+  const sp = new URLSearchParams(window.location.search);
+  return sp.get("shared") === "1" || Boolean(sp.get("c"));
+}
+
+/** Builds a shareable URL that includes shared=1 so recipients see only that specific document. */
+export function getCurrentShareUrl(customUrl?: string): string {
+  if (typeof window === "undefined") return customUrl || "";
+  try {
+    const u = new URL(customUrl || window.location.href);
+    if (!u.searchParams.has("c") && u.pathname.startsWith("/teacher/")) {
+      u.searchParams.set("shared", "1");
+    }
+    return u.toString();
+  } catch {
+    return customUrl || window.location.href;
+  }
 }
 
 /** Opens WhatsApp share dialog with the given URL and optional label. */

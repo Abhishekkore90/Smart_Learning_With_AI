@@ -532,6 +532,7 @@ interface Props {
   isUnlocked?: boolean;
   onBuyAccess?: () => void;
   price?: number;
+  isSharedView?: boolean;
 }
 
 export const TeacherTodayDiary: React.FC<Props> = ({ 
@@ -547,7 +548,8 @@ export const TeacherTodayDiary: React.FC<Props> = ({
   schoolProfile: propSchoolProfile,
   isUnlocked = false,
   onBuyAccess,
-  price = 199
+  price = 199,
+  isSharedView = false
 }) => {
   const [activeDate, setActiveDate] = useState<Date | null>(() => selectedDate || null);
   const [todayDiary, setTodayDiary] = useState<DailyDiary | null>(null);
@@ -2093,7 +2095,9 @@ export const TeacherTodayDiary: React.FC<Props> = ({
           </div>
         )}
 
-        {/* 3 Tabs */}
+        {/* 3 Tabs & Date Pills (hidden in shared single-day WhatsApp view) */}
+        {!isSharedView && (
+        <>
         <div className="grid grid-cols-3 gap-2">
           {[
             { id: "1 to 10", mr: "1 ते 10 तारीख" },
@@ -2257,6 +2261,8 @@ export const TeacherTodayDiary: React.FC<Props> = ({
             })}
           </div>
         </div>
+        </>
+        )}
       </div>
 
       {/* All Days Mode vs Daily View */}

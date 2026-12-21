@@ -440,6 +440,7 @@ export const MCQHomeworkCalendar: React.FC<MCQHomeworkCalendarProps> = ({
                 {/* Toolbar Buttons */}
                 <div className="flex items-center gap-2 flex-wrap shrink-0">
                   <button
+                    id="mcq-inline-share-btn"
                     type="button"
                     onClick={() => setSharingQuiz(currentQuiz)}
                     className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-xs"

@@ -76,6 +76,8 @@ export interface MCQHomeworkSectionProps {
   initialDate?: string;
   onDateChange?: (dateStr: string) => void;
   onActiveQuizChange?: (quizId: string | null) => void;
+  onDisplayedQuizChange?: (quiz: MCQHomeworkSet | null) => void;
+  isSharedView?: boolean;
 }
 
 export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
@@ -93,6 +95,8 @@ export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
   initialDate,
   onDateChange,
   onActiveQuizChange,
+  onDisplayedQuizChange,
+  isSharedView = false,
 }) => {
   const { user, profile } = useAuth();
 
@@ -242,6 +246,19 @@ export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
     });
   }, [allQuizzes, selectedClass, selectedMedium, selectedSubject, embedded]);
 
+  useEffect(() => {
+    if (!onDisplayedQuizChange) return;
+    if (activeQuizId && targetQuiz) {
+      onDisplayedQuizChange(targetQuiz);
+      return;
+    }
+    const dateMatched =
+      selectedDate && selectedDate !== "all"
+        ? adminQuizzes.find((q) => (q.date || "") === selectedDate)
+        : undefined;
+    onDisplayedQuizChange(dateMatched || adminQuizzes[0] || null);
+  }, [activeQuizId, targetQuiz, adminQuizzes, selectedDate, onDisplayedQuizChange]);
+
   // Tab 2: Custom / Personal Question Bank (strictly for the creator/teacher only, also filtered class-wise)
   const customQuizzes = useMemo(() => {
     return allQuizzes.filter((q) => {
@@ -321,7 +338,7 @@ export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
             teacherName={sharedTeacherName || targetQuiz.teacherName || targetQuiz.createdBy?.name}
             schoolName={sharedSchoolName || targetQuiz.schoolName}
             onBack={() => setActiveQuizId(null)}
-            showBackBtn={true}
+            showBackBtn={!isSharedView}
           />
         ) : (
           <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 max-w-md mx-auto">

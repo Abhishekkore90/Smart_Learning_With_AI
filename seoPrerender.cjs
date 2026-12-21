@@ -49,7 +49,8 @@ function replaceHeadMeta(baseHtml, { title, description, canonicalUrl, ogType = 
     .map((s) => `<script type="application/ld+json">${JSON.stringify(s)}</script>`)
     .join("\n");
 
-  const headInject = `\n<link rel="canonical" href="${canonicalUrl}" />\n${schemaScripts}\n`;
+  const seoHideForJs = `<script>document.documentElement.classList.add("js");</script><style>.js #seo-prerender,.js #seo-prerender-home{display:none!important;}</style>`;
+  const headInject = `\n<link rel="canonical" href="${canonicalUrl}" />\n${seoHideForJs}\n${schemaScripts}\n`;
   return html.replace(/<\/head>/i, `${headInject}</head>`);
 }
 

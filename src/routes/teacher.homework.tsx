@@ -51,7 +51,8 @@ import { ModulePaywall } from "@/components/teacher/ModulePaywall";
 import { DailyHomeworkCalendar, formatISODate } from "@/components/homework/DailyHomeworkCalendar";
 import { directShareHomeworkPdfToWhatsApp } from "@/utils/homeworkPdfShare";
 import { MCQHomeworkSection } from "@/components/homework/MCQHomeworkSection";
-import { resolveShortShareCode } from "@/services/mcqHomeworkService";
+import { resolveShortShareCode, createOrReuseShortShareLink } from "@/services/mcqHomeworkService";
+import type { MCQHomeworkSet } from "@/types/mcqHomework";
 import { WordQuestionPaperEditor } from "@/components/questionPaper/WordQuestionPaperEditor";
 import { ShareLinkBar } from "@/components/common/ShareLinkBar";
 import {
@@ -59,6 +60,7 @@ import {
   toNumericClassParam,
   syncUrlSearchParams,
   redirectToLoginWithReturn,
+  isSharedLinkMode,
 } from "@/utils/shareLinkHelper";
 import {
   isWordHomework,
@@ -147,6 +149,7 @@ function HomeworkPage() {
     return { medium: med === "marathi" || med === "semi" ? med : "", cls, type, date, paper, teacher, school, shortCode };
   }, []);
 
+  const isSharedView = useMemo(() => isSharedLinkMode(), []);
   const [resolvedTeacherName, setResolvedTeacherName] = useState<string>(initialQuery.teacher);
   const [resolvedSchoolName, setResolvedSchoolName] = useState<string>(initialQuery.school);
 
@@ -171,6 +174,7 @@ function HomeworkPage() {
     () => initialQuery.date || formatISODate(new Date())
   );
   const [activeMcqPaperId, setActiveMcqPaperId] = useState<string | null>(initialQuery.paper || null);
+  const [displayedMcqQuiz, setDisplayedMcqQuiz] = useState<MCQHomeworkSet | null>(null);
 
   // Resolve ?c= short share code into full quiz, teacher, school, class, medium, date
   useEffect(() => {
@@ -405,14 +409,17 @@ function HomeworkPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans">
-      <div className="no-print">
-        <TeacherHeader />
-        <TeacherSidebar />
-      </div>
+      {!isSharedView && (
+        <div className="no-print">
+          <TeacherHeader />
+          <TeacherSidebar />
+        </div>
+      )}
 
-      <main className="pt-20 pb-16 px-3 sm:px-6 max-w-7xl mx-auto space-y-6">
+      <main className={isSharedView ? "pt-6 pb-12 px-3 sm:px-6 max-w-5xl mx-auto space-y-6" : "pt-20 pb-16 px-3 sm:px-6 max-w-7xl mx-auto space-y-6"}>
         <ModulePaywall moduleId="homework" defaultTitle="दैनिक गृहपाठ (Daily Homework)" isPaidTab={false}>
           {/* Back Navigation Bar: Go One Step Back + Back to Main Dashboard */}
+          {!isSharedView && (
           <div className="no-print flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2.5 flex-wrap">
               {step !== "medium" && (
@@ -441,8 +448,10 @@ function HomeworkPage() {
               </Link>
             </div>
           </div>
+          )}
 
           {/* SECTION 1: Clean Header with only Information Fill Option */}
+          {!isSharedView && (
           <div className="no-print bg-gradient-to-r from-teal-800 via-emerald-800 to-indigo-950 rounded-2xl p-3.5 sm:p-5 text-white shadow-lg relative overflow-hidden border border-emerald-600/30">
             <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="space-y-0.5">
@@ -470,6 +479,7 @@ function HomeworkPage() {
               </button>
             </div>
           </div>
+          )}
 
           {/* STEPPING SELECTION WORKFLOW */}
           <div>
@@ -558,6 +568,8 @@ function HomeworkPage() {
                   {step === "list" && (
                     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
                       {/* Context Breadcrumb & Class Switcher */}
+                      {!isSharedView && (
+                      <>
                       <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-3 flex-wrap">
                         <div className="flex items-center gap-2 text-xs sm:text-sm flex-wrap">
                           <span className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold">
@@ -581,7 +593,25 @@ function HomeworkPage() {
 
                         <div className="flex items-center gap-2 flex-wrap">
                           <ShareLinkBar
-                            shareTitle={`📚 घरचा अभ्यास (${currentClassObj?.mr || ""}) — SGK Brainova`}
+                            shareTitle={
+                              mainTab === "mcq"
+                                ? `🎯 स्मार्ट लर्निंग MCQ स्वाध्याय: ${displayedMcqQuiz?.title || currentClassObj?.mr || ""}`
+                                : `📚 घरचा अभ्यास (${currentClassObj?.mr || ""}) — SGK Brainova`
+                            }
+                            hideCopyButton={mainTab === "mcq"}
+                            onWhatsAppClick={
+                              mainTab === "mcq"
+                                ? () => {
+                                    const btn = document.getElementById("mcq-inline-share-btn");
+                                    if (btn) {
+                                      btn.scrollIntoView({ behavior: "smooth", block: "center" });
+                                      btn.click();
+                                    } else {
+                                      toast.info("कृपया खालील 'शेअर करा' बटणावरून स्वाध्याय शेअर करा.");
+                                    }
+                                  }
+                                : undefined
+                            }
                             compact
                           />
                           {/* Small Calendar Button (only for Daily Homework & MCQ) */}
@@ -806,6 +836,8 @@ function HomeworkPage() {
                           </button>
                         </div>
                       </div>
+                      </>
+                      )}
 
                       {/* Content based on Class-wise mainTab */}
                       {mainTab === "mcq" ? (
@@ -822,8 +854,10 @@ function HomeworkPage() {
                           onDateChange={(d) => setCalendarDate(d)}
                           initialQuizId={activeMcqPaperId || undefined}
                           onActiveQuizChange={(qId) => setActiveMcqPaperId(qId)}
+                          onDisplayedQuizChange={(q) => setDisplayedMcqQuiz(q)}
                           sharedTeacherName={resolvedTeacherName || undefined}
                           sharedSchoolName={resolvedSchoolName || undefined}
+                          isSharedView={isSharedView}
                         />
                       ) : (
                         <div className="space-y-4">

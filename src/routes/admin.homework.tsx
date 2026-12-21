@@ -189,7 +189,7 @@ function AdminHomeworkPage() {
   const [isExtracting, setIsExtracting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Real-time listener from canonical admin_homework
+  // Class-scoped listener from canonical admin_homework
   useEffect(() => {
     setLoading(true);
     const unsub = subscribeToHomework(
@@ -200,10 +200,11 @@ function AdminHomeworkPage() {
       (error) => {
         console.error("Error listening to admin homework:", error);
         setLoading(false);
-      }
+      },
+      selectedClass
     );
     return () => unsub();
-  }, []);
+  }, [selectedClass]);
 
   // Compute available subjects for selected class and medium
   const availableSubjects = useMemo(() => {
