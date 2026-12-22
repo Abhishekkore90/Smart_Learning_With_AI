@@ -50,6 +50,7 @@ import {
   fetchUnifiedSchoolProfile,
   saveUnifiedSchoolProfile,
 } from "@/utils/schoolProfileHelper";
+import { getHomeworkHeaderProfile } from "@/utils/homeworkDocHelper";
 
 interface DocumentEditorViewerProps {
   documentId: string;
@@ -328,16 +329,23 @@ export function DocumentEditorViewer({
     else if (title?.includes("संकलित") || title?.includes("summative")) guessedExam = isEngDoc ? "SUMMATIVE EVALUATION TEST 1" : "संकलित मूल्यमापन चाचणी १";
     else if (title?.includes("सत्र")) guessedExam = "द्वितीय सत्र परीक्षा";
 
-    const uni = getUnifiedSchoolProfile();
-    const sName = initialSchool || propSchoolName || getUserSavedQPSchool(userId) || uni?.schoolName || "जिल्हा परिषद शाळा धोंडेवाडी";
+    const uni = documentType === "homework" ? null : getUnifiedSchoolProfile();
+    const hwProf = documentType === "homework" ? getHomeworkHeaderProfile(userId) : null;
+    const sName =
+      initialSchool ||
+      propSchoolName ||
+      hwProf?.schoolName ||
+      getUserSavedQPSchool(userId) ||
+      uni?.schoolName ||
+      "जिल्हा परिषद शाळा धोंडेवाडी";
 
     return {
       schoolName: sName,
-      kendra: propKendra || uni?.kendra || "",
-      taluka: propTaluka || uni?.taluka || "",
-      jilha: propJilha || uni?.jilha || "",
-      teacherName: propTeacherName || uni?.teacherName || "",
-      headmasterName: propHeadmasterName || uni?.headmaster || "",
+      kendra: propKendra || hwProf?.kendra || uni?.kendra || "",
+      taluka: propTaluka || hwProf?.taluka || uni?.taluka || "",
+      jilha: propJilha || hwProf?.district || uni?.jilha || "",
+      teacherName: propTeacherName || hwProf?.teacherName || uni?.teacherName || "",
+      headmasterName: propHeadmasterName || hwProf?.headmasterName || uni?.headmaster || "",
       examTitle: guessedExam,
       className: guessedClass,
       subjectName: guessedSubject,
@@ -482,12 +490,14 @@ export function DocumentEditorViewer({
           } catch (e) { }
         }
 
-        const uni = getUnifiedSchoolProfile();
+        const uni = documentType === "homework" ? null : getUnifiedSchoolProfile();
+        const hwProf = documentType === "homework" ? getHomeworkHeaderProfile(userId) : null;
         if (!restoredHeader && documentType === "question_paper") {
           restoredHeader = computeInitialHeader(propSchoolName || activeSchoolName);
         }
 
-        const effectiveSchoolName = propSchoolName || activeSchoolName || restoredHeader?.schoolName || uni?.schoolName;
+        const effectiveSchoolName =
+          propSchoolName || activeSchoolName || hwProf?.schoolName || restoredHeader?.schoolName || uni?.schoolName;
 
         // Detect and populate headerBoxData across ALL pages of the PDF ONLY for question papers
         if (documentType === "question_paper") {

@@ -77,12 +77,60 @@ export function getCurrentShareUrl(customUrl?: string): string {
   }
 }
 
+/**
+ * Attempts to open the installed WhatsApp app directly via whatsapp:// deep link.
+ * Falls back to https://api.whatsapp.com/send if no app handles the scheme within 1.5s.
+ */
+export function openWhatsAppWithText(text: string): void {
+  if (typeof window === "undefined" || !text) return;
+  const encoded = encodeURIComponent(text);
+  const appUrl = `whatsapp://send?text=${encoded}`;
+  const webUrl = `https://api.whatsapp.com/send?text=${encoded}`;
+
+  let appOpened = false;
+  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const cleanup = () => {
+    window.removeEventListener("blur", onAppSwitch);
+    window.removeEventListener("pagehide", onAppSwitch);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+  };
+
+  const onAppSwitch = () => {
+    appOpened = true;
+    if (fallbackTimer) clearTimeout(fallbackTimer);
+    cleanup();
+  };
+
+  const onVisibilityChange = () => {
+    if (document.hidden) onAppSwitch();
+  };
+
+  window.addEventListener("blur", onAppSwitch);
+  window.addEventListener("pagehide", onAppSwitch);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
+  const link = document.createElement("a");
+  link.href = appUrl;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  fallbackTimer = setTimeout(() => {
+    cleanup();
+    if (!appOpened && !document.hidden && document.hasFocus()) {
+      window.open(webUrl, "_blank", "noopener,noreferrer");
+    }
+  }, 1500);
+}
+
 /** Opens WhatsApp share dialog with the given URL and optional label. */
 export function shareUrlToWhatsApp(url?: string, title?: string): void {
   const targetUrl = url || getCurrentShareUrl();
   if (!targetUrl) return;
   const text = title ? `${title}\n${targetUrl}` : targetUrl;
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  openWhatsAppWithText(text);
 }
 
 /** Copies URL to clipboard with execCommand fallback for restricted in-app browsers. */

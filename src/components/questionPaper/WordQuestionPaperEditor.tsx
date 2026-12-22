@@ -40,7 +40,9 @@ import {
   formatHomeworkFileName,
   addCanvasPagesToPdf,
   getHomeworkPromoLinksHtml,
-  attachHomeworkHeaderLinksToPdf,
+  extractPromoLinkRects,
+  attachPromoLinkRectsToPdf,
+  type PdfPromoLinkRect,
 } from "@/utils/homeworkDocHelper";
 import { getUnifiedSchoolProfile, saveUnifiedSchoolProfile, saveUnifiedSchoolProfileToFirestore } from "@/utils/schoolProfileHelper";
 import { getOptimalCanvasScale, tryGenerateServerPdfBlob, triggerPdfBlobDownload } from "@/utils/fastPdfHelper";
@@ -231,16 +233,28 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
       setTalukaInput(propTaluka || uni.taluka || "");
       setJilhaInput(propJilha || uni.jilha || "");
       setTeacherNameInput(propTeacherName || uni.teacherName || "");
-      setHeadmasterNameInput(propHeadmasterName || uni.headmaster || "");
-
       // 3. Load saved homework header info strictly for this user (Fresh blank dashboard for new users!)
       const hwProf = getHomeworkHeaderProfile(userId);
-      setHwSchoolName(hwProf.schoolName);
-      setHwKendra(hwProf.kendra);
-      setHwTaluka(hwProf.taluka);
-      setHwDistrict(hwProf.district);
-      setHwTeacherName(hwProf.teacherName);
-      setHwHeadmasterName(hwProf.headmasterName);
+      const effectiveHwProf = {
+        schoolName: propSchoolName !== undefined ? propSchoolName : hwProf.schoolName,
+        kendra: propKendra !== undefined ? propKendra : hwProf.kendra,
+        taluka: propTaluka !== undefined ? propTaluka : hwProf.taluka,
+        district: propJilha !== undefined ? propJilha : hwProf.district,
+        teacherName: propTeacherName !== undefined ? propTeacherName : hwProf.teacherName,
+        headmasterName: propHeadmasterName !== undefined ? propHeadmasterName : hwProf.headmasterName,
+      };
+      setHwSchoolName(effectiveHwProf.schoolName);
+      setHwKendra(effectiveHwProf.kendra);
+      setHwTaluka(effectiveHwProf.taluka);
+      setHwDistrict(effectiveHwProf.district);
+      setHwTeacherName(effectiveHwProf.teacherName);
+      setHwHeadmasterName(effectiveHwProf.headmasterName);
+
+      if (documentType === "homework") {
+        setHeadmasterNameInput(effectiveHwProf.headmasterName || "");
+      } else {
+        setHeadmasterNameInput(propHeadmasterName || uni.headmaster || "");
+      }
 
       const today = new Date();
       const dd = String(today.getDate()).padStart(2, "0");
@@ -260,12 +274,12 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
 
       // Auto-inject into container if already rendered
       if (documentType === "homework" && containerRef.current && containerRef.current.innerHTML.trim().length > 50) {
-        applyHomeworkHeaderInfo(false, hwProf, dateInfo.dayOfWeek, dateInfo.dateStr, resolvedClassName);
+        applyHomeworkHeaderInfo(false, effectiveHwProf, dateInfo.dayOfWeek, dateInfo.dateStr, resolvedClassName);
       }
     } catch (e) {
       console.warn("Could not load initial school name:", e);
     }
-  }, [userId, homeworkDate, homeworkClass]);
+  }, [userId, homeworkDate, homeworkClass, propSchoolName, propKendra, propTaluka, propJilha, propTeacherName, propHeadmasterName]);
 
   // 1. Load document
   useEffect(() => {
@@ -1875,14 +1889,14 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
   ) => {
     if (!containerRef.current) return;
 
-    // Resolve profile values from: 1) overrideProfile, 2) fresh from localStorage, 3) React state
+    // Resolve profile values from: 1) explicit overrideProfile, 2) React state, 3) fresh homework profile from localStorage
     const savedProf = overrideProfile || getHomeworkHeaderProfile(userId);
-    const activeSchool = (hwSchoolName || savedProf.schoolName || "").trim();
-    const activeKendra = (hwKendra || savedProf.kendra || "").trim();
-    const activeTaluka = (hwTaluka || savedProf.taluka || "").trim();
-    const activeDistrict = (hwDistrict || savedProf.district || "").trim();
-    const activeTeacher = (hwTeacherName || savedProf.teacherName || "").trim();
-    const activeHeadmaster = (hwHeadmasterName || savedProf.headmasterName || "").trim();
+    const activeSchool = (overrideProfile ? savedProf.schoolName : hwSchoolName || savedProf.schoolName || "").trim();
+    const activeKendra = (overrideProfile ? savedProf.kendra : hwKendra || savedProf.kendra || "").trim();
+    const activeTaluka = (overrideProfile ? savedProf.taluka : hwTaluka || savedProf.taluka || "").trim();
+    const activeDistrict = (overrideProfile ? savedProf.district : hwDistrict || savedProf.district || "").trim();
+    const activeTeacher = (overrideProfile ? savedProf.teacherName : hwTeacherName || savedProf.teacherName || "").trim();
+    const activeHeadmaster = (overrideProfile ? savedProf.headmasterName : hwHeadmasterName || savedProf.headmasterName || "").trim();
 
     // Dynamically format Marathi day and date from current homework date
     const dateInfo = formatHomeworkDateToMarathi(homeworkDate);
@@ -2439,7 +2453,9 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
   // Helper: Renders any page element at 100% desktop A4 fidelity (794px width) in an offscreen container.
   // This guarantees that in Android WebViews and mobile browsers, the downloaded PDF has
   // zero text wrapping divergence, zero overlapping text, and matches desktop web exactly!
-  const renderElementToA4Canvas = async (pageEl: HTMLElement): Promise<{ canvas: HTMLCanvasElement; aspect: number }> => {
+  const renderElementToA4Canvas = async (
+    pageEl: HTMLElement
+  ): Promise<{ canvas: HTMLCanvasElement; aspect: number; promoLinkRects: PdfPromoLinkRect[] }> => {
     // 1. Determine target dimensions
     // Standard A4 width = 595.28 pt, height = 841.89 pt.
     // In CSS screen pixels at 96 DPI: 595.28 * 4/3 = ~794px, 841.89 * 4/3 = ~1123px.
@@ -2541,10 +2557,11 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
       // Wait 2 animation frames for browser to lay out the off-screen clone
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-      // Measure true rendered height of clone
+      // Measure true rendered height of clone & exact promo link button coordinates
       const targetHeightPx = isVml
         ? standardA4HeightPx
         : Math.max(clone.offsetHeight, clone.scrollHeight, captureContainer.scrollHeight, standardA4HeightPx);
+      const promoLinkRects = documentType === "homework" ? extractPromoLinkRects(clone) : [];
 
       // 6. Capture with optimal scale for fast mobile & crisp desktop rendering
       const canvas = await html2canvas(clone, {
@@ -2571,7 +2588,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
         },
       });
 
-      return { canvas, aspect: targetHeightPx / targetWidthPx };
+      return { canvas, aspect: targetHeightPx / targetWidthPx, promoLinkRects };
     } finally {
       if (captureContainer.parentNode) {
         captureContainer.parentNode.removeChild(captureContainer);
@@ -2651,15 +2668,22 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
       }
 
       let pdf: jsPDF | null = null;
+      const pendingPromoLinks: { rects: PdfPromoLinkRect[]; startPage: number }[] = [];
       for (let i = 0; i < pageElements.length; i++) {
         const pageEl = pageElements[i];
-        const { canvas } = await renderElementToA4Canvas(pageEl);
+        const startPage = pdf ? pdf.getNumberOfPages() + 1 : 1;
+        const { canvas, promoLinkRects } = await renderElementToA4Canvas(pageEl);
+        if (promoLinkRects.length > 0) {
+          pendingPromoLinks.push({ rects: promoLinkRects, startPage });
+        }
         pdf = addCanvasPagesToPdf(pdf, canvas, i === 0);
       }
 
       if (pdf) {
         if (documentType === "homework") {
-          attachHomeworkHeaderLinksToPdf(pdf, pageElements[0], 1);
+          for (const entry of pendingPromoLinks) {
+            attachPromoLinkRectsToPdf(pdf, entry.rects, entry.startPage);
+          }
         }
 
         // Support Android WebView native download bridge if present, fallback to standard pdf.save
@@ -2720,15 +2744,22 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
       }
 
       let pdf: jsPDF | null = null;
+      const pendingPromoLinks: { rects: PdfPromoLinkRect[]; startPage: number }[] = [];
       for (let i = 0; i < pageElements.length; i++) {
         const pg = pageElements[i];
-        const { canvas } = await renderElementToA4Canvas(pg);
+        const startPage = pdf ? pdf.getNumberOfPages() + 1 : 1;
+        const { canvas, promoLinkRects } = await renderElementToA4Canvas(pg);
+        if (promoLinkRects.length > 0) {
+          pendingPromoLinks.push({ rects: promoLinkRects, startPage });
+        }
         pdf = addCanvasPagesToPdf(pdf, canvas, i === 0);
       }
 
       if (pdf) {
         if (documentType === "homework") {
-          attachHomeworkHeaderLinksToPdf(pdf, pageElements[0], 1);
+          for (const entry of pendingPromoLinks) {
+            attachPromoLinkRectsToPdf(pdf, entry.rects, entry.startPage);
+          }
         }
 
         const blob = pdf.output("blob");
@@ -3088,6 +3119,18 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
           <div
             id="word-paper-container"
             ref={containerRef}
+            onClick={(e) => {
+              const target = e.target as HTMLElement | null;
+              const promoAnchor = target?.closest?.(".hw-header-promo-links a[data-hw-url], .hw-header-promo-links a[href]") as HTMLAnchorElement | null;
+              if (promoAnchor) {
+                const url = promoAnchor.getAttribute("data-hw-url") || promoAnchor.getAttribute("href");
+                if (url) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  window.open(url, "_blank", "noopener,noreferrer");
+                }
+              }
+            }}
             className={`word-editor-paper bg-white shadow-xl rounded-sm text-slate-900 min-h-0 sm:min-h-[1123px] w-full outline-none transition-all print:shadow-none print:max-w-none print:w-full print:m-0 ${
               mobileFitWidth && documentType !== "homework" ? "mobile-fit-active" : ""
             } ${documentType === "homework" ? "homework-mobile-fit" : ""}`}

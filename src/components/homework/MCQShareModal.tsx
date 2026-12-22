@@ -18,6 +18,7 @@ import {
   createOrReuseShortShareLink,
   getShortSharePreviewUrl,
 } from "@/services/mcqHomeworkService";
+import { openWhatsAppWithText } from "@/utils/shareLinkHelper";
 
 export interface MCQShareModalProps {
   isOpen: boolean;
@@ -127,8 +128,7 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
     text += `━━━━━━━━━━━━━━━━━━━━\n`;
     text += `👉 *खालील लिंकवर क्लिक करून विनामूल्य स्वाध्याय सोडवा व अधिकृत डिजिटल प्रमाणपत्र मिळवा:*\n${finalUrl}`;
 
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, "_blank");
+    openWhatsAppWithText(text);
     toast.success("WhatsApp उघडले जात आहे!");
   };
 

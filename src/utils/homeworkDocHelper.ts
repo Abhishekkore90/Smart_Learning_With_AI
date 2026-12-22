@@ -58,31 +58,15 @@ export const getHomeworkHeaderProfile = (userId?: string): HomeworkHeaderProfile
     return "";
   };
 
-  let schoolName =
+  const schoolName =
     getVal("hw_v2_school") ||
     getVal("user_school_name") ||
     "";
-  let kendra = getVal("hw_v2_kendra");
-  let taluka = getVal("hw_v2_taluka");
-  let district = getVal("hw_v2_district");
-  let teacherName = getVal("hw_v2_teacher");
-  let headmasterName = getVal("hw_v2_headmaster");
-
-  // If blank in hw_v2_*, fall back to sqaaf_teacher_profile
-  if (!schoolName || !teacherName) {
-    try {
-      const sqaaf = localStorage.getItem("sqaaf_teacher_profile");
-      if (sqaaf) {
-        const p = JSON.parse(sqaaf);
-        if (!schoolName && p.schoolName) schoolName = p.schoolName.trim();
-        if (!kendra && p.kendra) kendra = p.kendra.trim();
-        if (!taluka && p.taluka) taluka = p.taluka.trim();
-        if (!district && p.district) district = p.district.trim();
-        if (!teacherName && p.fullName) teacherName = p.fullName.trim();
-        if (!headmasterName && p.headmasterName) headmasterName = p.headmasterName.trim();
-      }
-    } catch {}
-  }
+  const kendra = getVal("hw_v2_kendra");
+  const taluka = getVal("hw_v2_taluka");
+  const district = getVal("hw_v2_district");
+  const teacherName = getVal("hw_v2_teacher");
+  const headmasterName = getVal("hw_v2_headmaster");
 
   return {
     schoolName,
@@ -112,6 +96,9 @@ export const saveHomeworkHeaderProfile = (
       localStorage.setItem(`${prefix}_guest_teacher`, clean);
     } else {
       localStorage.removeItem(`${prefix}_${uKey}`);
+      localStorage.removeItem(prefix);
+      localStorage.removeItem(`${prefix}_guest`);
+      localStorage.removeItem(`${prefix}_guest_teacher`);
     }
   };
 
@@ -299,18 +286,96 @@ export const HOMEWORK_APP_URL =
  */
 export const getHomeworkPromoLinksHtml = (): string => {
   return `
-    <div class="hw-header-promo-links" data-hw-promo-links="true" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px 0; width: 100%; flex-basis: 100%; clear: both; box-sizing: border-box;">
-      <a href="${HOMEWORK_WHATSAPP_LINK}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WHATSAPP_LINK}" style="display: flex; align-items: center; justify-content: center; background-color: #25D366; border: 1px solid #16a34a; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all;">
+    <div class="hw-header-promo-links" contenteditable="false" data-hw-promo-links="true" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px 0; width: 100%; flex-basis: 100%; clear: both; box-sizing: border-box; user-select: none;">
+      <a href="${HOMEWORK_WHATSAPP_LINK}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WHATSAPP_LINK}" style="display: flex; align-items: center; justify-content: center; background-color: #25D366; border: 1px solid #16a34a; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
         WhatsApp Group: Click to Join
       </a>
-      <a href="${HOMEWORK_WEBSITE_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WEBSITE_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #1e3a8a; border: 1px solid #1d4ed8; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all;">
+      <a href="${HOMEWORK_WEBSITE_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WEBSITE_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #1e3a8a; border: 1px solid #1d4ed8; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
         Website: ${HOMEWORK_WEBSITE_LABEL}
       </a>
-      <a href="${HOMEWORK_APP_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_APP_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #ea580c; border: 1px solid #c2410c; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all;">
+      <a href="${HOMEWORK_APP_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_APP_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #ea580c; border: 1px solid #c2410c; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
         Download App: Click Here
       </a>
     </div>
   `;
+};
+
+export interface PdfPromoLinkRect {
+  url: string;
+  xRatio: number;
+  yRatio: number;
+  wRatio: number;
+  hRatio: number;
+}
+
+/**
+ * Extracts normalized bounding boxes (relative to sourceElement width) for the 3 promo link buttons.
+ */
+export const extractPromoLinkRects = (sourceElement: HTMLElement | null): PdfPromoLinkRect[] => {
+  if (!sourceElement) return [];
+  const linkEls = Array.from(
+    sourceElement.querySelectorAll<HTMLElement>(".hw-header-promo-links [data-hw-url], .hw-header-promo-links a[href]")
+  );
+  if (linkEls.length === 0) return [];
+
+  const containerRect = sourceElement.getBoundingClientRect();
+  if (!containerRect.width || !containerRect.height) return [];
+
+  const seen = new Set<HTMLElement>();
+  const rects: PdfPromoLinkRect[] = [];
+  for (const el of linkEls) {
+    if (seen.has(el)) continue;
+    seen.add(el);
+    const url = el.getAttribute("data-hw-url") || el.getAttribute("href");
+    if (!url) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    rects.push({
+      url,
+      xRatio: (r.left - containerRect.left) / containerRect.width,
+      yRatio: (r.top - containerRect.top) / containerRect.width,
+      wRatio: r.width / containerRect.width,
+      hRatio: r.height / containerRect.width,
+    });
+  }
+  return rects;
+};
+
+/**
+ * Attaches clickable PDF URI link annotations using pre-measured ratios from the exact rendered clone.
+ */
+export const attachPromoLinkRectsToPdf = (
+  pdf: jsPDF | null,
+  linkRects: PdfPromoLinkRect[],
+  startPage: number = 1
+): jsPDF | null => {
+  if (!pdf || !linkRects || linkRects.length === 0) return pdf;
+  try {
+    const totalPages = pdf.getNumberOfPages();
+    const originalPage = pdf.getCurrentPageInfo()?.pageNumber || 1;
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = pdf.internal.pageSize.getHeight();
+
+    for (const item of linkRects) {
+      const xPt = item.xRatio * pdfWidth;
+      const absYPt = item.yRatio * pdfWidth;
+      const wPt = item.wRatio * pdfWidth;
+      const hPt = item.hRatio * pdfWidth;
+      if (wPt <= 0 || hPt <= 0) continue;
+
+      const pageOffset = pdfHeight > 0 ? Math.floor(absYPt / pdfHeight) : 0;
+      const targetPage = Math.min(Math.max(1, startPage + pageOffset), totalPages);
+      const yOnPagePt = pdfHeight > 0 ? absYPt - pageOffset * pdfHeight : absYPt;
+
+      pdf.setPage(targetPage);
+      pdf.link(xPt, yOnPagePt, wPt, hPt, { url: item.url });
+    }
+
+    pdf.setPage(originalPage);
+  } catch (err) {
+    console.error("Error attaching promo link rects to PDF:", err);
+  }
+  return pdf;
 };
 
 /**
@@ -324,36 +389,8 @@ export const attachHomeworkHeaderLinksToPdf = (
 ): jsPDF | null => {
   if (!pdf || !sourceElement) return pdf;
   try {
-    const linkEls = Array.from(
-      sourceElement.querySelectorAll<HTMLElement>(".hw-header-promo-links [data-hw-url]")
-    );
-    if (linkEls.length === 0) return pdf;
-
-    const containerRect = sourceElement.getBoundingClientRect();
-    if (!containerRect.width || !containerRect.height) return pdf;
-
-    const totalPages = pdf.getNumberOfPages();
-    const targetPage = Math.min(Math.max(1, pageNumber), totalPages);
-    const originalPage = pdf.getCurrentPageInfo()?.pageNumber || 1;
-    pdf.setPage(targetPage);
-
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const scale = pdfWidth / containerRect.width;
-
-    for (const el of linkEls) {
-      const url = el.getAttribute("data-hw-url");
-      if (!url) continue;
-      const r = el.getBoundingClientRect();
-      const xPt = (r.left - containerRect.left) * scale;
-      const yPt = (r.top - containerRect.top) * scale;
-      const wPt = r.width * scale;
-      const hPt = r.height * scale;
-      if (wPt > 0 && hPt > 0) {
-        pdf.link(xPt, yPt, wPt, hPt, { url });
-      }
-    }
-
-    pdf.setPage(originalPage);
+    const rects = extractPromoLinkRects(sourceElement);
+    return attachPromoLinkRectsToPdf(pdf, rects, pageNumber);
   } catch (err) {
     console.error("Error attaching header promo links to PDF:", err);
   }

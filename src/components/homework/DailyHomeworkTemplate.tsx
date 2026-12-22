@@ -31,7 +31,9 @@ import {
   getHomeworkHeaderProfile,
   formatHomeworkFileName,
   addCanvasPagesToPdf,
-  attachHomeworkHeaderLinksToPdf,
+  extractPromoLinkRects,
+  attachPromoLinkRectsToPdf,
+  type PdfPromoLinkRect,
   formatHomeworkDateToMarathi,
   HOMEWORK_WHATSAPP_LINK,
   HOMEWORK_WEBSITE_URL,
@@ -181,8 +183,9 @@ export function DailyHomeworkTemplate({
         })
       );
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const promoLinkRects = extractPromoLinkRects(clone);
 
-      return await html2canvas(clone, {
+      const canvas = await html2canvas(clone, {
         scale: 2,
         useCORS: true,
         allowTaint: true,
@@ -195,6 +198,7 @@ export function DailyHomeworkTemplate({
         x: 0,
         y: 0,
       });
+      return { canvas, promoLinkRects };
     } finally {
       if (captureContainer.parentNode) {
         captureContainer.parentNode.removeChild(captureContainer);
@@ -214,10 +218,10 @@ export function DailyHomeworkTemplate({
     try {
       setIsExporting(true);
       toast.info("वर्कशीट PDF तयार होत आहे...");
-      const canvas = await renderWorksheetToCanvas(worksheetRef.current);
+      const { canvas, promoLinkRects } = await renderWorksheetToCanvas(worksheetRef.current);
 
       const pdf = addCanvasPagesToPdf(null, canvas, true);
-      attachHomeworkHeaderLinksToPdf(pdf, worksheetRef.current, 1);
+      attachPromoLinkRectsToPdf(pdf, promoLinkRects, 1);
       pdf.save(formatHomeworkFileName(homework.class, homework.homeworkDate, homework.homeworkCategory));
       toast.success("गृहपाठ PDF यशस्वीरित्या डाउनलोड झाली!");
     } catch (err: any) {
@@ -240,10 +244,10 @@ export function DailyHomeworkTemplate({
     try {
       setIsSharingWhatsApp(true);
       toast.info("WhatsApp साठी PDF तयार होत आहे...");
-      const canvas = await renderWorksheetToCanvas(worksheetRef.current);
+      const { canvas, promoLinkRects } = await renderWorksheetToCanvas(worksheetRef.current);
 
       const pdf = addCanvasPagesToPdf(null, canvas, true);
-      attachHomeworkHeaderLinksToPdf(pdf, worksheetRef.current, 1);
+      attachPromoLinkRectsToPdf(pdf, promoLinkRects, 1);
 
       const fileName = formatHomeworkFileName(homework.class, homework.homeworkDate, homework.homeworkCategory);
       const pdfBlob = pdf.output("blob");

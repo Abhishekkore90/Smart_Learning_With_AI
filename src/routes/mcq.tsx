@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Loader2 } from "lucide-react";
 import { MCQHomeworkSection } from "@/components/homework/MCQHomeworkSection";
 import { clearLocalQuizData, resolveShortShareCode } from "@/services/mcqHomeworkService";
 import logoImg from "@/assets/logo.jpeg";
@@ -27,16 +27,35 @@ function MCQPublicPage() {
   const [resolvedId, setResolvedId] = useState<string | undefined>(id);
   const [resolvedTeacher, setResolvedTeacher] = useState<string | undefined>(teacher);
   const [resolvedSchool, setResolvedSchool] = useState<string | undefined>(school);
+  const [resolvingCode, setResolvingCode] = useState<boolean>(Boolean(c && !id));
+  const [codeNotFound, setCodeNotFound] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!c) return;
+    if (!c) {
+      setResolvingCode(false);
+      setCodeNotFound(false);
+      return;
+    }
     let active = true;
-    resolveShortShareCode(c).then((data) => {
-      if (!active || !data) return;
-      if (data.quizId) setResolvedId(data.quizId);
-      if (data.teacherName) setResolvedTeacher(data.teacherName);
-      if (data.schoolName) setResolvedSchool(data.schoolName);
-    });
+    setResolvingCode(true);
+    setCodeNotFound(false);
+    resolveShortShareCode(c)
+      .then((data) => {
+        if (!active) return;
+        if (data?.quizId) {
+          setResolvedId(data.quizId);
+          if (data.teacherName) setResolvedTeacher(data.teacherName);
+          if (data.schoolName) setResolvedSchool(data.schoolName);
+        } else {
+          setCodeNotFound(true);
+        }
+        setResolvingCode(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setCodeNotFound(true);
+        setResolvingCode(false);
+      });
     return () => {
       active = false;
     };
@@ -96,13 +115,34 @@ function MCQPublicPage() {
 
       {/* Main Content */}
       <main className="flex-1 py-4 sm:py-8 px-2 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-        <MCQHomeworkSection
-          initialQuizId={resolvedId}
-          defaultRole="user"
-          userName="विद्यार्थी"
-          sharedTeacherName={resolvedTeacher}
-          sharedSchoolName={resolvedSchool}
-        />
+        {resolvingCode ? (
+          <div className="flex flex-col items-center justify-center py-24 space-y-4 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <Loader2 className="w-10 h-10 animate-spin text-indigo-600" />
+            <p className="text-slate-600 dark:text-slate-400 font-semibold text-sm sm:text-base">
+              MCQ स्वाध्याय लोड होत आहे...
+            </p>
+          </div>
+        ) : codeNotFound ? (
+          <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 max-w-md mx-auto">
+            <div className="w-14 h-14 rounded-2xl bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center mx-auto mb-4 font-bold text-2xl">
+              ✕
+            </div>
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+              स्वाध्याय सापडला नाही
+            </h3>
+            <p className="text-sm text-slate-500 mt-2">
+              ही लिंक चुकीची आहे किंवा स्वाध्याय काढून टाकला गेला असावा.
+            </p>
+          </div>
+        ) : (
+          <MCQHomeworkSection
+            initialQuizId={resolvedId}
+            defaultRole="user"
+            userName="विद्यार्थी"
+            sharedTeacherName={resolvedTeacher}
+            sharedSchoolName={resolvedSchool}
+          />
+        )}
       </main>
 
       {/* Minimal Public Footer */}

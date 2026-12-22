@@ -917,6 +917,12 @@ function HomeworkPage() {
                                   userId={user?.uid || "guest"}
                                   userRole={profile?.role || "teacher"}
                                   userName={profile?.fullName || "शिक्षक"}
+                                  schoolName={hwProfile.schoolName}
+                                  teacherName={hwProfile.teacherName}
+                                  headmasterName={hwProfile.headmasterName}
+                                  kendra={hwProfile.kendra}
+                                  taluka={hwProfile.taluka}
+                                  jilha={hwProfile.district}
                                   canEdit={true}
                                   metadataBadge={
                                     <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
@@ -934,6 +940,12 @@ function HomeworkPage() {
                                   userId={user?.uid || "guest_teacher"}
                                   userRole={profile?.role || "teacher"}
                                   userName={profile?.fullName || "शिक्षक"}
+                                  schoolName={hwProfile.schoolName}
+                                  teacherName={hwProfile.teacherName}
+                                  headmasterName={hwProfile.headmasterName}
+                                  kendra={hwProfile.kendra}
+                                  taluka={hwProfile.taluka}
+                                  jilha={hwProfile.district}
                                   canEdit={true}
                                 />
                               )}
