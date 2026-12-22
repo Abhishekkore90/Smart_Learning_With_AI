@@ -39,6 +39,7 @@ import {
   HOMEWORK_WEBSITE_URL,
   HOMEWORK_WEBSITE_LABEL,
   HOMEWORK_APP_URL,
+  HOMEWORK_YOUTUBE_URL,
 } from "@/utils/homeworkDocHelper";
 import { useAuth } from "@/hooks/use-auth";
 import { useNavigate } from "@tanstack/react-router";
@@ -528,14 +529,14 @@ export function DailyHomeworkTemplate({
               </div>
             </div>
 
-            {/* Clickable WhatsApp, Website & App Links right below school info & student name */}
-            <div className="hw-header-promo-links mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] font-bold">
+            {/* Clickable WhatsApp, Website, App & YouTube Links right below school info & student name */}
+            <div className="hw-header-promo-links mt-2.5 grid grid-cols-1 sm:grid-cols-4 gap-2 text-[10px] font-bold">
               <a
                 href={HOMEWORK_WHATSAPP_LINK}
                 target="_blank"
                 rel="noopener noreferrer"
                 data-hw-url={HOMEWORK_WHATSAPP_LINK}
-                className="flex items-center justify-center py-1.5 px-2 bg-[#25D366] hover:bg-[#20bd5a] text-white border border-[#16a34a] rounded-md text-center font-bold no-underline"
+                className="flex items-center justify-center py-1.5 px-2 bg-[#25D366] hover:bg-[#20bd5a] text-white border border-[#16a34a] rounded-md text-center font-bold no-underline cursor-pointer"
               >
                 <span>WhatsApp Group: Click to Join</span>
               </a>
@@ -544,7 +545,7 @@ export function DailyHomeworkTemplate({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-hw-url={HOMEWORK_WEBSITE_URL}
-                className="flex items-center justify-center py-1.5 px-2 bg-[#1e3a8a] hover:bg-[#1e40af] text-white border border-[#1d4ed8] rounded-md text-center font-bold no-underline"
+                className="flex items-center justify-center py-1.5 px-2 bg-[#1e3a8a] hover:bg-[#1e40af] text-white border border-[#1d4ed8] rounded-md text-center font-bold no-underline cursor-pointer"
               >
                 <span>Website: {HOMEWORK_WEBSITE_LABEL}</span>
               </a>
@@ -553,9 +554,18 @@ export function DailyHomeworkTemplate({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-hw-url={HOMEWORK_APP_URL}
-                className="flex items-center justify-center py-1.5 px-2 bg-[#ea580c] hover:bg-[#c2410c] text-white border border-[#c2410c] rounded-md text-center font-bold no-underline"
+                className="flex items-center justify-center py-1.5 px-2 bg-[#ea580c] hover:bg-[#c2410c] text-white border border-[#c2410c] rounded-md text-center font-bold no-underline cursor-pointer"
               >
                 <span>Download App: Click Here</span>
+              </a>
+              <a
+                href={HOMEWORK_YOUTUBE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-hw-url={HOMEWORK_YOUTUBE_URL}
+                className="flex items-center justify-center py-1.5 px-2 bg-[#dc2626] hover:bg-[#b91c1c] text-white border border-[#b91c1c] rounded-md text-center font-bold no-underline cursor-pointer"
+              >
+                <span>YouTube: Click Here</span>
               </a>
             </div>
           </div>

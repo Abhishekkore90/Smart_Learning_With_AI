@@ -279,22 +279,27 @@ export const HOMEWORK_WEBSITE_URL = "https://sgkbrainova.com";
 export const HOMEWORK_WEBSITE_LABEL = "sgkbrainova.com";
 export const HOMEWORK_APP_URL =
   "https://play.google.com/store/apps/details?id=com.spark.sgkbrainova";
+export const HOMEWORK_YOUTUBE_URL =
+  "https://www.youtube.com/channel/UC8QDoFveCO-w1NVqyOboh-A";
 
 /**
- * Returns HTML for the 3 clickable promo link buttons (WhatsApp Group, Website, Download App)
+ * Returns HTML for the 4 clickable promo link buttons (WhatsApp Group, Website, Download App, YouTube)
  * to be placed right below the school information & student name on Page 1 of Homework PDFs.
  */
 export const getHomeworkPromoLinksHtml = (): string => {
   return `
-    <div class="hw-header-promo-links" contenteditable="false" data-hw-promo-links="true" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px 0; width: 100%; flex-basis: 100%; clear: both; box-sizing: border-box; user-select: none;">
-      <a href="${HOMEWORK_WHATSAPP_LINK}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WHATSAPP_LINK}" style="display: flex; align-items: center; justify-content: center; background-color: #25D366; border: 1px solid #16a34a; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
+    <div class="hw-header-promo-links" contenteditable="false" data-hw-promo-links="true" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 6px 0 10px 0; width: 100%; flex-basis: 100%; clear: both; box-sizing: border-box; user-select: none;">
+      <a href="${HOMEWORK_WHATSAPP_LINK}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WHATSAPP_LINK}" style="display: flex; align-items: center; justify-content: center; background-color: #25D366; border: 1px solid #16a34a; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 8.5px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
         WhatsApp Group: Click to Join
       </a>
-      <a href="${HOMEWORK_WEBSITE_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WEBSITE_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #1e3a8a; border: 1px solid #1d4ed8; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
+      <a href="${HOMEWORK_WEBSITE_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_WEBSITE_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #1e3a8a; border: 1px solid #1d4ed8; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 8.5px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
         Website: ${HOMEWORK_WEBSITE_LABEL}
       </a>
-      <a href="${HOMEWORK_APP_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_APP_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #ea580c; border: 1px solid #c2410c; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 9px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
+      <a href="${HOMEWORK_APP_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_APP_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #ea580c; border: 1px solid #c2410c; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 8.5px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
         Download App: Click Here
+      </a>
+      <a href="${HOMEWORK_YOUTUBE_URL}" target="_blank" rel="noopener noreferrer" data-hw-url="${HOMEWORK_YOUTUBE_URL}" style="display: flex; align-items: center; justify-content: center; background-color: #dc2626; border: 1px solid #b91c1c; color: #ffffff; font-family: Helvetica, Arial, sans-serif; font-size: 8.5px; font-weight: 700; text-decoration: none; padding: 6px 4px; border-radius: 5px; text-align: center; line-height: 1.25; white-space: normal; word-break: keep-all; cursor: pointer;">
+        YouTube: Click Here
       </a>
     </div>
   `;
@@ -416,11 +421,11 @@ export const addHomeworkFooterLinksToPdf = (pdf: jsPDF | null): jsPDF | null => 
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
 
-    const margin = 28;
-    const gap = 10;
+    const margin = 24;
+    const gap = 8;
     const btnHeight = 22;
     const footerY = pageHeight - btnHeight - 12; // 12 pt padding from bottom edge
-    const btnWidth = (pageWidth - margin * 2 - gap * 2) / 3;
+    const btnWidth = (pageWidth - margin * 2 - gap * 3) / 4;
 
     // Draw clean solid white background strip behind the footer bar to avoid any overlapping
     pdf.setFillColor(255, 255, 255);
@@ -473,7 +478,7 @@ export const addHomeworkFooterLinksToPdf = (pdf: jsPDF | null): jsPDF | null => 
       url: HOMEWORK_WEBSITE_URL,
     });
 
-    // 3. App Download Button (Right)
+    // 3. App Download Button
     const appX = margin + (btnWidth + gap) * 2;
     const appY = footerY;
     pdf.setFillColor(234, 88, 12); // #ea580c (Orange)
@@ -484,7 +489,7 @@ export const addHomeworkFooterLinksToPdf = (pdf: jsPDF | null): jsPDF | null => 
     // App text
     pdf.setTextColor(255, 255, 255);
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8.5);
+    pdf.setFontSize(7.5);
     pdf.text("Download App: Click Here", appX + btnWidth / 2, appY + 14.2, {
       align: "center",
     });
@@ -492,6 +497,25 @@ export const addHomeworkFooterLinksToPdf = (pdf: jsPDF | null): jsPDF | null => 
     // Interactive link annotation for App
     pdf.link(appX, appY, btnWidth, btnHeight, {
       url: HOMEWORK_APP_URL,
+    });
+
+    // 4. YouTube Button (Right)
+    const ytX = margin + (btnWidth + gap) * 3;
+    const ytY = footerY;
+    pdf.setFillColor(220, 38, 38); // #dc2626 (YouTube Red)
+    pdf.setDrawColor(185, 28, 28); // #b91c1c border
+    pdf.setLineWidth(0.6);
+    pdf.roundedRect(ytX, ytY, btnWidth, btnHeight, 4, 4, "FD");
+
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(7.5);
+    pdf.text("YouTube: Click Here", ytX + btnWidth / 2, ytY + 14.2, {
+      align: "center",
+    });
+
+    pdf.link(ytX, ytY, btnWidth, btnHeight, {
+      url: HOMEWORK_YOUTUBE_URL,
     });
 
     // Restore originally active page

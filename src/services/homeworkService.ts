@@ -93,9 +93,17 @@ async function fetchAndBroadcastHomework(classFilter?: string): Promise<Homework
   return combined;
 }
 
-export async function refreshHomework(): Promise<HomeworkItem[]> {
+export async function refreshHomework(classFilter?: string): Promise<HomeworkItem[]> {
   invalidateHomeworkCache();
-  return fetchAndBroadcastHomework();
+  if (classFilter) {
+    return fetchAndBroadcastHomework(classFilter);
+  }
+  const activeKeys = Array.from(new Set(Array.from(activeListeners).map((l) => l.classKey)));
+  if (activeKeys.length === 0) {
+    return fetchAndBroadcastHomework();
+  }
+  const results = await Promise.all(activeKeys.map((k) => fetchAndBroadcastHomework(k)));
+  return results.flat();
 }
 
 /**

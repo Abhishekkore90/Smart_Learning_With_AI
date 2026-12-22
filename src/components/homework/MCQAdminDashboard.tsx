@@ -822,12 +822,26 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
                               {q.options.map((opt, oIdx) => {
                                 const isCorrect = oIdx === q.correctIndex;
                                 return (
-                                  <div
+                                  <button
                                     key={oIdx}
-                                    className={`p-2 rounded-lg border flex items-center justify-between gap-2 ${
+                                    type="button"
+                                    onClick={async () => {
+                                      if (isCorrect) return;
+                                      const updatedQuestions = quiz.questions.map((item, idx) =>
+                                        idx === qIndex ? { ...item, correctIndex: oIdx } : item
+                                      );
+                                      try {
+                                        await updateMCQHomework(quiz.id, { questions: updatedQuestions });
+                                        toast.success(`प्रश्न ${qIndex + 1} साठी पर्याय (${oIdx + 1}) अचूक म्हणून सेव्ह केला!`);
+                                      } catch (err: any) {
+                                        toast.error("पर्याय अपडेट करताना त्रुटी: " + (err?.message || ""));
+                                      }
+                                    }}
+                                    title="हा पर्याय अचूक उत्तर म्हणून निवडण्यासाठी क्लिक करा"
+                                    className={`w-full text-left p-2 rounded-lg border flex items-center justify-between gap-2 transition-all cursor-pointer ${
                                       isCorrect
                                         ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-900 dark:text-emerald-200 font-bold"
-                                        : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                                        : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-400 hover:bg-emerald-50/40"
                                     }`}
                                   >
                                     <span>({["A", "B", "C", "D"][oIdx]}) {opt}</span>
@@ -836,7 +850,7 @@ export const MCQAdminDashboard: React.FC<MCQAdminDashboardProps> = ({
                                         ✓ अचूक पर्याय
                                       </span>
                                     )}
-                                  </div>
+                                  </button>
                                 );
                               })}
                             </div>

@@ -393,6 +393,10 @@ function AdminHomeworkPage() {
         fileType = selectedFile.type || "";
       }
 
+      if (fileUrl.startsWith("data:") && fileUrl.length > 800_000) {
+        throw new Error("स्टोरेज अपलोड अयशस्वी झाले (फाईल साईज Firestore मर्यादेपेक्षा मोठी आहे). कृपया इंटरनेट तपासा किंवा पुन्हा प्रयत्न करा.");
+      }
+
       const lowerName = (fileName || selectedFile?.name || "").toLowerCase();
       const isPdf =
         fileType === "application/pdf" ||
@@ -460,7 +464,7 @@ function AdminHomeworkPage() {
         uploadedBy: "admin",
       });
 
-      await refreshHomework();
+      await refreshHomework(selectedClass);
 
       toast.success(
         isVacation
@@ -518,7 +522,7 @@ function AdminHomeworkPage() {
       }
 
       await purgeDocumentAndAllEdits("homework", id);
-      await refreshHomework();
+      await refreshHomework(selectedClass);
       toast.success("गृहपाठ डेटाबेसमधून यशस्वीरीत्या हटवला गेला.");
     } catch (err: any) {
       toast.error("हटवताना त्रुटी आली: " + err.message);

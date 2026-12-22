@@ -153,9 +153,15 @@ function mapAnswerSymbolToIndex(rawAns: string): number {
   return 0;
 }
 
+const ANSWER_KEY_HEADER_REGEX =
+  /(?:उत्तरसूची|उत्तरपत्रिका|(?:\(\s*)?उत्तरे(?:\s*\))?\s*[:\-–—]|Answers?\s*(?:\(\s*उत्तरे\s*\))?\s*[:\-–—]|Answer\s*Key|Question\s*No\.?\s*[-–—]?\s*Answer)/i;
+
+const ANSWER_KEY_STRIP_REGEX =
+  /^\|?\s*(?:उत्तरसूची|उत्तरपत्रिका|Answers?\s*(?:\(\s*उत्तरे\s*\))?|(?:\(\s*)?उत्तरे(?:\s*\))?|Answer\s*Key)\s*[:\-–—]?\s*(?:(?:प्रश्न\s*क्रमांक|Question\s*No\.?)\s*[-–—:]?\s*(?:उत्तर|Answer))?\s*[:\-–—|]?\s*/i;
+
 function isAnswerKeyHeaderLine(line: string): boolean {
   const t = line.replace(/[|*_`]/g, " ").trim();
-  return t.length > 0 && t.length < 120 && /(?:उत्तरसूची|उत्तरपत्रिका|उत्तरे\s*[:\-–—]|Answer\s*Key)/i.test(t);
+  return t.length > 0 && t.length < 160 && ANSWER_KEY_HEADER_REGEX.test(t);
 }
 
 function isIgnorableMetaLine(line: string): boolean {
@@ -375,7 +381,7 @@ export function parseMCQFromDOM(doc: Document, fileName?: string): ParsedMCQResu
     if (isAnswerKeyHeaderLine(b)) {
       inAnswerKeyMode = true;
       // Include anything after the header on the same line if present
-      const afterHeader = b.replace(/^\|?\s*(?:उत्तरसूची|उत्तरपत्रिका|उत्तरे\s*[:\-–—]|Answer\s*Key)\s*(?:प्रश्न\s*क्रमांक\s*[-–—]?\s*उत्तर)?\s*\|?/i, "").trim();
+      const afterHeader = b.replace(ANSWER_KEY_STRIP_REGEX, "").trim();
       if (afterHeader) answerKeyBlocks.push(afterHeader);
       continue;
     }
@@ -620,7 +626,7 @@ export function parseMCQRawText(rawText: string, fileName?: string): ParsedMCQRe
   for (const line of lines) {
     if (isAnswerKeyHeaderLine(line)) {
       inAnswerKey = true;
-      const afterHeader = line.replace(/^\|?\s*(?:उत्तरसूची|उत्तरपत्रिका|उत्तरे\s*[:\-–—]|Answer\s*Key)\s*(?:प्रश्न\s*क्रमांक\s*[-–—]?\s*उत्तर)?\s*\|?/i, "").trim();
+      const afterHeader = line.replace(ANSWER_KEY_STRIP_REGEX, "").trim();
       if (afterHeader) answerKeyLines.push(afterHeader);
       continue;
     }
