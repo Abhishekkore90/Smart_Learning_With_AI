@@ -21,6 +21,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { clearUnlockedPinSections } from "@/components/teacher/PinGate";
 import { clearGlobalTeacherCache } from "@/utils/schoolProfileHelper";
 import { invalidateTeacherAccessCache } from "@/utils/firestoreReadCache";
+import { TeacherCopyrightNoticeModal } from "@/components/teacher/TeacherCopyrightNoticeModal";
 
 function WhatsAppIcon({ className = "size-4" }: { className?: string }) {
   return (
@@ -55,6 +56,8 @@ export function TeacherHeader() {
   };
 
   return (
+    <>
+    <TeacherCopyrightNoticeModal />
     <header className="bg-white/90 backdrop-blur-2xl border-b border-slate-200/60 text-slate-800 h-14 sm:h-16 fixed top-0 left-0 right-0 z-[60] px-2.5 sm:px-4 md:px-6 flex items-center justify-between gap-2 shadow-[0_4px_30px_rgba(0,0,0,0.03)] transition-all">
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         <button
@@ -253,5 +256,6 @@ export function TeacherHeader() {
         )}
       </div>
     </header>
+    </>
   );
 }

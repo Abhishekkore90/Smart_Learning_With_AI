@@ -1,7 +1,7 @@
 import { useState, useEffect, createContext, useContext } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { clearGlobalTeacherCache } from "@/utils/schoolProfileHelper";
 import { invalidateTeacherAccessCache } from "@/utils/firestoreReadCache";
 
@@ -141,10 +141,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 role: data.role || "student",
               } as UserProfile);
             } else {
-              // Fallback for showcase if document doesn't exist
-              console.warn(
-                "No Firestore document found. Using fallback profile.",
-              );
+              // Ensure every logged-in user has a Firestore record so real user count increments automatically
+              setDoc(
+                doc(db, "users", user.uid),
+                {
+                  uid: user.uid,
+                  email: user.email || "",
+                  fullName: user.displayName || "",
+                  role: "teacher",
+                  createdAt: new Date().toISOString(),
+                },
+                { merge: true }
+              ).catch(() => {});
               updateProfileState({
                 uid: user.uid,
                 id: user.uid,

@@ -950,6 +950,13 @@ function HomeworkPage() {
                                 />
                               )}
                             </div>
+                          ) : loading ? (
+                            <div className="bg-white rounded-3xl p-12 sm:p-16 text-center border border-slate-200 shadow-sm space-y-4">
+                              <Loader2 className="size-10 animate-spin text-emerald-600 mx-auto" />
+                              <p className="text-sm font-bold text-slate-600">
+                                गृहपाठ लोड होत आहे... कृपया प्रतीक्षा करा.
+                              </p>
+                            </div>
                           ) : (
                             <div className="bg-white rounded-3xl p-10 sm:p-14 text-center border-2 border-dashed border-slate-200 space-y-4">
                               <div className={`size-16 rounded-2xl flex items-center justify-center mx-auto shadow-inner ${
@@ -1120,7 +1127,7 @@ function HomeworkPage() {
                             <User className="size-3 text-indigo-500" />
                             <span>शिक्षकाचे नाव (Teacher Name)</span>
                           </span>
-                          <span className="text-[10px] text-slate-400 font-normal">उदा. बाळासाहेब केंद्रे</span>
+                          <span className="text-[10px] text-slate-400 font-normal">उदा. संतोष कुलकर्णी</span>
                         </label>
                         <input
                           type="text"

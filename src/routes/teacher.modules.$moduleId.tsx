@@ -68,8 +68,13 @@ import {
   SunMedium,
   Globe,
 } from "lucide-react";
-import React, { useState, useEffect, useRef } from "react";
-import { AcademicPlanningSystem } from "@/components/teacher/AcademicPlanningSystem";
+import React, { useState, useEffect, useRef, Suspense } from "react";
+const AcademicPlanningSystem = React.lazy(() =>
+  import("@/components/teacher/AcademicPlanningSystem").then((m) => ({ default: m.AcademicPlanningSystem }))
+);
+const MonthlyParipathRegister = React.lazy(() =>
+  import("@/components/teacher/MonthlyParipathRegister").then((m) => ({ default: m.MonthlyParipathRegister }))
+);
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
 import { doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, collection } from "firebase/firestore";
@@ -80,8 +85,6 @@ import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
 import { ModulePaywall } from "@/components/teacher/ModulePaywall";
 import { ShareLinkBar } from "@/components/common/ShareLinkBar";
 import { syncUrlSearchParams, redirectToLoginWithReturn, isSharedLinkMode } from "@/utils/shareLinkHelper";
-import { TeacherStatisticsEditor } from "@/components/teacher/TeacherStatisticsEditor";
-import { MonthlyParipathRegister } from "@/components/teacher/MonthlyParipathRegister";
 import class1SyllabusData from "./class1_syllabus.json";
 import { DEFAULT_FORM_DATA, ASSEMBLY_TRANSLATIONS, DEFAULT_ASSEMBLY_ITEMS } from "@/lib/assemblyTranslations";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -196,7 +199,10 @@ function ModulePage() {
 
   useEffect(() => {
     async function fetchExistingData() {
-      if (!user) return;
+      if (!user || moduleId === "special-day" || moduleId === "daily-assembly") {
+        setLoading(false);
+        return;
+      }
       if (!db) {
         toast.error(
           "Database connection unavailable. Please check your internet.",
@@ -407,7 +413,9 @@ function ModulePage() {
                   </Link>
                 </div>
               ) : moduleId === "annual-monthly-planning" ? (
-                <AcademicPlanningSystem mode="teacher" onBack={() => navigate({ to: "/teacher" })} />
+                <Suspense fallback={<div className="py-12 flex justify-center"><Loader2 className="size-8 animate-spin text-amber-600" /></div>}>
+                  <AcademicPlanningSystem mode="teacher" onBack={() => navigate({ to: "/teacher" })} />
+                </Suspense>
               ) : moduleId === "teaching-record-notebook" ? (
                 <TeachingDiaryManager
                   data={data}
@@ -1805,6 +1813,7 @@ function DailyAssemblyContent() {
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [dbFormData, setDbFormData] = useState<any>(null);
+  const [loadingParipath, setLoadingParipath] = useState<boolean>(true);
   const [holidayNotice, setHolidayNotice] = useState<{ isHoliday: boolean; reason: string } | null>(null);
   const [activeAssemblyTab, setActiveAssemblyTab] = useState<"sutti" | "content">("content");
 
@@ -1875,7 +1884,7 @@ function DailyAssemblyContent() {
           taluka: unified.taluka,
           jilha: unified.jilha,
         });
-      } else {
+      } else if (!isSharedView) {
         setShowSchoolInfoModal(true);
       }
     };
@@ -1898,95 +1907,128 @@ function DailyAssemblyContent() {
 
   useEffect(() => {
     if (!selectedDate) return; // Skip on SSR / before client mount
+    let active = true;
     const todayLocalStr = getLocalDateString();
+    const tomorrowLocalStr = getTomorrowLocalDateString();
+    const PARIPATH_CACHE_TTL = 5 * 60 * 1000;
 
-    // Check declared holidays
-    const holidaysRef = doc(db, "school_holidays", "declared");
-    getDoc(holidaysRef)
-      .then((hSnap) => {
-        if (hSnap.exists()) {
-          const hData = hSnap.data();
-          if (hData[selectedDate]?.isHoliday) {
-            setHolidayNotice({
-              isHoliday: true,
-              reason: hData[selectedDate].reason || "शाळेस सुट्टी",
-            });
-            return;
-          }
-        }
-        // Check Sunday
-        const parts = selectedDate.split("-").map(Number);
-        if (parts.length === 3) {
-          const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
-          if (dateObj.getDay() === 0) {
-            setHolidayNotice({
-              isHoliday: true,
-              reason: "रविवारची सुट्टी",
-            });
-            return;
-          }
-        }
-        setHolidayNotice(null);
-      })
-      .catch((err) => {
-        console.error("Error checking holidays", err);
-        setHolidayNotice(null);
-      });
-
-    const archiveRef = doc(db, "daily_paripath_archive", selectedDate);
-    const currentRef = doc(db, "admin_daily_paripath", "current");
-
-    let archiveData: any = null;
-    let currentData: any = null;
-
-    const updateCombinedData = () => {
-      let finalData: any = null;
-
-      if (archiveData) {
-        finalData = archiveData;
+    // Helper: check Sunday locally
+    const checkSunday = () => {
+      const parts = selectedDate.split("-").map(Number);
+      if (parts.length === 3) {
+        const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+        if (dateObj.getDay() === 0) return { isHoliday: true, reason: "रविवारची सुट्टी" };
       }
+      return null;
+    };
 
-      if (currentData) {
-        const currentMatchesDate = currentData.archivedDate === selectedDate || currentData.date === selectedDate;
-        if (currentMatchesDate) {
-          if (!finalData) {
-            finalData = currentData;
-          } else if (selectedDate === todayLocalStr && currentData.lastUpdated && archiveData?.lastUpdated) {
-            if (new Date(currentData.lastUpdated) > new Date(archiveData.lastUpdated)) {
+    // Fast path: check sessionStorage cache first
+    let cachedDayData: any = undefined;
+    let cachedHolidays: Record<string, any> | null = null;
+    try {
+      const rawDay = sessionStorage.getItem(`sgk_paripath_day_v1_${selectedDate}`);
+      if (rawDay) {
+        const parsed = JSON.parse(rawDay);
+        if (parsed?.ts && Date.now() - parsed.ts < PARIPATH_CACHE_TTL) {
+          cachedDayData = parsed.data ?? null;
+        }
+      }
+      const rawHol = sessionStorage.getItem("sgk_paripath_holidays_v1");
+      if (rawHol) {
+        const parsedHol = JSON.parse(rawHol);
+        if (parsedHol?.ts && Date.now() - parsedHol.ts < PARIPATH_CACHE_TTL) {
+          cachedHolidays = parsedHol.data ?? null;
+        }
+      }
+    } catch {}
+
+    if (cachedDayData !== undefined && cachedHolidays !== null) {
+      if (cachedHolidays[selectedDate]?.isHoliday) {
+        setHolidayNotice({
+          isHoliday: true,
+          reason: cachedHolidays[selectedDate].reason || "शाळेस सुट्टी",
+        });
+      } else {
+        setHolidayNotice(checkSunday());
+      }
+      setDbFormData(cachedDayData);
+      setLoadingParipath(false);
+      return;
+    }
+
+    setLoadingParipath(true);
+
+    const holidaysPromise =
+      cachedHolidays !== null
+        ? Promise.resolve(cachedHolidays)
+        : getDoc(doc(db, "school_holidays", "declared"))
+            .then((hSnap) => {
+              const hData = hSnap.exists() ? hSnap.data() : {};
+              try {
+                sessionStorage.setItem(
+                  "sgk_paripath_holidays_v1",
+                  JSON.stringify({ data: hData, ts: Date.now() })
+                );
+              } catch {}
+              return hData;
+            })
+            .catch(() => ({}));
+
+    const archivePromise = getDoc(doc(db, "daily_paripath_archive", selectedDate))
+      .then((snap) => (snap.exists() ? snap.data() : null))
+      .catch(() => null);
+
+    const shouldCheckCurrent = selectedDate === todayLocalStr || selectedDate === tomorrowLocalStr;
+    const currentPromise = shouldCheckCurrent
+      ? getDoc(doc(db, "admin_daily_paripath", "current"))
+          .then((snap) => (snap.exists() ? snap.data() : null))
+          .catch(() => null)
+      : Promise.resolve(null);
+
+    Promise.all([holidaysPromise, archivePromise, currentPromise])
+      .then(([hData, archiveData, currentData]) => {
+        if (!active) return;
+
+        if (hData && hData[selectedDate]?.isHoliday) {
+          setHolidayNotice({
+            isHoliday: true,
+            reason: hData[selectedDate].reason || "शाळेस सुट्टी",
+          });
+        } else {
+          setHolidayNotice(checkSunday());
+        }
+
+        let finalData: any = archiveData || null;
+        if (currentData) {
+          const currentMatchesDate = currentData.archivedDate === selectedDate || currentData.date === selectedDate;
+          if (currentMatchesDate) {
+            if (!finalData) {
               finalData = currentData;
+            } else if (selectedDate === todayLocalStr && currentData.lastUpdated && archiveData?.lastUpdated) {
+              if (new Date(currentData.lastUpdated) > new Date(archiveData.lastUpdated)) {
+                finalData = currentData;
+              }
             }
           }
         }
-      }
 
-      setDbFormData(finalData || null);
-    };
+        try {
+          sessionStorage.setItem(
+            `sgk_paripath_day_v1_${selectedDate}`,
+            JSON.stringify({ data: finalData, ts: Date.now() })
+          );
+        } catch {}
 
-    const unsubscribeArchive = onSnapshot(
-      archiveRef,
-      (docSnap) => {
-        archiveData = docSnap.exists() ? docSnap.data() : null;
-        updateCombinedData();
-      },
-      (err) => {
-        console.error("Error fetching archive paripath data:", err);
-      }
-    );
-
-    const unsubscribeCurrent = onSnapshot(
-      currentRef,
-      (docSnap) => {
-        currentData = docSnap.exists() ? docSnap.data() : null;
-        updateCombinedData();
-      },
-      (err) => {
-        console.error("Error fetching current paripath data:", err);
-      }
-    );
+        setDbFormData(finalData);
+        setLoadingParipath(false);
+      })
+      .catch((err) => {
+        console.error("Error fetching paripath data:", err);
+        if (active) setLoadingParipath(false);
+      });
 
     return () => {
-      unsubscribeArchive();
-      unsubscribeCurrent();
+      active = false;
     };
   }, [selectedDate]);
 
@@ -2501,7 +2543,9 @@ function DailyAssemblyContent() {
 
       {assemblyMode === "monthly" ? (
         <ModulePaywall moduleId="special-day" defaultTitle="मासिक परिपाठ नोंदवही (Monthly Paripath Register)">
-          <MonthlyParipathRegister />
+          <Suspense fallback={<div className="py-12 flex justify-center"><Loader2 className="size-8 animate-spin text-amber-600" /></div>}>
+            <MonthlyParipathRegister />
+          </Suspense>
         </ModulePaywall>
       ) : (
         <>
@@ -2726,8 +2770,15 @@ function DailyAssemblyContent() {
             </div>
           </div>
 
-          {/* If Sunday or declared/marked Holiday, show ONLY the Holiday Notice card and hide all paripath content */}
-          {(holidayNotice?.isHoliday || dbFormData?.isHoliday || (() => {
+          {/* Loading state while fetching Paripath for selectedDate */}
+          {loadingParipath ? (
+            <div className="bg-white rounded-3xl p-12 sm:p-16 text-center border border-slate-200 shadow-sm space-y-4 my-6">
+              <Loader2 className="size-10 animate-spin text-amber-600 mx-auto" />
+              <p className="text-sm font-bold text-slate-600">
+                परिपाठ लोड होत आहे... कृपया प्रतीक्षा करा.
+              </p>
+            </div>
+          ) : (holidayNotice?.isHoliday || dbFormData?.isHoliday || (() => {
             if (!selectedDate) return false;
             const parts = selectedDate.split("-").map(Number);
             return parts.length === 3 && new Date(parts[0], parts[1] - 1, parts[2]).getDay() === 0;
@@ -3319,7 +3370,9 @@ function SpecialDayEditor({
               <AssemblyBookViewer />
             ) : activeSection === "month-paripath" ? (
               <ModulePaywall moduleId="special-day" defaultTitle="मासिक परिपाठ नोंदवही (Monthly Paripath Register)">
-                <MonthlyParipathRegister />
+                <Suspense fallback={<div className="py-12 flex justify-center"><Loader2 className="size-8 animate-spin text-amber-600" /></div>}>
+            <MonthlyParipathRegister />
+          </Suspense>
               </ModulePaywall>
             ) : (
               <>

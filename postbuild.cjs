@@ -82,7 +82,7 @@ if (fs.existsSync(clientPath)) {
     }
   });
 
-  // Rename _shell.html to index.html if it exists in both
+  // Rename _shell.html to index.html if it exists in both, and strip heavy vendor-pdf/vendor-office modulepreloads
   const renameHtml = (dir) => {
     const shellPath = path.join(dir, '_shell.html');
     const indexPath = path.join(dir, 'index.html');
@@ -91,6 +91,14 @@ if (fs.existsSync(clientPath)) {
       console.log(`Post-build: Renamed _shell.html to index.html in ${dir}`);
     } else {
       console.warn(`Post-build: _shell.html NOT found in ${dir}`);
+    }
+    if (fs.existsSync(indexPath)) {
+      const rawHtml = fs.readFileSync(indexPath, 'utf-8');
+      const trimmedHtml = rawHtml.replace(/<link[^>]+rel=["']modulepreload["'][^>]+href=["'][^"']*vendor-(?:pdf|office)[^"']*["'][^>]*>/gi, '');
+      if (trimmedHtml !== rawHtml) {
+        fs.writeFileSync(indexPath, trimmedHtml, 'utf-8');
+        console.log(`Post-build: Stripped heavy vendor-pdf/office modulepreloads in ${dir}`);
+      }
     }
   };
   renameHtml(distPath);
@@ -154,6 +162,11 @@ if (fs.existsSync(clientPath)) {
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
+
+  # Dynamic Open Graph meta injection for WhatsApp/social link previews
+  RewriteRule ^teacher/(.*)$ og-page.php?__ogPath=/teacher/$1 [L,QSA]
+  RewriteRule ^student/(.*)$ og-page.php?__ogPath=/student/$1 [L,QSA]
+  RewriteRule ^mcq/?$ og-page.php?__ogPath=/mcq [L,QSA]
 
   # Valid SPA routes fallback to /index.html
   RewriteRule ^(about|admin|ai-shikshak|ai-tools|blog|cce-nikal|contact|courses|digital_school|digital-school|digital-school-software|forgot-password|gruhpath|hpc-card|login|masik-sabha|mcq|mdm-madhyanha-bhojan|mentors|paripath|path-tachan|prashnapatrika|pricing|products|profile|resources|school|shikshak-sanchika|signup|sqaaf|student|teacher|teacher-overview|templates|upload|uploader|varshik-masik-niyojan|velapatrak|vidyarthi-sanchika|webResult)(/.*)?$ /index.html [L]

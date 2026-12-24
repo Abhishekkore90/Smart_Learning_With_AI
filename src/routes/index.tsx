@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { DICTIONARY } from "@/lib/translations";
+import { db } from "@/lib/firebase";
+import { collection, doc, getCountFromServer, getDoc } from "firebase/firestore";
 
 import { AboutPage } from "@/components/home/AboutSection";
 import { ContactPage } from "@/components/home/ContactSection";
@@ -109,6 +111,13 @@ function CountUp({ target, suffix = "", duration = 2000 }: { target: number; suf
   return <span ref={elementRef}>{count}{suffix}</span>;
 }
 
+const MARATHI_DIGITS_MAP = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
+function toMarathiFormattedNumber(num: number): string {
+  return num
+    .toLocaleString("en-IN")
+    .replace(/[0-9]/g, (d) => MARATHI_DIGITS_MAP[Number(d)] || d);
+}
+
 function LandingPage() {
   const navigate = useNavigate();
   const { lang } = useLanguage();
@@ -116,9 +125,59 @@ function LandingPage() {
 
   const [heroExpandedIndex, setHeroExpandedIndex] = useState<number | null>(null);
   const [gridExpandedIndex, setGridExpandedIndex] = useState<number | null>(null);
+  const [liveUsersCount, setLiveUsersCount] = useState<number>(() => {
+    if (typeof window === "undefined") return 1470;
+    try {
+      const raw = localStorage.getItem("sgk_live_user_count_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.count === "number" && parsed.count > 0) return parsed.count;
+      }
+    } catch {}
+    return 1470;
+  });
 
   useEffect(() => {
     document.getElementById("seo-prerender-home")?.remove();
+
+    const CACHE_KEY = "sgk_live_user_count_v1";
+    const CACHE_TTL = 60 * 60 * 1000; // 1 hour
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.ts && Date.now() - parsed.ts < CACHE_TTL && typeof parsed.count === "number") {
+          setLiveUsersCount(parsed.count);
+          return;
+        }
+      }
+    } catch {}
+
+    let active = true;
+    Promise.allSettled([
+      getCountFromServer(collection(db, "teachers")),
+      getCountFromServer(collection(db, "users")),
+      getDoc(doc(db, "app_stats", "users")),
+    ]).then(([tRes, uRes, sRes]) => {
+      if (!active) return;
+      const tCount = tRes.status === "fulfilled" ? tRes.value.data().count : 0;
+      const uCount = uRes.status === "fulfilled" ? uRes.value.data().count : 0;
+      const sCount =
+        sRes.status === "fulfilled" && sRes.value.exists()
+          ? Number(sRes.value.data()?.totalUsers || sRes.value.data()?.count || 0)
+          : 0;
+      const realTotal = Math.max(tCount + uCount, sCount);
+      if (realTotal > 0) {
+        setLiveUsersCount(realTotal);
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ count: realTotal, ts: Date.now() }));
+        } catch {}
+      }
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const landingCards = [
@@ -553,7 +612,7 @@ function LandingPage() {
         <div className="rounded-3xl bg-gradient-to-r from-indigo-900 via-blue-900 to-slate-900 text-white p-6 sm:p-10 shadow-xl border border-indigo-700/40 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-3 text-center md:text-left">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-black">
-              <span>✓ १,४७०+ शिक्षक जोडलेले • महाराष्ट्रभर विश्वासू</span>
+              <span>✓ {toMarathiFormattedNumber(liveUsersCount)}+ शिक्षक जोडलेले • महाराष्ट्रभर विश्वासू</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
               SGK BRAINOVA अ‍ॅप आता तुमच्या मोबाईलवर!
@@ -578,8 +637,8 @@ function LandingPage() {
           {[
             {
               quote: "दररोजचे पाठ टाचण आणि परिपाठ आता काही मिनिटांत तयार होतात. खूप वेळ वाचतो!",
-              name: "बाळासाहेब केंद्रे",
-              place: "जि. प. शाळा धोंडेवाडी, ता. जि. परभणी",
+              name: "संतोष कुलकर्णी",
+              place: "जि. प. प्राथमिक शाळा, ता. अंबड, जि. जालना",
             },
             {
               quote: "MCQ स्वाध्याय आणि विद्यार्थ्यांचे डिजिटल प्रमाणपत्र पालक व विद्यार्थ्यांना खूप आवडते.",

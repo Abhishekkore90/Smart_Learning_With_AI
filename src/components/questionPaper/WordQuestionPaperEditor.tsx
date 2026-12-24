@@ -4033,7 +4033,7 @@ export const WordQuestionPaperEditor: React.FC<WordQuestionPaperEditorProps> = (
                         <User className="size-3 text-indigo-500" />
                         <span>शिक्षकाचे नाव (Teacher Name)</span>
                       </span>
-                      <span className="text-[10px] text-slate-400 font-normal">उदा. बाळासाहेब केंद्रे</span>
+                      <span className="text-[10px] text-slate-400 font-normal">उदा. संतोष कुलकर्णी</span>
                     </label>
                     <input
                       type="text"

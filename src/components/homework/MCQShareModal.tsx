@@ -238,7 +238,7 @@ export const MCQShareModal: React.FC<MCQShareModalProps> = ({
                 type="text"
                 value={teacherName}
                 onChange={(e) => setTeacherName(e.target.value)}
-                placeholder="उदा. बाळासाहेब केंद्रे (किंवा आपले नाव)"
+                placeholder="उदा. संतोष कुलकर्णी (किंवा आपले नाव)"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-semibold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-950 transition-all text-slate-900 dark:text-white"
               />
               <p className="text-[11px] text-slate-400">
