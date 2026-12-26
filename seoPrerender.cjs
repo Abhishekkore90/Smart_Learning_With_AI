@@ -78,18 +78,6 @@ function buildPrerenderedHtml(baseHtml, page) {
   };
 
   const schemas = [faqSchema, softwareSchema];
-  if (page.youtubeId) {
-    schemas.push({
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: page.h1,
-      description: page.description,
-      thumbnailUrl: `https://img.youtube.com/vi/${page.youtubeId}/hqdefault.jpg`,
-      embedUrl: `https://www.youtube.com/embed/${page.youtubeId}`,
-      contentUrl: `https://www.youtube.com/watch?v=${page.youtubeId}`,
-      inLanguage: "mr",
-    });
-  }
 
   const html = replaceHeadMeta(baseHtml, {
     title: page.title,

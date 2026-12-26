@@ -74,23 +74,6 @@ export function buildSeoHead(slug: string) {
     { type: "application/ld+json", children: JSON.stringify(softwareSchema) },
   ];
 
-  if (page.youtubeId) {
-    const videoSchema = {
-      "@context": "https://schema.org",
-      "@type": "VideoObject",
-      name: page.h1,
-      description: page.description,
-      thumbnailUrl: `https://img.youtube.com/vi/${page.youtubeId}/hqdefault.jpg`,
-      embedUrl: `https://www.youtube.com/embed/${page.youtubeId}`,
-      contentUrl: `https://www.youtube.com/watch?v=${page.youtubeId}`,
-      inLanguage: "mr",
-    };
-    scripts.push({
-      type: "application/ld+json",
-      children: JSON.stringify(videoSchema),
-    });
-  }
-
   return {
     meta: [
       { title: page.title },
@@ -251,60 +234,29 @@ export function SeoFeatureLandingPage({ slug }: { slug: string }) {
           </section>
         )}
 
-        {/* YouTube Video Demo or Channel Link */}
-        {page.youtubeId ? (
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2">
-                <PlayCircle className="size-5 text-red-600" />
-                <h2 className="text-xl font-black text-slate-900 dark:text-white">
-                  व्हिडिओ मार्गदर्शन (YouTube Demo)
-                </h2>
-              </div>
-              <a
-                href="https://www.youtube.com/@SGKBrainova"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-extrabold text-red-600 hover:underline"
-              >
-                @SGKBrainova YouTube चॅनेल पहा →
-              </a>
+        {/* YouTube Channel Link */}
+        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <PlayCircle className="size-5 text-red-600" />
+              <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                व्हिडिओ मार्गदर्शन पहा (YouTube)
+              </h2>
             </div>
-            <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black">
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${page.youtubeId}`}
-                title={`${page.label} - SGK Brainova Video Guide`}
-                loading="lazy"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="absolute inset-0 w-full h-full"
-              />
-            </div>
-          </section>
-        ) : (
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <PlayCircle className="size-5 text-red-600" />
-                <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                  व्हिडिओ मार्गदर्शन पहा (YouTube)
-                </h2>
-              </div>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                {page.label} आणि SGK Brainova ॲपच्या सर्व टॅब्सचे डेमो व्हिडिओ आमच्या YouTube चॅनेलवर पहा.
-              </p>
-            </div>
-            <a
-              href="https://www.youtube.com/@SGKBrainova"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-black shadow-sm shrink-0 transition-colors"
-            >
-              <PlayCircle className="size-4" />
-              <span>@SGKBrainova पहा</span>
-            </a>
-          </section>
-        )}
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              {page.label} आणि SGK Brainova ॲपच्या सर्व टॅब्सचे डेमो व्हिडिओ आमच्या YouTube चॅनेलवर पहा.
+            </p>
+          </div>
+          <a
+            href="https://www.youtube.com/channel/UC8QDoFveCO-w1NVqyOboh-A"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-black shadow-sm shrink-0 transition-colors"
+          >
+            <PlayCircle className="size-4" />
+            <span>SGK Brainova YouTube चॅनेल पहा</span>
+          </a>
+        </section>
 
         {/* How to Use */}
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">

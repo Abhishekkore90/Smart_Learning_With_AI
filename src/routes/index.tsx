@@ -16,6 +16,7 @@ import {
   Target,
   ShieldCheck,
   Sparkles,
+  MessageCircle,
 } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { DICTIONARY } from "@/lib/translations";
@@ -337,6 +338,28 @@ function LandingPage() {
                 </motion.div>
               );
             })}
+
+            <a
+              href="https://wa.me/919730784233?text=Hi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="relative group py-1.5 px-2 xs:py-2 xs:px-2.5 rounded-full border border-white/25 bg-slate-950/85 backdrop-blur-xl shadow-xl active:bg-slate-900 flex items-center justify-between gap-1.5 overflow-hidden cursor-pointer"
+            >
+              <div className="absolute -inset-px rounded-full bg-gradient-to-r from-emerald-500 to-green-400 opacity-25 blur-xs pointer-events-none" />
+              <div className="relative z-10 flex items-center gap-1.5 min-w-0 flex-1">
+                <div className="size-6.5 xs:size-7 rounded-full bg-emerald-500/25 border-emerald-400/40 backdrop-blur-md flex items-center justify-center border shadow-xs text-white shrink-0">
+                  <MessageCircle className="size-3.5 text-emerald-300" strokeWidth={2.2} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-[9px] xs:text-[9.5px] font-black text-white tracking-tight leading-tight line-clamp-2 block">
+                    WhatsApp वर विचारा
+                  </span>
+                </div>
+              </div>
+              <div className="relative z-10 size-5 xs:size-5.5 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 text-white shrink-0 group-hover:bg-white group-hover:text-slate-950 transition-colors">
+                <ArrowRight className="size-2.5 text-white group-hover:text-slate-950" />
+              </div>
+            </a>
           </motion.div>
 
           {/* DESKTOP VIEW (sm: and above): Full Vertical Glass Cards Stack */}
@@ -450,6 +473,26 @@ function LandingPage() {
                 </motion.div>
               );
             })}
+
+            <a
+              href="https://wa.me/919730784233?text=Hi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="relative text-left group transition-all duration-300 flex items-center justify-between rounded-xl border border-white/25 bg-black/55 dark:bg-black/65 backdrop-blur-md shadow-xl hover:bg-black/75 hover:border-white/40 overflow-hidden p-2.5 xs:p-3 sm:p-3.5 gap-2.5 cursor-pointer hover:shadow-[0_15px_35px_rgba(37,211,102,0.22)]"
+            >
+              <div className="absolute -inset-px rounded-xl bg-gradient-to-r from-emerald-500 to-green-400 opacity-0 group-hover:opacity-25 transition-opacity duration-500 blur z-0 pointer-events-none" />
+              <div className="relative z-20 flex items-center gap-2 sm:gap-2.5 min-w-0">
+                <div className="size-7 sm:size-8 shrink-0 rounded-lg bg-white/15 backdrop-blur-md text-white flex items-center justify-center shadow-sm border border-white/30 transition-all duration-500 group-hover:bg-white group-hover:text-emerald-600 group-hover:scale-105">
+                  <MessageCircle className="size-3.5 sm:size-4" strokeWidth={2.2} />
+                </div>
+                <span className="text-sm sm:text-base font-black text-white tracking-tight leading-snug">
+                  WhatsApp वर विचारा
+                </span>
+              </div>
+              <div className="relative z-20 size-5 sm:size-6 shrink-0 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center transition-all duration-300 group-hover:scale-105 shadow-sm text-white group-hover:bg-white group-hover:text-slate-950">
+                <ArrowRight className="size-2.5 sm:size-3 group-hover:translate-x-0.5 transition-transform duration-300" />
+              </div>
+            </a>
           </motion.div>
         </div>
       </div>
