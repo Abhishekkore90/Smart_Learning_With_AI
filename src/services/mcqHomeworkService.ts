@@ -249,18 +249,25 @@ export async function resolveShortShareCode(
     }
   } catch {}
 
-  try {
-    const snap = await getDoc(doc(db, SHARE_PROFILES_COLLECTION, cleanCode));
-    if (!snap.exists()) return null;
-    const data = snap.data() as ShortMCQSharePayload;
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      sessionStorage.setItem(cacheKey, JSON.stringify(data));
-    } catch {}
-    return data;
-  } catch (err) {
-    console.warn("Failed resolving short share code:", err);
-    return null;
+      const snap = await getDoc(doc(db, SHARE_PROFILES_COLLECTION, cleanCode));
+      if (!snap.exists()) return null;
+      const data = snap.data() as ShortMCQSharePayload;
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify(data));
+      } catch {}
+      return data;
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 600));
+        continue;
+      }
+      console.warn("Failed resolving short share code:", err);
+      return null;
+    }
   }
+  return null;
 }
 
 /**
@@ -327,21 +334,72 @@ export async function deleteMCQHomework(id: string): Promise<void> {
 }
 
 /**
- * Fetches a single MCQ Homework Set by ID (supports public access without auth)
+ * Fetches a single MCQ Homework Set by ID (supports public access without auth), with 1 auto-retry.
  */
 export async function getMCQHomeworkById(id: string): Promise<MCQHomeworkSet | null> {
   if (getDeletedMCQIds().has(id)) {
     return null;
   }
-  try {
-    const docRef = doc(db, COLLECTION_NAME, id);
-    const snap = await getDoc(docRef);
-    if (!snap.exists()) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const docRef = doc(db, COLLECTION_NAME, id);
+      const snap = await getDoc(docRef);
+      if (!snap.exists()) {
+        return null;
+      }
+      return normalizeMCQHomework(snap.id, snap.data());
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 600));
+        continue;
+      }
+      console.error("Error fetching MCQ homework by ID:", err);
       return null;
     }
-    return normalizeMCQHomework(snap.id, snap.data());
-  } catch (err) {
-    console.error("Error fetching MCQ homework by ID:", err);
+  }
+  return null;
+}
+
+const ORDINAL_CLASS_LOOKUP: Record<string, string> = {
+  "1": "1st", "1st": "1st",
+  "2": "2nd", "2nd": "2nd",
+  "3": "3rd", "3rd": "3rd",
+  "4": "4th", "4th": "4th",
+  "5": "5th", "5th": "5th",
+  "6": "6th", "6th": "6th",
+  "7": "7th", "7th": "7th",
+  "8": "8th", "8th": "8th",
+};
+
+/**
+ * Fallback lookup by class + medium + date when an old quizId was deleted and re-uploaded.
+ */
+export async function findFallbackMCQByMeta(meta: {
+  classNum?: string;
+  medium?: string;
+  date?: string;
+}): Promise<MCQHomeworkSet | null> {
+  const cleanClass = ORDINAL_CLASS_LOOKUP[(meta.classNum || "").trim().toLowerCase()] || "";
+  const cleanDate = (meta.date || "").trim().slice(0, 10);
+  const cleanMed = (meta.medium || "").trim().toLowerCase();
+  if (!cleanClass || !cleanDate) return null;
+
+  try {
+    const snap = await getDocs(
+      query(collection(db, COLLECTION_NAME), where("classId", "==", cleanClass))
+    );
+    const deleted = getDeletedMCQIds();
+    const candidates = snap.docs
+      .map((d) => normalizeMCQHomework(d.id, d.data()))
+      .filter((q) => !deleted.has(q.id) && q.date?.slice(0, 10) === cleanDate)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    if (cleanMed) {
+      const medMatch = candidates.find((q) => (q.medium || "").toLowerCase() === cleanMed);
+      if (medMatch) return medMatch;
+    }
+    return candidates[0] || null;
+  } catch {
     return null;
   }
 }

@@ -1225,6 +1225,7 @@ export const TeacherTodayDiary: React.FC<Props> = ({
   };
 
   useEffect(() => {
+    let active = true;
     async function fetchDiaryForDate() {
       if (!isoDate) return; // not yet initialized client-side
       setLoading(true);
@@ -1260,6 +1261,36 @@ export const TeacherTodayDiary: React.FC<Props> = ({
         return;
       }
 
+      // Fast path: check per-day sessionStorage cache (0ms repeat load)
+      const dayCacheKey = `sgk_diary_day_v1_${selectedClass}_${selectedMedium}_${isoDate}_${currentTabId}`;
+      const DAY_CACHE_TTL = 5 * 60 * 1000;
+      try {
+        const rawCached = sessionStorage.getItem(dayCacheKey);
+        if (rawCached) {
+          const parsedCached = JSON.parse(rawCached);
+          if (parsedCached?.ts && Date.now() - parsedCached.ts < DAY_CACHE_TTL && parsedCached.data) {
+            setTodayDiary(parsedCached.data);
+            setLoading(false);
+            return;
+          }
+        }
+      } catch {}
+
+      const saveDayCache = (data: any) => {
+        try {
+          sessionStorage.setItem(dayCacheKey, JSON.stringify({ data, ts: Date.now() }));
+        } catch {}
+      };
+
+      const hydrateThoughtInBackground = (existingThought: string) => {
+        resolveThoughtForDate(isoDate, selectedClass, selectedMedium, existingThought)
+          .then((resolved) => {
+            if (!active || !resolved || resolved === existingThought) return;
+            setTodayDiary((prev: any) => (prev ? { ...prev, thought: resolved } : prev));
+          })
+          .catch(() => {});
+      };
+
       if (loadingRangeMaster) {
         return;
       }
@@ -1281,25 +1312,8 @@ export const TeacherTodayDiary: React.FC<Props> = ({
             periodList = extractSingleDayPeriods(rangeMasterRecord.periods, isoDate, activeDate, currentTabId);
           }
 
-          // Check if user has explicitly saved custom edits for this single day in teaching_diaries
-          const userSingleDocId = `${selectedClass}_${selectedMedium}_${isoDate}`;
-          try {
-            const userSingleSnap = await getDoc(doc(db, "teaching_diaries", userSingleDocId));
-            if (userSingleSnap.exists()) {
-              const uData = userSingleSnap.data();
-              if (uData.isUserEdited && uData.periods && Array.isArray(uData.periods) && uData.periods.length > 0) {
-                periodList = uData.periods;
-              }
-            }
-          } catch (e) {}
-
           const rawPageUrl = rangeMasterRecord.pageUrl || rangeMasterRecord.pageURL || rangeMasterRecord.masterPdfUrl || rangeMasterRecord.pdfUrl || "";
-          const resolvedThought = await resolveThoughtForDate(
-            isoDate,
-            selectedClass,
-            selectedMedium,
-            (match ? match.thought : "") || rangeMasterRecord.thought
-          );
+          const initialThought = cleanThoughtText((match ? match.thought : "") || rangeMasterRecord.thought);
 
           if (hasStructuredEntries && !match && periodList.length === 0) {
             setTodayDiary(null);
@@ -1308,12 +1322,12 @@ export const TeacherTodayDiary: React.FC<Props> = ({
           }
 
           if (rawPageUrl || periodList.length > 0 || match) {
-            setTodayDiary({
+            const immediateDiary = {
               id: rangeMasterRecord.id,
               date: isoDate,
               displayDate: displayFormattedDate,
               day: (match ? match.day : "") || getMarathiDayName(isoDate),
-              thought: resolvedThought,
+              thought: initialThought,
               dinvishesh: (match ? match.dinvishesh : "") || rangeMasterRecord.dinvishesh || "",
               className: selectedClass,
               medium: selectedMedium,
@@ -1322,8 +1336,25 @@ export const TeacherTodayDiary: React.FC<Props> = ({
               fileName: rangeMasterRecord.fileName || "Teaching_Diary.pdf",
               uploadedAt: rangeMasterRecord.uploadedAt || Date.now(),
               structuredData: rangeMasterRecord.structuredData,
-            } as any);
+            } as any;
+            setTodayDiary(immediateDiary);
             setLoading(false);
+            saveDayCache(immediateDiary);
+
+            // Resolve any extra thought/suvichar and logged-in user edits in background (non-blocking)
+            hydrateThoughtInBackground(initialThought);
+            if (user) {
+              const userSingleDocId = `${selectedClass}_${selectedMedium}_${isoDate}`;
+              getDoc(doc(db, "teaching_diaries", userSingleDocId))
+                .then((userSingleSnap) => {
+                  if (!active || !userSingleSnap.exists()) return;
+                  const uData = userSingleSnap.data();
+                  if (uData.isUserEdited && uData.periods && Array.isArray(uData.periods) && uData.periods.length > 0) {
+                    setTodayDiary((prev: any) => (prev ? { ...prev, periods: uData.periods } : prev));
+                  }
+                })
+                .catch(() => {});
+            }
             return;
           }
         }
@@ -1340,18 +1371,16 @@ export const TeacherTodayDiary: React.FC<Props> = ({
           const dataMonth = data.date ? data.date.split("-")[1] : (data.displayDate ? data.displayDate.split("-")[1] : targetMonthStr);
           
           if ((!dataMonth || dataMonth === targetMonthStr) && dataCategory === targetCategory) {
-            const resolvedThought = await resolveThoughtForDate(
-              isoDate,
-              selectedClass,
-              selectedMedium,
-              data.thought || (data as any).suvichar
-            );
-            data.thought = resolvedThought;
+            const initialThought = cleanThoughtText(data.thought || (data as any).suvichar);
+            data.thought = initialThought;
             const rawPageUrl = data.pageUrl || (data as any).pageURL || (data as any).masterPdfUrl || (data as any).pdfUrl || "";
             let activePeriods = data.periods || [];
             const singleDayPeriods = extractSingleDayPeriods(activePeriods, isoDate, activeDate, currentTabId);
-            setTodayDiary({ ...data, pageUrl: rawPageUrl || data.pageUrl, periods: singleDayPeriods });
+            const immediateDiary = { ...data, pageUrl: rawPageUrl || data.pageUrl, periods: singleDayPeriods };
+            setTodayDiary(immediateDiary);
             setLoading(false);
+            saveDayCache(immediateDiary);
+            hydrateThoughtInBackground(initialThought);
             return;
           }
         }
@@ -1384,18 +1413,13 @@ export const TeacherTodayDiary: React.FC<Props> = ({
             }
 
             const singleDayPeriods = extractSingleDayPeriods(periodList, isoDate, activeDate, currentTabId);
-            const resolvedThought = await resolveThoughtForDate(
-              isoDate,
-              selectedClass,
-              selectedMedium,
-              parsed.thought || altData.thought
-            );
+            const initialThought = cleanThoughtText(parsed.thought || altData.thought);
 
-            setTodayDiary({
+            const immediateDiary = {
               date: isoDate,
               displayDate: displayFormattedDate,
               day: parsed.day || altData.day || getMarathiDayName(isoDate),
-              thought: resolvedThought,
+              thought: initialThought,
               dinvishesh: parsed.dinvishesh || altData.dinvishesh || "",
               className: selectedClass,
               medium: selectedMedium,
@@ -1404,8 +1428,11 @@ export const TeacherTodayDiary: React.FC<Props> = ({
               fileName: altData.fileName || parsed.fileName || "Teaching_Diary.pdf",
               uploadedAt: altData.uploadedAt || Date.now(),
               structuredData: altData.structuredData,
-            } as any);
+            } as any;
+            setTodayDiary(immediateDiary);
             setLoading(false);
+            saveDayCache(immediateDiary);
+            hydrateThoughtInBackground(initialThought);
             return;
           }
         }

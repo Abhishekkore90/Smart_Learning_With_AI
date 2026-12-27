@@ -27,8 +27,10 @@ function MCQPublicPage() {
   const [resolvedId, setResolvedId] = useState<string | undefined>(id);
   const [resolvedTeacher, setResolvedTeacher] = useState<string | undefined>(teacher);
   const [resolvedSchool, setResolvedSchool] = useState<string | undefined>(school);
+  const [resolvedMeta, setResolvedMeta] = useState<{ classNum?: string; medium?: string; date?: string } | undefined>(undefined);
   const [resolvingCode, setResolvingCode] = useState<boolean>(Boolean(c && !id));
   const [codeNotFound, setCodeNotFound] = useState<boolean>(false);
+  const [retryTick, setRetryTick] = useState<number>(0);
 
   useEffect(() => {
     if (!c) {
@@ -46,6 +48,11 @@ function MCQPublicPage() {
           setResolvedId(data.quizId);
           if (data.teacherName) setResolvedTeacher(data.teacherName);
           if (data.schoolName) setResolvedSchool(data.schoolName);
+          setResolvedMeta({
+            classNum: data.classNum,
+            medium: data.medium,
+            date: data.date,
+          });
         } else {
           setCodeNotFound(true);
         }
@@ -59,7 +66,7 @@ function MCQPublicPage() {
     return () => {
       active = false;
     };
-  }, [c]);
+  }, [c, retryTick]);
 
   // Clean up any guest quiz data when the visitor navigates away
   useEffect(() => {
@@ -133,6 +140,13 @@ function MCQPublicPage() {
             <p className="text-sm text-slate-500 mt-2">
               ही लिंक चुकीची आहे किंवा स्वाध्याय काढून टाकला गेला असावा.
             </p>
+            <button
+              type="button"
+              onClick={() => setRetryTick((t) => t + 1)}
+              className="mt-5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow cursor-pointer"
+            >
+              पुन्हा प्रयत्न करा (Retry)
+            </button>
           </div>
         ) : (
           <MCQHomeworkSection
@@ -141,6 +155,7 @@ function MCQPublicPage() {
             userName="विद्यार्थी"
             sharedTeacherName={resolvedTeacher}
             sharedSchoolName={resolvedSchool}
+            fallbackMeta={resolvedMeta}
           />
         )}
       </main>

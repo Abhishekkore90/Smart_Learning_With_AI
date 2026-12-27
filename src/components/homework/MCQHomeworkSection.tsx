@@ -25,6 +25,7 @@ import { auth } from "@/lib/firebase";
 import type { MCQHomeworkSet } from "@/types/mcqHomework";
 import {
   getMCQHomeworkById,
+  findFallbackMCQByMeta,
   subscribeToMCQHomework,
   deleteMCQHomework,
   getDeletedMCQIds,
@@ -77,6 +78,7 @@ export interface MCQHomeworkSectionProps {
   onDateChange?: (dateStr: string) => void;
   onActiveQuizChange?: (quizId: string | null) => void;
   onDisplayedQuizChange?: (quiz: MCQHomeworkSet | null) => void;
+  fallbackMeta?: { classNum?: string; medium?: string; date?: string };
   isSharedView?: boolean;
 }
 
@@ -96,6 +98,7 @@ export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
   onDateChange,
   onActiveQuizChange,
   onDisplayedQuizChange,
+  fallbackMeta,
   isSharedView = false,
 }) => {
   const { user, profile } = useAuth();
@@ -144,7 +147,7 @@ export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
   // Modal mode: "admin" (Admin MCQ Uploader) or "custom" (Custom MCQ Creator) or null (closed)
   const [creatorModalMode, setCreatorModalMode] = useState<"admin" | "custom" | null>(null);
 
-  // Load target quiz directly by ID
+  // Load target quiz directly by ID (with fallback by class+medium+date if re-uploaded)
   useEffect(() => {
     if (!activeQuizId) {
       setTargetQuiz(null);
@@ -152,12 +155,28 @@ export const MCQHomeworkSection: React.FC<MCQHomeworkSectionProps> = ({
       return;
     }
 
+    let active = true;
     setLoadingTarget(true);
-    getMCQHomeworkById(activeQuizId).then((data) => {
-      setTargetQuiz(data);
+    getMCQHomeworkById(activeQuizId).then(async (data) => {
+      if (!active) return;
+      if (data) {
+        setTargetQuiz(data);
+        setLoadingTarget(false);
+        return;
+      }
+      if (fallbackMeta?.classNum && fallbackMeta?.date) {
+        const fb = await findFallbackMCQByMeta(fallbackMeta);
+        if (!active) return;
+        setTargetQuiz(fb);
+      } else {
+        setTargetQuiz(null);
+      }
       setLoadingTarget(false);
     });
-  }, [activeQuizId]);
+    return () => {
+      active = false;
+    };
+  }, [activeQuizId, fallbackMeta?.classNum, fallbackMeta?.medium, fallbackMeta?.date]);
 
   // Subscribe to MCQ quizzes scoped by selectedClass
   useEffect(() => {
