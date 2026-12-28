@@ -42,6 +42,7 @@ export const DICTIONARY = {
     recordBook: "Assembly Record Book",
     sqaaf: "SQAAF Evaluation",
     teachingRecord: "Teaching Diary",
+    schoolForms: "School Forms",
 
     // Sub-items
     birthdayWishes: "Birthday Wishes",
@@ -388,6 +389,7 @@ export const DICTIONARY = {
     recordBook: "परिपाठ नोंदवही",
     sqaaf: "SQAAF मूल्यमापन",
     teachingRecord: "टाचनवही",
+    schoolForms: "शाळा फॉर्म्स",
 
     // Sub-items
     birthdayWishes: "वाढदिवसाच्या शुभेच्छा",
@@ -731,6 +733,7 @@ export const DICTIONARY = {
     recordBook: "परिपाठ नोंदवही",
     sqaaf: "SQAAF मूल्यांकन",
     teachingRecord: "टाचनवही",
+    schoolForms: "शाळा फॉर्म्स",
 
     // Sub-items
     birthdayWishes: "जन्मदिन की शुभकामनाएं",

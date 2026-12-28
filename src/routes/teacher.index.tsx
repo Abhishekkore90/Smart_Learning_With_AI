@@ -187,6 +187,14 @@ const MODULE_CARDS = [
     icon: FileText,
     description: "या विभागात आपणास इयत्ता पहिली ते आठवी मराठी व सेमी माध्यमासाठी प्रथम व द्वितीय सत्रातील आकारिक व संकलित मूल्यमापन (तोंडी काम, प्रात्यक्षिक, उपक्रम, प्रकल्प, चाचणी, स्वाध्याय व सत्र परीक्षा) तयार करता येईल.",
   },
+  {
+    moduleId: "school-forms",
+    labelKey: "schoolForms",
+    fallbackLabel: "शाळा फॉर्म्स",
+    to: "/teacher/school-forms",
+    icon: FileText,
+    description: "या विभागात शाळेसाठी आवश्यक असणारे विविध अधिकृत फॉर्म्स व प्रमाणपत्रे (उदा. बोनाफाईड प्रमाणपत्र) माहिती भरून त्वरित तयार करता येतील व प्रिंट काढता येईल.",
+  },
 ];
 
 export const Route = createFileRoute("/teacher/")({
@@ -268,6 +276,9 @@ function TeacherDashboard() {
   }, [user, profile, isAdmin]);
 
   const handleModuleAccess = (targetPath: string) => {
+    if (!targetPath) {
+      return;
+    }
     if (user) {
       navigate({ to: targetPath as any });
     } else {
@@ -296,6 +307,7 @@ function TeacherDashboard() {
       "stats-student": 99,
       homework: 149,
       "question-paper": 199,
+      "school-forms": 0,
     };
 
     const hasClassPrices =

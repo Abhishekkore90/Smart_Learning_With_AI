@@ -61,6 +61,7 @@ import { Route as TeacherSpecialDayRouteImport } from './routes/teacher.special-
 import { Route as TeacherSignupRouteImport } from './routes/teacher.signup'
 import { Route as TeacherSetupRouteImport } from './routes/teacher.setup'
 import { Route as TeacherSettingsRouteImport } from './routes/teacher.settings'
+import { Route as TeacherSchoolFormsRouteImport } from './routes/teacher.school-forms'
 import { Route as TeacherResultRouteImport } from './routes/teacher.result'
 import { Route as TeacherRecordBookRouteImport } from './routes/teacher.record-book'
 import { Route as TeacherQuestionPaperRouteImport } from './routes/teacher.question-paper'
@@ -399,6 +400,11 @@ const TeacherSetupRoute = TeacherSetupRouteImport.update({
 const TeacherSettingsRoute = TeacherSettingsRouteImport.update({
   id: '/teacher/settings',
   path: '/teacher/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeacherSchoolFormsRoute = TeacherSchoolFormsRouteImport.update({
+  id: '/teacher/school-forms',
+  path: '/teacher/school-forms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeacherResultRoute = TeacherResultRouteImport.update({
@@ -899,6 +905,7 @@ export interface FileRoutesByFullPath {
   '/teacher/question-paper': typeof TeacherQuestionPaperRoute
   '/teacher/record-book': typeof TeacherRecordBookRoute
   '/teacher/result': typeof TeacherResultRoute
+  '/teacher/school-forms': typeof TeacherSchoolFormsRoute
   '/teacher/settings': typeof TeacherSettingsRoute
   '/teacher/setup': typeof TeacherSetupRoute
   '/teacher/signup': typeof TeacherSignupRoute
@@ -1031,6 +1038,7 @@ export interface FileRoutesByTo {
   '/teacher/question-paper': typeof TeacherQuestionPaperRoute
   '/teacher/record-book': typeof TeacherRecordBookRoute
   '/teacher/result': typeof TeacherResultRoute
+  '/teacher/school-forms': typeof TeacherSchoolFormsRoute
   '/teacher/settings': typeof TeacherSettingsRoute
   '/teacher/setup': typeof TeacherSetupRoute
   '/teacher/signup': typeof TeacherSignupRoute
@@ -1165,6 +1173,7 @@ export interface FileRoutesById {
   '/teacher/question-paper': typeof TeacherQuestionPaperRoute
   '/teacher/record-book': typeof TeacherRecordBookRoute
   '/teacher/result': typeof TeacherResultRoute
+  '/teacher/school-forms': typeof TeacherSchoolFormsRoute
   '/teacher/settings': typeof TeacherSettingsRoute
   '/teacher/setup': typeof TeacherSetupRoute
   '/teacher/signup': typeof TeacherSignupRoute
@@ -1300,6 +1309,7 @@ export interface FileRouteTypes {
     | '/teacher/question-paper'
     | '/teacher/record-book'
     | '/teacher/result'
+    | '/teacher/school-forms'
     | '/teacher/settings'
     | '/teacher/setup'
     | '/teacher/signup'
@@ -1432,6 +1442,7 @@ export interface FileRouteTypes {
     | '/teacher/question-paper'
     | '/teacher/record-book'
     | '/teacher/result'
+    | '/teacher/school-forms'
     | '/teacher/settings'
     | '/teacher/setup'
     | '/teacher/signup'
@@ -1565,6 +1576,7 @@ export interface FileRouteTypes {
     | '/teacher/question-paper'
     | '/teacher/record-book'
     | '/teacher/result'
+    | '/teacher/school-forms'
     | '/teacher/settings'
     | '/teacher/setup'
     | '/teacher/signup'
@@ -1697,6 +1709,7 @@ export interface RootRouteChildren {
   TeacherQuestionPaperRoute: typeof TeacherQuestionPaperRoute
   TeacherRecordBookRoute: typeof TeacherRecordBookRoute
   TeacherResultRoute: typeof TeacherResultRoute
+  TeacherSchoolFormsRoute: typeof TeacherSchoolFormsRoute
   TeacherSettingsRoute: typeof TeacherSettingsRoute
   TeacherSetupRoute: typeof TeacherSetupRoute
   TeacherSignupRoute: typeof TeacherSignupRoute
@@ -2087,6 +2100,13 @@ declare module '@tanstack/react-router' {
       path: '/teacher/settings'
       fullPath: '/teacher/settings'
       preLoaderRoute: typeof TeacherSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teacher/school-forms': {
+      id: '/teacher/school-forms'
+      path: '/teacher/school-forms'
+      fullPath: '/teacher/school-forms'
+      preLoaderRoute: typeof TeacherSchoolFormsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/teacher/result': {
@@ -2817,6 +2837,7 @@ const rootRouteChildren: RootRouteChildren = {
   TeacherQuestionPaperRoute: TeacherQuestionPaperRoute,
   TeacherRecordBookRoute: TeacherRecordBookRoute,
   TeacherResultRoute: TeacherResultRoute,
+  TeacherSchoolFormsRoute: TeacherSchoolFormsRoute,
   TeacherSettingsRoute: TeacherSettingsRoute,
   TeacherSetupRoute: TeacherSetupRoute,
   TeacherSignupRoute: TeacherSignupRoute,
