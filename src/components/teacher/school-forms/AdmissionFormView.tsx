@@ -1,0 +1,605 @@
+import { Building2, CheckCircle2, User } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  formatDateDDMMYYYY,
+  formatDobInWords,
+  getSavedSchoolDetails,
+  getTodayISO,
+} from "./shared";
+
+export interface AdmissionFormData {
+  schoolName: string;
+  kendra: string;
+  taluka: string;
+  district: string;
+  udise: string;
+  academicYear: string;
+  applicationDate: string;
+  applyingClass: string;
+  studentFullName: string;
+  motherName: string;
+  gender: "मुलगा" | "मुलगी" | "इतर";
+  dob: string;
+  birthPlace: string;
+  nationalityAndMotherTongue: string;
+  religionCasteCategory: string;
+  aadharNo: string;
+  previousSchoolAndClass: string;
+  previousLcNoAndDate: string;
+  studentIdOrPen: string;
+  disabilityType: string;
+  parentNameAndRelation: string;
+  parentOccupation: string;
+  mobileNo: string;
+  fullAddress: string;
+  docBirthProof: boolean;
+  docAadhar: boolean;
+  docLc: boolean;
+  docCaste: boolean;
+  docPhoto: boolean;
+  docOther: boolean;
+  officeAdmissionStatus: "प्रवेश दिला" | "नाही" | "";
+  officeClassAndDivision: string;
+  officeDate: string;
+  officeGrNo: string;
+}
+
+export function createInitialAdmissionState(profile: any): AdmissionFormData {
+  const school = getSavedSchoolDetails(profile);
+  return {
+    schoolName: school.schoolName,
+    kendra: school.kendra || "",
+    taluka: school.taluka,
+    district: school.district,
+    udise: school.schoolCode,
+    academicYear: "2026 - 27",
+    applicationDate: getTodayISO(),
+    applyingClass: "",
+    studentFullName: "",
+    motherName: "",
+    gender: "मुलगा",
+    dob: "",
+    birthPlace: "",
+    nationalityAndMotherTongue: "भारतीय, मराठी",
+    religionCasteCategory: "",
+    aadharNo: "",
+    previousSchoolAndClass: "",
+    previousLcNoAndDate: "",
+    studentIdOrPen: "",
+    disabilityType: "नाही",
+    parentNameAndRelation: "",
+    parentOccupation: "",
+    mobileNo: "",
+    fullAddress: "",
+    docBirthProof: false,
+    docAadhar: false,
+    docLc: false,
+    docCaste: false,
+    docPhoto: false,
+    docOther: false,
+    officeAdmissionStatus: "",
+    officeClassAndDivision: "",
+    officeDate: "",
+    officeGrNo: "",
+  };
+}
+
+interface Props {
+  profile: any;
+  previewRef: React.RefObject<HTMLDivElement | null>;
+  resetSignal: number;
+  onNameChange: (name: string) => void;
+}
+
+export function AdmissionFormView({
+  profile,
+  previewRef,
+  resetSignal,
+  onNameChange,
+}: Props) {
+  const [data, setData] = useState<AdmissionFormData>(() =>
+    createInitialAdmissionState(profile)
+  );
+
+  useEffect(() => {
+    if (resetSignal > 0) {
+      setData(createInitialAdmissionState(profile));
+      onNameChange("");
+    }
+  }, [resetSignal, profile]);
+
+  useEffect(() => {
+    if (!profile) return;
+    const school = getSavedSchoolDetails(profile);
+    setData((prev) => ({
+      ...prev,
+      schoolName: prev.schoolName || school.schoolName,
+      kendra: prev.kendra || school.kendra || "",
+      taluka: prev.taluka || school.taluka,
+      district: prev.district || school.district,
+      udise: prev.udise || school.schoolCode,
+    }));
+  }, [profile]);
+
+  const update = <K extends keyof AdmissionFormData>(
+    key: K,
+    value: AdmissionFormData[K]
+  ) => {
+    setData((prev) => ({ ...prev, [key]: value }));
+    if (key === "studentFullName") {
+      onNameChange(String(value));
+    }
+  };
+
+  const dobNum = formatDateDDMMYYYY(data.dob);
+  const dobWords = formatDobInWords(data.dob);
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Left Form */}
+      <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-lg font-black text-slate-900">शाळा प्रवेश अर्ज</h2>
+            <p className="text-xs text-slate-500 font-medium">
+              माहिती भरा — उजव्या बाजूला अर्ज त्वरित तयार होईल.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+            <CheckCircle2 className="size-3" />
+            Live Preview
+          </span>
+        </div>
+
+        {/* School Details */}
+        <div className="space-y-2.5 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/70">
+          <div className="flex items-center gap-2 text-xs font-black text-slate-700 uppercase">
+            <Building2 className="size-3.5 text-indigo-600" />
+            <span>शाळेची माहिती</span>
+          </div>
+          <input
+            type="text"
+            value={data.schoolName}
+            onChange={(e) => update("schoolName", e.target.value)}
+            placeholder="शाळेचे नाव"
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={data.kendra}
+              onChange={(e) => update("kendra", e.target.value)}
+              placeholder="केंद्र"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="text"
+              value={data.taluka}
+              onChange={(e) => update("taluka", e.target.value)}
+              placeholder="तालुका"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="text"
+              value={data.district}
+              onChange={(e) => update("district", e.target.value)}
+              placeholder="जिल्हा"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="text"
+              value={data.udise}
+              onChange={(e) => update("udise", e.target.value)}
+              placeholder="UDISE क्रमांक"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="text"
+              value={data.academicYear}
+              onChange={(e) => update("academicYear", e.target.value)}
+              placeholder="शैक्षणिक वर्ष (उदा. 2026 - 27)"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="date"
+              value={data.applicationDate}
+              onChange={(e) => update("applicationDate", e.target.value)}
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+          </div>
+          <input
+            type="text"
+            value={data.applyingClass}
+            onChange={(e) => update("applyingClass", e.target.value)}
+            placeholder="प्रवेशाची इयत्ता (उदा. १ ली)"
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+          />
+        </div>
+
+        {/* Student Details */}
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-2 text-xs font-black text-slate-700 uppercase">
+            <User className="size-3.5 text-indigo-600" />
+            <span>विद्यार्थी व पालक माहिती</span>
+          </div>
+
+          <input
+            type="text"
+            value={data.studentFullName}
+            onChange={(e) => update("studentFullName", e.target.value)}
+            placeholder="विद्यार्थ्याचे संपूर्ण नाव (आडनाव, नाव, वडिलांचे नाव)"
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={data.motherName}
+              onChange={(e) => update("motherName", e.target.value)}
+              placeholder="आईचे नाव"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <select
+              value={data.gender}
+              onChange={(e) => update("gender", e.target.value as any)}
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            >
+              <option value="मुलगा">मुलगा</option>
+              <option value="मुलगी">मुलगी</option>
+              <option value="इतर">इतर</option>
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                जन्मदिनांक
+              </label>
+              <input
+                type="date"
+                value={data.dob}
+                onChange={(e) => update("dob", e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                जन्मस्थळ
+              </label>
+              <input
+                type="text"
+                value={data.birthPlace}
+                onChange={(e) => update("birthPlace", e.target.value)}
+                placeholder="गाव, तालुका, जिल्हा, राज्य"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={data.nationalityAndMotherTongue}
+              onChange={(e) => update("nationalityAndMotherTongue", e.target.value)}
+              placeholder="राष्ट्रीयत्व व मातृभाषा"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="text"
+              value={data.religionCasteCategory}
+              onChange={(e) => update("religionCasteCategory", e.target.value)}
+              placeholder="धर्म, जात व प्रवर्ग"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={data.aadharNo}
+              onChange={(e) => update("aadharNo", e.target.value)}
+              placeholder="आधार क्रमांक (असल्यास)"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="text"
+              value={data.studentIdOrPen}
+              onChange={(e) => update("studentIdOrPen", e.target.value)}
+              placeholder="विद्यार्थी आयडी / PEN"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={data.previousSchoolAndClass}
+              onChange={(e) => update("previousSchoolAndClass", e.target.value)}
+              placeholder="पूर्वीची शाळा व इयत्ता"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="text"
+              value={data.previousLcNoAndDate}
+              onChange={(e) => update("previousLcNoAndDate", e.target.value)}
+              placeholder="पूर्वीच्या शाळेचा दाखला क्र. व दि."
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={data.disabilityType}
+              onChange={(e) => update("disabilityType", e.target.value)}
+              placeholder="दिव्यांगत्व असल्यास प्रकार"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="text"
+              value={data.parentNameAndRelation}
+              onChange={(e) => update("parentNameAndRelation", e.target.value)}
+              placeholder="पालकाचे नाव व नाते"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={data.parentOccupation}
+              onChange={(e) => update("parentOccupation", e.target.value)}
+              placeholder="पालकाचा व्यवसाय"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+            <input
+              type="text"
+              value={data.mobileNo}
+              onChange={(e) => update("mobileNo", e.target.value)}
+              placeholder="मोबाईल क्रमांक"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+            />
+          </div>
+
+          <input
+            type="text"
+            value={data.fullAddress}
+            onChange={(e) => update("fullAddress", e.target.value)}
+            placeholder="संपूर्ण पत्ता"
+            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+          />
+
+          {/* Documents Checklist */}
+          <div className="pt-1">
+            <p className="text-xs font-bold text-slate-700 mb-1.5">
+              सोबत जोडलेली कागदपत्रे:
+            </p>
+            <div className="grid grid-cols-2 gap-1.5 text-xs font-medium text-slate-700">
+              {(
+                [
+                  ["docBirthProof", "जन्माचा पुरावा"],
+                  ["docAadhar", "आधार प्रत"],
+                  ["docLc", "शाळा सोडल्याचा दाखला"],
+                  ["docCaste", "जातीचा दाखला"],
+                  ["docPhoto", "फोटो"],
+                  ["docOther", "इतर"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={data[key]}
+                    onChange={(e) => update(key, e.target.checked)}
+                    className="size-3.5 rounded border-slate-300 text-indigo-600"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Office Use */}
+          <div className="bg-slate-50/80 p-3 rounded-2xl border border-slate-200/70 space-y-2">
+            <p className="text-xs font-black text-slate-700">कार्यालयीन वापरासाठी</p>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={data.officeAdmissionStatus}
+                onChange={(e) => update("officeAdmissionStatus", e.target.value as any)}
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl"
+              >
+                <option value="">प्रवेश दिला / नाही</option>
+                <option value="प्रवेश दिला">प्रवेश दिला</option>
+                <option value="नाही">नाही</option>
+              </select>
+              <input
+                type="text"
+                value={data.officeClassAndDivision}
+                onChange={(e) => update("officeClassAndDivision", e.target.value)}
+                placeholder="इयत्ता व तुकडी"
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl"
+              />
+              <input
+                type="date"
+                value={data.officeDate}
+                onChange={(e) => update("officeDate", e.target.value)}
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl"
+              />
+              <input
+                type="text"
+                value={data.officeGrNo}
+                onChange={(e) => update("officeGrNo", e.target.value)}
+                placeholder="ज. रजि. क्र."
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right A4 Preview */}
+      <div className="lg:col-span-7">
+        <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-3 sm:p-5">
+          <div
+            ref={previewRef}
+            className="border border-slate-800 bg-white p-5 sm:p-6 text-slate-900 text-xs flex flex-col justify-between"
+          >
+            <div>
+              <h1 className="text-center text-lg sm:text-xl font-black text-slate-950 mb-3">
+                शाळा प्रवेश अर्ज
+              </h1>
+
+              <div className="space-y-1 text-xs mb-3">
+                <div className="flex justify-between gap-4">
+                  <span>
+                    <span className="font-bold">शाळेचे नाव:</span>{" "}
+                    {data.schoolName || "________________________"}
+                  </span>
+                  <span>
+                    <span className="font-bold">केंद्र:</span>{" "}
+                    {data.kendra || "________________"}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span>
+                    <span className="font-bold">तालुका:</span>{" "}
+                    {data.taluka || "____________"}
+                  </span>
+                  <span>
+                    <span className="font-bold">जिल्हा:</span>{" "}
+                    {data.district || "____________"}
+                  </span>
+                  <span>
+                    <span className="font-bold">UDISE क्रमांक:</span>{" "}
+                    {data.udise || "____________"}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span>
+                    <span className="font-bold">शैक्षणिक वर्ष:</span>{" "}
+                    {data.academicYear || "२०___ - २०___"}
+                  </span>
+                  <span>
+                    <span className="font-bold">अर्ज दिनांक:</span>{" "}
+                    {formatDateDDMMYYYY(data.applicationDate) || "____ / ____ / २०____"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="text-xs leading-relaxed mb-2.5">
+                <p className="font-bold">प्रति, मा. मुख्याध्यापक,</p>
+                <p>
+                  माझ्या पाल्यास आपल्या शाळेत इयत्ता{" "}
+                  <span className="font-bold underline decoration-dotted px-1">
+                    {data.applyingClass || "________"}
+                  </span>{" "}
+                  मध्ये प्रवेश मिळावा, ही विनंती. पाल्याची माहिती खालीलप्रमाणे आहे.
+                </p>
+              </div>
+
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-200/80 border border-slate-800">
+                    <th className="w-[42%] px-2.5 py-1.5 text-left font-black border-r border-slate-800">
+                      तपशील
+                    </th>
+                    <th className="px-2.5 py-1.5 text-left font-black">माहिती</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    [
+                      "विद्यार्थ्याचे संपूर्ण नाव\n(आडनाव, नाव, वडिलांचे नाव)",
+                      data.studentFullName,
+                    ],
+                    ["आईचे नाव", data.motherName],
+                    ["लिंग", data.gender],
+                    ["जन्मदिनांक (अंकी)", dobNum],
+                    ["जन्मदिनांक (अक्षरी)", dobWords],
+                    ["जन्मस्थळ (गाव, तालुका, जिल्हा, राज्य)", data.birthPlace],
+                    ["राष्ट्रीयत्व व मातृभाषा", data.nationalityAndMotherTongue],
+                    ["धर्म, जात व प्रवर्ग", data.religionCasteCategory],
+                    ["आधार क्रमांक (असल्यास)", data.aadharNo],
+                    ["पूर्वीची शाळा व इयत्ता (असल्यास)", data.previousSchoolAndClass],
+                    ["पूर्वीच्या शाळेचा दाखला क्रमांक व दिनांक", data.previousLcNoAndDate],
+                    ["विद्यार्थी आयडी / PEN (असल्यास)", data.studentIdOrPen],
+                    ["दिव्यांगत्व असल्यास प्रकार", data.disabilityType],
+                    ["पालकाचे नाव व विद्यार्थ्यांशी नाते", data.parentNameAndRelation],
+                    ["पालकाचा व्यवसाय", data.parentOccupation],
+                    ["मोबाईल क्रमांक", data.mobileNo],
+                    ["संपूर्ण पत्ता", data.fullAddress],
+                  ].map(([label, val], i) => (
+                    <tr key={i} className="border border-slate-800">
+                      <td className="px-2.5 py-1 font-bold border-r border-slate-800 whitespace-pre-line text-left align-top">
+                        {label}
+                      </td>
+                      <td className="px-2.5 py-1 font-medium text-left align-top">
+                        {val || ""}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div className="mt-2.5 text-[11px] space-y-1">
+                <p>
+                  <span className="font-bold">सोबत जोडलेली कागदपत्रे (✓ करा):</span>{" "}
+                  {data.docBirthProof ? "☑" : "☐"} जन्माचा पुरावा{"  "}
+                  {data.docAadhar ? "☑" : "☐"} आधार प्रत{"  "}
+                  {data.docLc ? "☑" : "☐"} शाळा सोडल्याचा दाखला{"  "}
+                  {data.docCaste ? "☑" : "☐"} जातीचा दाखला{"  "}
+                  {data.docPhoto ? "☑" : "☐"} फोटो{"  "}
+                  {data.docOther ? "☑" : "☐"} इतर
+                </p>
+                <p>वरील माहिती माझ्या माहितीप्रमाणे खरी आहे.</p>
+              </div>
+
+              <div className="mt-6 flex justify-end">
+                <div className="text-center border-t border-slate-800 pt-1 px-4 text-[11px] font-bold">
+                  पालकाची सही व नाव
+                </div>
+              </div>
+            </div>
+
+            {/* Office Use Box */}
+            <div className="mt-4 border border-slate-800 p-2.5 text-[11px] space-y-3">
+              <p className="font-black">कार्यालयीन वापरासाठी</p>
+              <div className="flex flex-wrap justify-between gap-2">
+                <span>
+                  प्रवेश दिला / नाही:{" "}
+                  <span className="font-bold">
+                    {data.officeAdmissionStatus || "________"}
+                  </span>
+                </span>
+                <span>
+                  इयत्ता व तुकडी:{" "}
+                  <span className="font-bold">
+                    {data.officeClassAndDivision || "________"}
+                  </span>
+                </span>
+                <span>
+                  दिनांक:{" "}
+                  <span className="font-bold">
+                    {formatDateDDMMYYYY(data.officeDate) || "____/____/२०____"}
+                  </span>
+                </span>
+                <span>
+                  ज. रजि. क्र.:{" "}
+                  <span className="font-bold">{data.officeGrNo || "________"}</span>
+                </span>
+              </div>
+
+              <div className="pt-6 flex justify-between items-end font-bold">
+                <div className="border-t border-slate-800 pt-1 px-3">
+                  वर्गशिक्षकाची सही
+                </div>
+                <div className="border-t border-slate-800 pt-1 px-3">
+                  मुख्याध्यापकाची सही व शिक्का
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

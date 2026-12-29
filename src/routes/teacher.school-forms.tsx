@@ -18,10 +18,21 @@ import {
   Sparkles,
   CheckCircle2,
   ChevronRight,
+  ClipboardList,
+  BookMarked,
+  CalendarClock,
+  Table2,
+  Utensils,
 } from "lucide-react";
 import { TeacherHeader } from "@/components/teacher/TeacherHeader";
 import { TeacherSidebar } from "@/components/teacher/TeacherSidebar";
 import { useAuth } from "@/hooks/use-auth";
+import { downloadElementsAsPdf } from "@/components/teacher/school-forms/shared";
+import { AdmissionFormView } from "@/components/teacher/school-forms/AdmissionFormView";
+import { NirgamUtaraView } from "@/components/teacher/school-forms/NirgamUtaraView";
+import { LeaveApplicationView } from "@/components/teacher/school-forms/LeaveApplicationView";
+import { MasikPatrakView } from "@/components/teacher/school-forms/MasikPatrakView";
+import { PoshanAharPramanpatraView } from "@/components/teacher/school-forms/PoshanAharPramanpatraView";
 
 export const Route = createFileRoute("/teacher/school-forms")({
   component: SchoolFormsPage,
@@ -257,23 +268,57 @@ function createInitialLeavingState(profile: any): LeavingCertificateData {
 
 async function downloadElementAsPdf(
   el: HTMLElement,
-  prefix: string,
-  studentName: string
+  options: {
+    prefix: string;
+    studentName: string;
+    orientation: "portrait" | "landscape";
+    targetWidthPx: number;
+    targetMinHeightPx: number;
+  }
 ) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
     import("html2canvas-pro"),
     import("jspdf"),
   ]);
 
+  const { prefix, studentName, orientation, targetWidthPx, targetMinHeightPx } = options;
+
   const canvas = await html2canvas(el, {
     scale: 2,
     useCORS: true,
     logging: false,
     backgroundColor: "#ffffff",
+    windowWidth: targetWidthPx,
+    scrollX: 0,
+    scrollY: 0,
+    onclone: (clonedDoc: Document, clonedEl: HTMLElement) => {
+      let parent = clonedEl.parentElement;
+      while (parent && parent !== clonedDoc.body) {
+        parent.style.transform = "none";
+        (parent.style as any).zoom = "1";
+        parent.style.width = "auto";
+        parent.style.maxWidth = "none";
+        parent.style.minWidth = "auto";
+        parent.style.overflow = "visible";
+        parent = parent.parentElement;
+      }
+      clonedEl.style.width = `${targetWidthPx}px`;
+      clonedEl.style.minWidth = `${targetWidthPx}px`;
+      clonedEl.style.maxWidth = `${targetWidthPx}px`;
+      clonedEl.style.minHeight = `${targetMinHeightPx}px`;
+      clonedEl.style.display = "flex";
+      clonedEl.style.flexDirection = "column";
+      clonedEl.style.justifyContent = "space-between";
+      clonedEl.style.margin = "0";
+      clonedEl.style.boxShadow = "none";
+      clonedEl.style.backgroundColor = "#ffffff";
+      clonedEl.style.fontFamily = '"Noto Sans Devanagari", "Segoe UI", Arial, sans-serif';
+      clonedEl.style.letterSpacing = "0px";
+      clonedEl.style.wordSpacing = "1px";
+    },
   });
 
   const imgData = canvas.toDataURL("image/png");
-  const orientation = canvas.width >= canvas.height ? "landscape" : "portrait";
   const pdf = new jsPDF({
     orientation,
     unit: "mm",
@@ -282,7 +327,7 @@ async function downloadElementAsPdf(
 
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
-  const margin = 10;
+  const margin = 8;
   const maxWidth = pageWidth - margin * 2;
   const maxHeight = pageHeight - margin * 2;
 
@@ -290,7 +335,7 @@ async function downloadElementAsPdf(
   const renderWidth = canvas.width * ratio;
   const renderHeight = canvas.height * ratio;
   const offsetX = (pageWidth - renderWidth) / 2;
-  const offsetY = (pageHeight - renderHeight) / 2;
+  const offsetY = margin;
 
   pdf.addImage(imgData, "PNG", offsetX, offsetY, renderWidth, renderHeight);
 
@@ -393,7 +438,9 @@ function SchoolDetailsFields({
 
 function SchoolFormsPage() {
   const { profile } = useAuth();
-  const [selectedForm, setSelectedForm] = useState<"hub" | "bonafide" | "leaving">("hub");
+  const [selectedForm, setSelectedForm] = useState<
+    "hub" | "bonafide" | "leaving" | "admission" | "nirgam" | "leave" | "masik-patrak" | "poshan-ahar"
+  >("hub");
   const [formData, setFormData] = useState<BonafideData>(() =>
     createInitialBonafideState(profile)
   );
@@ -401,9 +448,17 @@ function SchoolFormsPage() {
     createInitialLeavingState(profile)
   );
   const [isDownloading, setIsDownloading] = useState(false);
+  const [subResetSignal, setSubResetSignal] = useState(0);
+  const [subDocName, setSubDocName] = useState("");
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const certificateRef = useRef<HTMLDivElement | null>(null);
   const leavingCertificateRef = useRef<HTMLDivElement | null>(null);
+  const admissionRef = useRef<HTMLDivElement | null>(null);
+  const nirgamRef = useRef<HTMLDivElement | null>(null);
+  const leaveRef = useRef<HTMLDivElement | null>(null);
+  const masikPage1Ref = useRef<HTMLDivElement | null>(null);
+  const masikPage2Ref = useRef<HTMLDivElement | null>(null);
+  const poshanRef = useRef<HTMLDivElement | null>(null);
 
   // Sync school details from profile when profile loads if fields are still empty
   useEffect(() => {
@@ -457,26 +512,85 @@ function SchoolFormsPage() {
       setLeavingData(createInitialLeavingState(profile));
       return;
     }
-    setFormData(createInitialBonafideState(profile));
-    if (photoInputRef.current) {
-      photoInputRef.current.value = "";
+    if (selectedForm === "bonafide") {
+      setFormData(createInitialBonafideState(profile));
+      if (photoInputRef.current) {
+        photoInputRef.current.value = "";
+      }
+      return;
     }
+    setSubResetSignal((n) => n + 1);
   };
 
   const handleDownloadPdf = async () => {
-    const isLeaving = selectedForm === "leaving";
-    const el = isLeaving ? leavingCertificateRef.current : certificateRef.current;
-    if (!el || isDownloading) return;
+    if (isDownloading) return;
 
     setIsDownloading(true);
     try {
-      await downloadElementAsPdf(
-        el,
-        isLeaving ? "Leaving_Certificate" : "Bonafide",
-        isLeaving
-          ? leavingData.studentNameEnglish || leavingData.studentName
-          : formData.studentName
-      );
+      if (selectedForm === "bonafide" && certificateRef.current) {
+        await downloadElementAsPdf(certificateRef.current, {
+          prefix: "Bonafide",
+          studentName: formData.studentName,
+          orientation: "landscape",
+          targetWidthPx: 1040,
+          targetMinHeightPx: 718,
+        });
+      } else if (selectedForm === "leaving" && leavingCertificateRef.current) {
+        await downloadElementAsPdf(leavingCertificateRef.current, {
+          prefix: "Leaving_Certificate",
+          studentName: leavingData.studentNameEnglish || leavingData.studentName,
+          orientation: "portrait",
+          targetWidthPx: 794,
+          targetMinHeightPx: 1110,
+        });
+      } else if (selectedForm === "admission" && admissionRef.current) {
+        await downloadElementsAsPdf([admissionRef.current], {
+          prefix: "Admission_Form",
+          nameSuffix: subDocName,
+          orientation: "portrait",
+          targetWidthPx: 794,
+          targetMinHeightPx: 1110,
+        });
+      } else if (selectedForm === "nirgam" && nirgamRef.current) {
+        await downloadElementsAsPdf([nirgamRef.current], {
+          prefix: "Nirgam_Utara",
+          nameSuffix: subDocName,
+          orientation: "portrait",
+          targetWidthPx: 794,
+          targetMinHeightPx: 1110,
+        });
+      } else if (selectedForm === "leave" && leaveRef.current) {
+        await downloadElementsAsPdf([leaveRef.current], {
+          prefix: "Leave_Application",
+          nameSuffix: subDocName,
+          orientation: "portrait",
+          targetWidthPx: 794,
+          targetMinHeightPx: 1110,
+        });
+      } else if (
+        selectedForm === "masik-patrak" &&
+        masikPage1Ref.current &&
+        masikPage2Ref.current
+      ) {
+        await downloadElementsAsPdf(
+          [masikPage1Ref.current, masikPage2Ref.current],
+          {
+            prefix: "Masik_Patrak",
+            nameSuffix: subDocName,
+            orientation: "landscape",
+            targetWidthPx: 1120,
+            targetMinHeightPx: 750,
+          }
+        );
+      } else if (selectedForm === "poshan-ahar" && poshanRef.current) {
+        await downloadElementsAsPdf([poshanRef.current], {
+          prefix: "Poshan_Ahar_Pramanpatra",
+          nameSuffix: subDocName,
+          orientation: "landscape",
+          targetWidthPx: 1040,
+          targetMinHeightPx: 718,
+        });
+      }
     } catch (err) {
       console.error("Failed to generate PDF:", err);
     } finally {
@@ -552,6 +666,16 @@ function SchoolFormsPage() {
                   ? "शाळा फॉर्म्स (School Forms)"
                   : selectedForm === "leaving"
                   ? "शाळा सोडल्याचा दाखला (Leaving Certificate)"
+                  : selectedForm === "admission"
+                  ? "शाळा प्रवेश अर्ज (Admission Form)"
+                  : selectedForm === "nirgam"
+                  ? "निर्गम उतारा (General Register Extract)"
+                  : selectedForm === "leave"
+                  ? "शिक्षक रजा अर्ज (Leave Application)"
+                  : selectedForm === "masik-patrak"
+                  ? "मासिक पत्रक (Monthly Return)"
+                  : selectedForm === "poshan-ahar"
+                  ? "पोषण आहार प्रमाणपत्र (Poshan Ahar)"
                   : "बोनाफाईड प्रमाणपत्र (Bonafide Certificate)"}
               </span>
             </div>
@@ -674,8 +798,219 @@ function SchoolFormsPage() {
                     <ChevronRight className="size-4 group-hover:translate-x-1 transition-transform" />
                   </div>
                 </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.02, y: -3 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setSubDocName("");
+                    setSelectedForm("admission");
+                  }}
+                  className="text-left bg-white rounded-3xl p-6 border border-slate-200 hover:border-emerald-300 shadow-sm hover:shadow-xl transition-all group cursor-pointer flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="size-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                        <ClipboardList className="size-6" />
+                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <Sparkles className="size-3" />
+                        उपलब्ध
+                      </span>
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900">
+                        शाळा प्रवेश अर्ज (Admission Form)
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                        नवीन प्रवेशासाठी विद्यार्थी व पालक माहिती, कागदपत्रे चेकलिस्टसह अर्ज तयार करून A4 PDF डाउनलोड करा.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs font-black text-emerald-600 group-hover:text-emerald-700">
+                    <span>फॉर्म उघडा (Open Form)</span>
+                    <ChevronRight className="size-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.02, y: -3 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setSubDocName("");
+                    setSelectedForm("nirgam");
+                  }}
+                  className="text-left bg-white rounded-3xl p-6 border border-slate-200 hover:border-amber-300 shadow-sm hover:shadow-xl transition-all group cursor-pointer flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="size-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                        <BookMarked className="size-6" />
+                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <Sparkles className="size-3" />
+                        उपलब्ध
+                      </span>
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900">
+                        निर्गम उतारा (जनरल रजिस्टर उतारा)
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                        जनरल रजिस्टरमधील नोंदीनुसार विद्यार्थ्याचा अधिकृत निर्गम उतारा तयार करून A4 PDF डाउनलोड करा.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs font-black text-amber-600 group-hover:text-amber-700">
+                    <span>फॉर्म उघडा (Open Form)</span>
+                    <ChevronRight className="size-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.02, y: -3 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setSubDocName("");
+                    setSelectedForm("leave");
+                  }}
+                  className="text-left bg-white rounded-3xl p-6 border border-slate-200 hover:border-sky-300 shadow-sm hover:shadow-xl transition-all group cursor-pointer flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="size-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100 group-hover:bg-sky-600 group-hover:text-white transition-colors">
+                        <CalendarClock className="size-6" />
+                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <Sparkles className="size-3" />
+                        उपलब्ध
+                      </span>
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900">
+                        शिक्षक रजा अर्ज (Leave Application)
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                        रजा दिवस व शिल्लक आपोआप मोजणारा शिक्षक रजा अर्ज आणि कार्यालयीन मंजुरी फॉर्म तयार करा.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs font-black text-sky-600 group-hover:text-sky-700">
+                    <span>फॉर्म उघडा (Open Form)</span>
+                    <ChevronRight className="size-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.02, y: -3 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setSubDocName("");
+                    setSelectedForm("masik-patrak");
+                  }}
+                  className="text-left bg-white rounded-3xl p-6 border border-slate-200 hover:border-rose-300 shadow-sm hover:shadow-xl transition-all group cursor-pointer flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="size-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-100 group-hover:bg-rose-600 group-hover:text-white transition-colors">
+                        <Table2 className="size-6" />
+                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <Sparkles className="size-3" />
+                        उपलब्ध
+                      </span>
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900">
+                        मासिक पत्रक (Monthly Return)
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                        इयत्तानिहाय पट, शालेय योजना, जातवारी, शिक्षक व बालवाडी माहिती आपोआप बेरीज करून २-पानी A4 PDF काढा.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs font-black text-rose-600 group-hover:text-rose-700">
+                    <span>फॉर्म उघडा (Open Form)</span>
+                    <ChevronRight className="size-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.02, y: -3 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setSubDocName("");
+                    setSelectedForm("poshan-ahar");
+                  }}
+                  className="text-left bg-white rounded-3xl p-6 border border-slate-200 hover:border-orange-300 shadow-sm hover:shadow-xl transition-all group cursor-pointer flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="size-12 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center border border-orange-100 group-hover:bg-orange-600 group-hover:text-white transition-colors">
+                        <Utensils className="size-6" />
+                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <Sparkles className="size-3" />
+                        उपलब्ध
+                      </span>
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900">
+                        पोषण आहार प्रमाणपत्र (इ. १ ते ८)
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                        इंधन भाजीपाला अनुदान, स्वयंपाकी मानधन व खीर/नाचणी सत्व प्रमाण आपोआप मोजून A4 PDF काढा.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs font-black text-orange-600 group-hover:text-orange-700">
+                    <span>फॉर्म उघडा (Open Form)</span>
+                    <ChevronRight className="size-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </motion.button>
               </div>
             </div>
+          ) : selectedForm === "poshan-ahar" ? (
+            <PoshanAharPramanpatraView
+              profile={profile}
+              previewRef={poshanRef}
+              resetSignal={subResetSignal}
+              onNameChange={setSubDocName}
+            />
+          ) : selectedForm === "admission" ? (
+            <AdmissionFormView
+              profile={profile}
+              previewRef={admissionRef}
+              resetSignal={subResetSignal}
+              onNameChange={setSubDocName}
+            />
+          ) : selectedForm === "nirgam" ? (
+            <NirgamUtaraView
+              profile={profile}
+              previewRef={nirgamRef}
+              resetSignal={subResetSignal}
+              onNameChange={setSubDocName}
+            />
+          ) : selectedForm === "leave" ? (
+            <LeaveApplicationView
+              profile={profile}
+              previewRef={leaveRef}
+              resetSignal={subResetSignal}
+              onNameChange={setSubDocName}
+            />
+          ) : selectedForm === "masik-patrak" ? (
+            <MasikPatrakView
+              profile={profile}
+              page1Ref={masikPage1Ref}
+              page2Ref={masikPage2Ref}
+              resetSignal={subResetSignal}
+              onNameChange={setSubDocName}
+            />
           ) : selectedForm === "bonafide" ? (
             /* Bonafide Form + Live Preview */
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1016,13 +1351,13 @@ function SchoolFormsPage() {
 
               {/* Right Column: Live Generated Bonafide Certificate (Original Institutional Design) */}
               <div className="lg:col-span-7 print:col-span-12">
-                <div
-                  ref={certificateRef}
-                  className="bonafide-print-area bg-white rounded-3xl shadow-xl border border-slate-200 p-3 sm:p-5"
-                >
+                <div className="bonafide-print-area bg-white rounded-3xl shadow-xl border border-slate-200 p-3 sm:p-5">
                   {/* Outer Decorative Frame */}
-                  <div className="border-2 border-indigo-900 rounded-2xl p-1.5">
-                    <div className="border border-amber-600/70 rounded-xl p-5 sm:p-8 bg-gradient-to-b from-indigo-50/40 via-white to-amber-50/20 relative overflow-hidden">
+                  <div
+                    ref={certificateRef}
+                    className="border-2 border-indigo-900 rounded-2xl p-1.5 bg-white"
+                  >
+                    <div className="flex-1 flex flex-col justify-between border border-amber-600/70 rounded-xl p-5 sm:p-6 bg-gradient-to-b from-indigo-50/40 via-white to-amber-50/20 relative overflow-hidden">
                       {/* Subtle Corner Ornaments */}
                       <div className="absolute top-2 left-2 size-4 border-t-2 border-l-2 border-indigo-800/40 rounded-tl-sm pointer-events-none" />
                       <div className="absolute top-2 right-2 size-4 border-t-2 border-r-2 border-indigo-800/40 rounded-tr-sm pointer-events-none" />
@@ -1030,11 +1365,11 @@ function SchoolFormsPage() {
                       <div className="absolute bottom-2 right-2 size-4 border-b-2 border-r-2 border-indigo-800/40 rounded-br-sm pointer-events-none" />
 
                       {/* Institutional Header */}
-                      <div className="text-center space-y-1.5 pb-4 border-b-2 border-indigo-900/15">
-                        <div className="inline-flex items-center justify-center size-11 rounded-full bg-indigo-900 text-amber-300 shadow-sm mb-1">
+                      <div className="text-center space-y-1 pb-3 border-b-2 border-indigo-900/15">
+                        <div className="inline-flex items-center justify-center size-10 rounded-full bg-indigo-900 text-amber-300 shadow-sm mb-0.5">
                           <BookOpen className="size-5" />
                         </div>
-                        <h1 className="text-xl sm:text-2xl font-black text-indigo-950 tracking-tight">
+                        <h1 className="text-xl sm:text-2xl font-black text-indigo-950">
                           {formData.schoolName.trim() || "शाळेचे नाव (School Name)"}
                         </h1>
                         <p className="text-xs sm:text-sm font-semibold text-slate-600">
@@ -1062,16 +1397,16 @@ function SchoolFormsPage() {
                       </div>
 
                       {/* Title Ribbon */}
-                      <div className="flex items-center gap-3 my-4">
+                      <div className="flex items-center gap-3 my-3">
                         <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/70 to-indigo-900/40" />
-                        <div className="px-5 py-1.5 rounded-lg bg-indigo-900 text-white text-xs sm:text-sm font-black tracking-[0.18em] uppercase shadow-xs">
+                        <div className="px-5 py-1 rounded-lg bg-indigo-900 text-white text-xs sm:text-sm font-black tracking-[0.14em] uppercase shadow-xs">
                           Bonafide Certificate
                         </div>
                         <div className="h-px flex-1 bg-gradient-to-l from-transparent via-amber-500/70 to-indigo-900/40" />
                       </div>
 
                       {/* Reference & Date Bar */}
-                      <div className="flex items-center justify-between gap-3 flex-wrap text-xs sm:text-sm font-bold text-slate-700 bg-slate-50/90 px-3.5 py-2 rounded-xl border border-slate-200/80 mb-5">
+                      <div className="flex items-center justify-between gap-3 flex-wrap text-xs sm:text-sm font-bold text-slate-700 bg-slate-50/90 px-3.5 py-1.5 rounded-xl border border-slate-200/80 mb-3">
                         <div className="flex items-center gap-4 flex-wrap">
                           <span>
                             Sr. No. :{" "}
@@ -1104,8 +1439,8 @@ function SchoolFormsPage() {
                             This is to certify that the following details pertain to a bonafide student of this institution:
                           </p>
 
-                          <div className="rounded-xl border border-slate-200 bg-white/90 divide-y divide-slate-100 text-xs sm:text-sm">
-                            <div className="grid grid-cols-12 px-3.5 py-2 gap-2">
+                          <div className="rounded-xl border border-slate-200 bg-white/90 divide-y divide-slate-100 text-xs sm:text-sm text-left">
+                            <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
                                 Full Name of Student
                               </span>
@@ -1114,7 +1449,7 @@ function SchoolFormsPage() {
                               </span>
                             </div>
 
-                            <div className="grid grid-cols-12 px-3.5 py-2 gap-2">
+                            <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
                                 Mother&apos;s Name
                               </span>
@@ -1123,7 +1458,7 @@ function SchoolFormsPage() {
                               </span>
                             </div>
 
-                            <div className="grid grid-cols-12 px-3.5 py-2 gap-2">
+                            <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
                                 GR. No. / Register No.
                               </span>
@@ -1132,7 +1467,7 @@ function SchoolFormsPage() {
                               </span>
                             </div>
 
-                            <div className="grid grid-cols-12 px-3.5 py-2 gap-2">
+                            <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
                                 PRN No.
                               </span>
@@ -1141,7 +1476,7 @@ function SchoolFormsPage() {
                               </span>
                             </div>
 
-                            <div className="grid grid-cols-12 px-3.5 py-2 gap-2">
+                            <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
                                 Class & Academic Year
                               </span>
@@ -1153,7 +1488,7 @@ function SchoolFormsPage() {
                               </span>
                             </div>
 
-                            <div className="grid grid-cols-12 px-3.5 py-2 gap-2">
+                            <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
                                 Date of Birth
                               </span>
@@ -1173,7 +1508,7 @@ function SchoolFormsPage() {
                               </span>
                             </div>
 
-                            <div className="grid grid-cols-12 px-3.5 py-2 gap-2">
+                            <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
                                 Caste & Religion
                               </span>
@@ -1182,7 +1517,7 @@ function SchoolFormsPage() {
                               </span>
                             </div>
 
-                            <div className="grid grid-cols-12 px-3.5 py-2 gap-2">
+                            <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
                                 Reason
                               </span>
@@ -1777,11 +2112,11 @@ function SchoolFormsPage() {
 
               {/* Right Column: School Leaving Certificate Matching Requested Structure */}
               <div className="lg:col-span-7 print:col-span-12">
-                <div
-                  ref={leavingCertificateRef}
-                  className="bonafide-print-area bg-white rounded-2xl shadow-xl border border-slate-200 p-3 sm:p-5"
-                >
-                  <div className="border-2 border-slate-900 bg-white">
+                <div className="bonafide-print-area bg-white rounded-2xl shadow-xl border border-slate-200 p-3 sm:p-5">
+                  <div
+                    ref={leavingCertificateRef}
+                    className="border-2 border-slate-900 bg-white"
+                  >
                     {/* Top School Header */}
                     <div className="px-4 pt-4 pb-3 text-center space-y-1">
                       <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
@@ -2025,10 +2360,10 @@ function SchoolFormsPage() {
                           },
                         ].map((row, idx) => (
                           <tr key={idx} className="border-b border-slate-900">
-                            <td className="w-[44%] px-3.5 py-2 font-bold text-slate-950 border-r border-slate-900 whitespace-pre-line align-top">
+                            <td className="w-[44%] px-3.5 py-2.5 font-bold text-slate-950 border-r border-slate-900 whitespace-pre-line align-top text-left">
                               {row.label}
                             </td>
-                            <td className="px-3.5 py-2 font-medium text-slate-900 align-top">
+                            <td className="px-3.5 py-2.5 font-medium text-slate-900 align-top text-left">
                               {row.value}
                             </td>
                           </tr>
