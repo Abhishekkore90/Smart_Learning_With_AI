@@ -436,11 +436,40 @@ function SchoolDetailsFields({
   );
 }
 
+const CERT_MR_VALUES: Record<string, string> = {
+  Excellent: "उत्कृष्ट",
+  "Very Good": "खूप चांगली",
+  Good: "चांगली",
+  Satisfactory: "समाधानकारक",
+  "Needs Improvement": "सुधारणेची आवश्यकता",
+  Graduated: "उत्तीर्ण / शिक्षण पूर्ण",
+  "Transfer of Parents": "पालकांची बदली",
+  "Higher Studies": "पुढील शिक्षणासाठी",
+  "Change of School": "शाळा बदल",
+  "Going Elsewhere": "पुढील शिक्षणासाठी इतरत्र जात आहे",
+  "Passed & Promoted": "उत्तीर्ण व पुढील वर्गात प्रवेश",
+  "Completed Course": "अभ्यासक्रम पूर्ण",
+  Indian: "भारतीय",
+  Scholarship: "शिष्यवृत्ती",
+  "Bank Account": "बँक खाते",
+  "Aadhaar Card Update": "आधार कार्ड अद्ययावत",
+  "Bus / Railway Pass": "बस / रेल्वे पास",
+  "Admission Purpose": "प्रवेशासाठी",
+  "Caste / Income Certificate": "जात / उत्पन्न दाखला",
+  Other: "इतर",
+};
+
+function translateCertValue(val: string, certLang: "mr" | "en"): string {
+  if (certLang === "en") return val;
+  return CERT_MR_VALUES[val.trim()] || val;
+}
+
 function SchoolFormsPage() {
   const { profile } = useAuth();
   const [selectedForm, setSelectedForm] = useState<
     "hub" | "bonafide" | "leaving" | "admission" | "nirgam" | "leave" | "masik-patrak" | "poshan-ahar"
   >("hub");
+  const [certLang, setCertLang] = useState<"mr" | "en">("mr");
   const [formData, setFormData] = useState<BonafideData>(() =>
     createInitialBonafideState(profile)
   );
@@ -528,17 +557,20 @@ function SchoolFormsPage() {
     setIsDownloading(true);
     try {
       if (selectedForm === "bonafide" && certificateRef.current) {
-        await downloadElementAsPdf(certificateRef.current, {
+        await downloadElementsAsPdf([certificateRef.current], {
           prefix: "Bonafide",
-          studentName: formData.studentName,
-          orientation: "landscape",
-          targetWidthPx: 1040,
-          targetMinHeightPx: 718,
+          nameSuffix: formData.studentName || "Certificate",
+          orientation: "portrait",
+          targetWidthPx: 794,
+          targetMinHeightPx: 1000,
         });
       } else if (selectedForm === "leaving" && leavingCertificateRef.current) {
-        await downloadElementAsPdf(leavingCertificateRef.current, {
+        await downloadElementsAsPdf([leavingCertificateRef.current], {
           prefix: "Leaving_Certificate",
-          studentName: leavingData.studentNameEnglish || leavingData.studentName,
+          nameSuffix:
+            leavingData.studentNameEnglish ||
+            leavingData.studentName ||
+            "Certificate",
           orientation: "portrait",
           targetWidthPx: 794,
           targetMinHeightPx: 1110,
@@ -681,7 +713,33 @@ function SchoolFormsPage() {
             </div>
 
             {selectedForm !== "hub" && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                {(selectedForm === "bonafide" || selectedForm === "leaving") && (
+                  <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setCertLang("mr")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                        certLang === "mr"
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "text-slate-700 hover:text-slate-950"
+                      }`}
+                    >
+                      मराठी
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCertLang("en")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                        certLang === "en"
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "text-slate-700 hover:text-slate-950"
+                      }`}
+                    >
+                      English
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={handleReset}
@@ -964,7 +1022,7 @@ function SchoolFormsPage() {
                         पोषण आहार प्रमाणपत्र (इ. १ ते ८)
                       </h2>
                       <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
-                        इंधन भाजीपाला अनुदान, स्वयंपाकी मानधन व खीर/नाचणी सत्व प्रमाण आपोआप मोजून A4 PDF काढा.
+                        इंधन भाजीपाला अनुदान व स्वयंपाकी मानधन आपोआप मोजून A4 PDF काढा.
                       </p>
                     </div>
                   </div>
@@ -1370,27 +1428,30 @@ function SchoolFormsPage() {
                           <BookOpen className="size-5" />
                         </div>
                         <h1 className="text-xl sm:text-2xl font-black text-indigo-950">
-                          {formData.schoolName.trim() || "शाळेचे नाव (School Name)"}
+                          {formData.schoolName.trim() ||
+                            (certLang === "mr" ? "शाळेचे नाव" : "School Name")}
                         </h1>
                         <p className="text-xs sm:text-sm font-semibold text-slate-600">
-                          Taluka :{" "}
+                          {certLang === "mr" ? "तालुका :" : "Taluka :"}{" "}
                           <span className="text-slate-900">
                             {formData.taluka.trim() || "—"}
                           </span>
                           {"  |  "}
-                          District :{" "}
+                          {certLang === "mr" ? "जिल्हा :" : "District :"}{" "}
                           <span className="text-slate-900">
                             {formData.district.trim() || "—"}
                           </span>
                           {"  |  "}
-                          Pin Code :{" "}
+                          {certLang === "mr" ? "पिन कोड :" : "Pin Code :"}{" "}
                           <span className="text-slate-900">
                             {formData.pinCode.trim() || "—"}
                           </span>
                         </p>
                         <div className="pt-0.5">
                           <span className="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100/80 text-indigo-900 border border-indigo-200">
-                            School / UDISE Code No :{" "}
+                            {certLang === "mr"
+                              ? "शाळा / UDISE कोड क्र. :"
+                              : "School / UDISE Code No :"}{" "}
                             {formData.schoolCode.trim() || "—"}
                           </span>
                         </div>
@@ -1400,7 +1461,9 @@ function SchoolFormsPage() {
                       <div className="flex items-center gap-3 my-3">
                         <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/70 to-indigo-900/40" />
                         <div className="px-5 py-1 rounded-lg bg-indigo-900 text-white text-xs sm:text-sm font-black tracking-[0.14em] uppercase shadow-xs">
-                          Bonafide Certificate
+                          {certLang === "mr"
+                            ? "बोनाफाईड प्रमाणपत्र"
+                            : "Bonafide Certificate"}
                         </div>
                         <div className="h-px flex-1 bg-gradient-to-l from-transparent via-amber-500/70 to-indigo-900/40" />
                       </div>
@@ -1409,14 +1472,14 @@ function SchoolFormsPage() {
                       <div className="flex items-center justify-between gap-3 flex-wrap text-xs sm:text-sm font-bold text-slate-700 bg-slate-50/90 px-3.5 py-1.5 rounded-xl border border-slate-200/80 mb-3">
                         <div className="flex items-center gap-4 flex-wrap">
                           <span>
-                            Sr. No. :{" "}
+                            {certLang === "mr" ? "अ.क्र. :" : "Sr. No. :"}{" "}
                             <span className="text-indigo-950 font-black">
                               {formData.srNo.trim() || "—"}
                             </span>
                           </span>
                           {formData.showOwNo && (
                             <span>
-                              O.W. No. :{" "}
+                              {certLang === "mr" ? "जावक क्र. :" : "O.W. No. :"}{" "}
                               <span className="text-indigo-950 font-black">
                                 {formData.owNo.trim() || "—"}
                               </span>
@@ -1425,7 +1488,7 @@ function SchoolFormsPage() {
                         </div>
                         <span className="inline-flex items-center gap-1.5">
                           <Calendar className="size-3.5 text-indigo-700" />
-                          Date :{" "}
+                          {certLang === "mr" ? "दिनांक :" : "Date :"}{" "}
                           <span className="text-indigo-950 font-black">
                             {formatDateDDMMYYYY(formData.date) || "—"}
                           </span>
@@ -1436,13 +1499,17 @@ function SchoolFormsPage() {
                       <div className="flex flex-col-reverse sm:flex-row gap-5 items-start">
                         <div className="flex-1 w-full space-y-3">
                           <p className="text-xs sm:text-sm text-slate-700 font-semibold italic">
-                            This is to certify that the following details pertain to a bonafide student of this institution:
+                            {certLang === "mr"
+                              ? "प्रमाणित करण्यात येते की, खालील माहिती ही या शाळेतील विद्यार्थ्याच्या नोंदवहीनुसार आहे:"
+                              : "This is to certify that the following details pertain to a bonafide student of this institution:"}
                           </p>
 
                           <div className="rounded-xl border border-slate-200 bg-white/90 divide-y divide-slate-100 text-xs sm:text-sm text-left">
                             <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
-                                Full Name of Student
+                                {certLang === "mr"
+                                  ? "विद्यार्थ्याचे पूर्ण नाव"
+                                  : "Full Name of Student"}
                               </span>
                               <span className="col-span-7 font-black text-slate-950">
                                 {formData.studentName.trim() || "—"}
@@ -1451,7 +1518,7 @@ function SchoolFormsPage() {
 
                             <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
-                                Mother&apos;s Name
+                                {certLang === "mr" ? "आईचे नाव" : "Mother's Name"}
                               </span>
                               <span className="col-span-7 font-bold text-slate-900">
                                 {formData.motherName.trim() || "—"}
@@ -1460,7 +1527,9 @@ function SchoolFormsPage() {
 
                             <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
-                                GR. No. / Register No.
+                                {certLang === "mr"
+                                  ? "ज. रजि. क्र. (GR. No.)"
+                                  : "GR. No. / Register No."}
                               </span>
                               <span className="col-span-7 font-bold text-slate-900">
                                 {formData.registerNo.trim() || "—"}
@@ -1469,7 +1538,7 @@ function SchoolFormsPage() {
 
                             <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
-                                PRN No.
+                                {certLang === "mr" ? "PRN क्र." : "PRN No."}
                               </span>
                               <span className="col-span-7 font-bold text-slate-900">
                                 {formData.prnNo.trim() || "—"}
@@ -1478,7 +1547,9 @@ function SchoolFormsPage() {
 
                             <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
-                                Class & Academic Year
+                                {certLang === "mr"
+                                  ? "इयत्ता व शैक्षणिक वर्ष"
+                                  : "Class & Academic Year"}
                               </span>
                               <span className="col-span-7 font-bold text-slate-900">
                                 {formData.studentClass.trim() || "—"}
@@ -1490,7 +1561,7 @@ function SchoolFormsPage() {
 
                             <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
-                                Date of Birth
+                                {certLang === "mr" ? "जन्मतारीख" : "Date of Birth"}
                               </span>
                               <span className="col-span-7 font-bold text-slate-900">
                                 {dobFormatted ? (
@@ -1510,7 +1581,9 @@ function SchoolFormsPage() {
 
                             <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
-                                Caste & Religion
+                                {certLang === "mr"
+                                  ? "जात व धर्म"
+                                  : "Caste & Religion"}
                               </span>
                               <span className="col-span-7 font-bold text-slate-900">
                                 {casteAndReligionDisplay || "—"}
@@ -1519,10 +1592,13 @@ function SchoolFormsPage() {
 
                             <div className="grid grid-cols-12 px-3.5 py-1.5 gap-2">
                               <span className="col-span-5 font-bold text-slate-600">
-                                Reason
+                                {certLang === "mr" ? "कारण" : "Reason"}
                               </span>
                               <span className="col-span-7 font-bold text-slate-900">
-                                {reasonDisplay}
+                                {formData.reason === "Other"
+                                  ? formData.customReason.trim() ||
+                                    translateCertValue("Other", certLang)
+                                  : translateCertValue(reasonDisplay, certLang)}
                               </span>
                             </div>
                           </div>
@@ -1541,7 +1617,7 @@ function SchoolFormsPage() {
                               <div className="text-center px-2">
                                 <User className="size-7 text-slate-300 mx-auto mb-1" />
                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                  Photo
+                                  {certLang === "mr" ? "फोटो" : "Photo"}
                                 </span>
                               </div>
                             )}
@@ -1551,7 +1627,9 @@ function SchoolFormsPage() {
 
                       {/* Declaration */}
                       <p className="mt-5 text-xs sm:text-sm text-slate-700 font-medium leading-relaxed bg-indigo-50/50 px-3.5 py-2.5 rounded-xl border border-indigo-100">
-                        This student belongs to our school and all the information given above is true and correct as per the school general register.
+                        {certLang === "mr"
+                          ? "सदर विद्यार्थी हा आमच्या शाळेचा नियमित विद्यार्थी असून वरील सर्व माहिती शाळेच्या जनरल रजिस्टरनुसार खरी व बरोबर आहे."
+                          : "This student belongs to our school and all the information given above is true and correct as per the school general register."}
                       </p>
 
                       {/* Signatures */}
@@ -1559,14 +1637,16 @@ function SchoolFormsPage() {
                         <div className="text-center min-w-[130px]">
                           <div className="h-8" />
                           <div className="border-t border-slate-400 pt-1.5">
-                            Class Teacher
+                            {certLang === "mr" ? "वर्गशिक्षक" : "Class Teacher"}
                           </div>
                         </div>
 
                         <div className="text-center min-w-[150px]">
                           <div className="h-8" />
                           <div className="border-t border-slate-400 pt-1.5">
-                            Principal / Headmaster
+                            {certLang === "mr"
+                              ? "मुख्याध्यापक"
+                              : "Principal / Headmaster"}
                           </div>
                         </div>
                       </div>
@@ -2120,24 +2200,37 @@ function SchoolFormsPage() {
                     {/* Top School Header */}
                     <div className="px-4 pt-4 pb-3 text-center space-y-1">
                       <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
-                        {leavingData.schoolName.trim() || "शाळेचे नाव (School Name)"}
+                        {leavingData.schoolName.trim() ||
+                          (certLang === "mr" ? "शाळेचे नाव" : "School Name")}
                       </h1>
                       <p className="text-xs font-medium text-slate-800 pt-1">
-                        <span className="font-bold">Taluka :</span>{" "}
+                        <span className="font-bold">
+                          {certLang === "mr" ? "तालुका :" : "Taluka :"}
+                        </span>{" "}
                         {leavingData.taluka.trim() || "—"},{" "}
-                        <span className="font-bold">District :</span>{" "}
+                        <span className="font-bold">
+                          {certLang === "mr" ? "जिल्हा :" : "District :"}
+                        </span>{" "}
                         {leavingData.district.trim() || "—"},{" "}
-                        <span className="font-bold">Phone No :</span>{" "}
+                        <span className="font-bold">
+                          {certLang === "mr" ? "फोन क्र. :" : "Phone No :"}
+                        </span>{" "}
                         {leavingData.phoneNo.trim() || "—"}
                       </p>
                       <p className="text-xs font-medium text-slate-800">
-                        <span className="font-bold">UDISE No :</span>{" "}
+                        <span className="font-bold">
+                          {certLang === "mr" ? "UDISE क्र. :" : "UDISE No :"}
+                        </span>{" "}
                         {leavingData.schoolCode.trim() || "—"},{" "}
-                        <span className="font-bold">Board :</span>{" "}
+                        <span className="font-bold">
+                          {certLang === "mr" ? "बोर्ड :" : "Board :"}
+                        </span>{" "}
                         {leavingData.board.trim() || "State Board"}
                       </p>
                       <p className="text-xs font-medium text-slate-800">
-                        <span className="font-bold">Email :</span>{" "}
+                        <span className="font-bold">
+                          {certLang === "mr" ? "ईमेल :" : "Email :"}
+                        </span>{" "}
                         {leavingData.email.trim() || "—"}
                       </p>
 
@@ -2145,13 +2238,15 @@ function SchoolFormsPage() {
                       <div className="pt-2 grid grid-cols-12 items-end gap-2 text-left text-xs">
                         <div className="col-span-4 space-y-0.5 font-bold text-slate-900">
                           <div>
-                            Index No :{" "}
+                            {certLang === "mr" ? "इंडेक्स क्र. :" : "Index No :"}{" "}
                             <span className="font-semibold">
                               {leavingData.indexNo.trim()}
                             </span>
                           </div>
                           <div>
-                            Recognition No :{" "}
+                            {certLang === "mr"
+                              ? "मान्यता क्र. :"
+                              : "Recognition No :"}{" "}
                             <span className="font-semibold">
                               {leavingData.recognitionNo.trim()}
                             </span>
@@ -2160,19 +2255,21 @@ function SchoolFormsPage() {
 
                         <div className="col-span-4 text-center pb-0.5">
                           <span className="inline-block px-3.5 py-1 rounded-md border-2 border-slate-900 bg-indigo-50 text-slate-950 text-xs sm:text-sm font-black tracking-wide">
-                            School Leaving Certificate
+                            {certLang === "mr"
+                              ? "शाळा सोडल्याचा दाखला"
+                              : "School Leaving Certificate"}
                           </span>
                         </div>
 
                         <div className="col-span-4 space-y-0.5 font-bold text-slate-900 pl-2">
                           <div>
-                            Book No :{" "}
+                            {certLang === "mr" ? "बुक क्र. :" : "Book No :"}{" "}
                             <span className="font-semibold">
                               {leavingData.bookNo.trim()}
                             </span>
                           </div>
                           <div>
-                            Medium :{" "}
+                            {certLang === "mr" ? "माध्यम :" : "Medium :"}{" "}
                             <span className="font-semibold">
                               {leavingData.medium.trim() || "—"}
                             </span>
@@ -2183,28 +2280,36 @@ function SchoolFormsPage() {
 
                     {/* Statutory Warning Strip */}
                     <div className="border-t border-b border-slate-900 px-3 py-1.5 text-center text-[11px] font-medium text-slate-800 leading-snug">
-                      No changes are to be made in any entries, only issuance of leaving certificate by the authorized officer.
-                      <br />
-                      Teaching certificate with education will be taken.
+                      {certLang === "mr" ? (
+                        <>
+                          या दाखल्यातील कोणत्याही नोंदीत बदल करू नये; केवळ अधिकृत अधिकाऱ्यामार्फतच दाखला निर्गमित केला जाईल.
+                        </>
+                      ) : (
+                        <>
+                          No changes are to be made in any entries, only issuance of leaving certificate by the authorized officer.
+                          <br />
+                          Teaching certificate with education will be taken.
+                        </>
+                      )}
                     </div>
 
                     {/* 3-Column ID & Admission Grid */}
                     <div className="border-b border-slate-900 px-3.5 py-2 grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-1 text-xs font-bold text-slate-900">
                       <div className="space-y-1">
                         <div>
-                          GR. No. :{" "}
+                          {certLang === "mr" ? "ज. रजि. क्र. :" : "GR. No. :"}{" "}
                           <span className="font-semibold">
                             {leavingData.registerNo.trim()}
                           </span>
                         </div>
                         <div>
-                          SARAL ID :{" "}
+                          {certLang === "mr" ? "सरल आयडी :" : "SARAL ID :"}{" "}
                           <span className="font-semibold">
                             {leavingData.saralId.trim()}
                           </span>
                         </div>
                         <div>
-                          APAAR ID :{" "}
+                          {certLang === "mr" ? "अपार आयडी :" : "APAAR ID :"}{" "}
                           <span className="font-semibold">
                             {leavingData.apaarId.trim()}
                           </span>
@@ -2213,19 +2318,25 @@ function SchoolFormsPage() {
 
                       <div className="space-y-1">
                         <div>
-                          Admission date :{" "}
+                          {certLang === "mr"
+                            ? "प्रवेश दिनांक :"
+                            : "Admission date :"}{" "}
                           <span className="font-semibold">
                             {formatDateDDMMYYYY(leavingData.admissionDate)}
                           </span>
                         </div>
                         <div>
-                          Admission Class :{" "}
+                          {certLang === "mr"
+                            ? "प्रवेश इयत्ता :"
+                            : "Admission Class :"}{" "}
                           <span className="font-semibold">
                             {leavingData.admissionClass.trim()}
                           </span>
                         </div>
                         <div>
-                          Mother Tongue :{" "}
+                          {certLang === "mr"
+                            ? "मातृभाषा :"
+                            : "Mother Tongue :"}{" "}
                           <span className="font-semibold">
                             {leavingData.motherTongue.trim()}
                           </span>
@@ -2234,19 +2345,23 @@ function SchoolFormsPage() {
 
                       <div className="space-y-1">
                         <div>
-                          Educational Year :{" "}
+                          {certLang === "mr"
+                            ? "शैक्षणिक वर्ष :"
+                            : "Educational Year :"}{" "}
                           <span className="font-semibold">
                             {leavingData.educationalYear.trim()}
                           </span>
                         </div>
                         <div>
-                          Aadhar Card No :{" "}
+                          {certLang === "mr"
+                            ? "आधार कार्ड क्र. :"
+                            : "Aadhar Card No :"}{" "}
                           <span className="font-semibold">
                             {leavingData.aadharNo.trim()}
                           </span>
                         </div>
                         <div>
-                          PEN No :{" "}
+                          {certLang === "mr" ? "PEN क्र. :" : "PEN No :"}{" "}
                           <span className="font-semibold">
                             {leavingData.penNo.trim()}
                           </span>
@@ -2255,7 +2370,7 @@ function SchoolFormsPage() {
 
                       {leavingData.showOwNo && (
                         <div className="sm:col-span-3 pt-1 border-t border-slate-200">
-                          O.W. No. :{" "}
+                          {certLang === "mr" ? "जावक क्र. :" : "O.W. No. :"}{" "}
                           <span className="font-semibold">
                             {leavingData.owNo.trim()}
                           </span>
@@ -2268,7 +2383,10 @@ function SchoolFormsPage() {
                       <tbody>
                         {[
                           {
-                            label: "Full Name of Student",
+                            label:
+                              certLang === "mr"
+                                ? "विद्यार्थ्याचे पूर्ण नाव"
+                                : "Full Name of Student",
                             value: (
                               <>
                                 <span className="font-bold text-slate-950">
@@ -2285,23 +2403,34 @@ function SchoolFormsPage() {
                             ),
                           },
                           {
-                            label: "Mother's Name",
+                            label:
+                              certLang === "mr" ? "आईचे नाव" : "Mother's Name",
                             value: leavingData.motherName.trim(),
                           },
                           {
-                            label: "Religion",
+                            label: certLang === "mr" ? "धर्म" : "Religion",
                             value: leavingData.religion.trim(),
                           },
                           {
-                            label: "Caste - Sub Caste",
+                            label:
+                              certLang === "mr"
+                                ? "जात - पोटजात"
+                                : "Caste - Sub Caste",
                             value: leavingData.casteSubCaste.trim(),
                           },
                           {
-                            label: "Nationality",
-                            value: leavingData.nationality.trim(),
+                            label:
+                              certLang === "mr" ? "राष्ट्रीयत्व" : "Nationality",
+                            value: translateCertValue(
+                              leavingData.nationality.trim(),
+                              certLang
+                            ),
                           },
                           {
-                            label: "Date of Birth\n(Numerical and in words)",
+                            label:
+                              certLang === "mr"
+                                ? "जन्मदिनांक\n(अंकी व अक्षरी)"
+                                : "Date of Birth\n(Numerical and in words)",
                             value: formatDateDDMMYYYY(leavingData.dob) ? (
                               <>
                                 <span>{formatDateDDMMYYYY(leavingData.dob)}</span>
@@ -2316,47 +2445,67 @@ function SchoolFormsPage() {
                             ),
                           },
                           {
-                            label: "Place of Birth",
+                            label:
+                              certLang === "mr" ? "जन्मस्थळ" : "Place of Birth",
                             value: leavingData.placeOfBirth.trim(),
                           },
                           {
-                            label: "Previous School Name\nand Class",
+                            label:
+                              certLang === "mr"
+                                ? "पूर्वीची शाळा व इयत्ता"
+                                : "Previous School Name\nand Class",
                             value: leavingData.previousSchoolAndClass.trim(),
                           },
                           {
-                            label: "School leaving date",
+                            label:
+                              certLang === "mr"
+                                ? "शाळा सोडल्याचा दिनांक"
+                                : "School leaving date",
                             value: formatDateDDMMYYYY(leavingData.dateOfLeaving),
                           },
                           {
-                            label: "Student's Progress",
-                            value: leavingData.progress,
+                            label:
+                              certLang === "mr"
+                                ? "अभ्यासातील प्रगती"
+                                : "Student's Progress",
+                            value: translateCertValue(leavingData.progress, certLang),
                           },
                           {
-                            label: "Student's Conduct",
-                            value: leavingData.conduct,
+                            label:
+                              certLang === "mr" ? "वर्तणूक" : "Student's Conduct",
+                            value: translateCertValue(leavingData.conduct, certLang),
                           },
                           {
-                            label: "Class in which studying, since when",
-                            value: [
-                              leavingData.studentClass.trim(),
-                              leavingData.sinceWhen.trim(),
-                            ]
-                              .filter(Boolean)
-                              .join(" - ") || "—",
+                            label:
+                              certLang === "mr"
+                                ? "कोणत्या इयत्तेत व केव्हापासून शिकत होता"
+                                : "Class in which studying, since when",
+                            value:
+                              [
+                                leavingData.studentClass.trim(),
+                                leavingData.sinceWhen.trim(),
+                              ]
+                                .filter(Boolean)
+                                .join(" - ") || "—",
                           },
                           {
-                            label: "Reason for Leaving",
+                            label:
+                              certLang === "mr"
+                                ? "शाळा सोडण्याचे कारण"
+                                : "Reason for Leaving",
                             value:
                               leavingData.reason === "Other"
-                                ? leavingData.customReason.trim() || "Other"
-                                : leavingData.reason,
+                                ? leavingData.customReason.trim() ||
+                                  translateCertValue("Other", certLang)
+                                : translateCertValue(leavingData.reason, certLang),
                           },
                           {
-                            label: "Remarks",
+                            label: certLang === "mr" ? "शेरा" : "Remarks",
                             value:
                               leavingData.remark === "Other"
-                                ? leavingData.customRemark.trim() || "Other"
-                                : leavingData.remark,
+                                ? leavingData.customRemark.trim() ||
+                                  translateCertValue("Other", certLang)
+                                : translateCertValue(leavingData.remark, certLang),
                           },
                         ].map((row, idx) => (
                           <tr key={idx} className="border-b border-slate-900">
@@ -2373,16 +2522,23 @@ function SchoolFormsPage() {
 
                     {/* Certification Note & Signatures */}
                     <div className="px-4 py-3 text-center text-xs font-medium text-slate-900">
-                      This is to certify that the above information is as per the records of the institution.
+                      {certLang === "mr"
+                        ? "वरील माहिती शाळेच्या जनरल रजिस्टरमधील नोंदीनुसार खरी व बरोबर आहे."
+                        : "This is to certify that the above information is as per the records of the institution."}
                     </div>
 
                     <div className="px-5 pt-8 pb-4 flex items-end justify-between gap-4 text-xs sm:text-sm font-medium text-slate-900">
                       <div>
-                        Date : {formatDateDDMMYYYY(leavingData.certificatePrintDate)}
+                        {certLang === "mr" ? "दिनांक :" : "Date :"}{" "}
+                        {formatDateDDMMYYYY(leavingData.certificatePrintDate)}
                       </div>
-                      <div className="text-center min-w-[90px]">Clerk</div>
+                      <div className="text-center min-w-[90px]">
+                        {certLang === "mr" ? "लिपिक" : "Clerk"}
+                      </div>
                       <div className="text-center min-w-[140px]">
-                        Principal / Headmaster
+                        {certLang === "mr"
+                          ? "मुख्याध्यापक"
+                          : "Principal / Headmaster"}
                       </div>
                     </div>
                   </div>

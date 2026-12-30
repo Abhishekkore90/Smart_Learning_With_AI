@@ -622,16 +622,21 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
             });
           };
 
-          // 1. Check LocalStorage caches
+          // 1. Check LocalStorage caches (teacher-isolated when currentTeacherId is present)
           for (const sem of ["sem1", "sem2"]) {
             const altSem = sem === "sem1" ? "first" : "second";
-            const cacheKeys = [
-              `cce_marks_cache_${selectedClass}_${academicYear}_${sem}_${currentMedium}`,
-              `cce_marks_cache_${selectedClass}_${academicYear}_${sem}`,
-              `cce_marks_${selectedClass}_${academicYear}_${sem}`,
-              `cce_marks_${selectedClass}_${academicYear}_${altSem}`,
-              `cce_marks_cache_${selectedClass}_${academicYear}_${altSem}_${currentMedium}`,
-            ];
+            const cacheKeys = currentTeacherId
+              ? [
+                  `cce_marks_cache_${currentTeacherId}_${selectedClass}_${academicYear}_${sem}_${currentMedium}`,
+                  `cce_marks_cache_${currentTeacherId}_${selectedClass}_${academicYear}_${sem}`,
+                ]
+              : [
+                  `cce_marks_cache_${selectedClass}_${academicYear}_${sem}_${currentMedium}`,
+                  `cce_marks_cache_${selectedClass}_${academicYear}_${sem}`,
+                  `cce_marks_${selectedClass}_${academicYear}_${sem}`,
+                  `cce_marks_${selectedClass}_${academicYear}_${altSem}`,
+                  `cce_marks_cache_${selectedClass}_${academicYear}_${altSem}_${currentMedium}`,
+                ];
             for (const ck of cacheKeys) {
               try {
                 const cached = localStorage.getItem(ck);
@@ -640,13 +645,15 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
             }
           }
 
-          try {
-            const genCached = localStorage.getItem(`cce_marks_cache_${selectedClass}_${academicYear}`) ||
-                              localStorage.getItem(`cce_marks_${selectedClass}_${academicYear}`);
-            if (genCached) mergeData(JSON.parse(genCached));
-          } catch (e) { }
+          if (!currentTeacherId) {
+            try {
+              const genCached = localStorage.getItem(`cce_marks_cache_${selectedClass}_${academicYear}`) ||
+                                localStorage.getItem(`cce_marks_${selectedClass}_${academicYear}`);
+              if (genCached) mergeData(JSON.parse(genCached));
+            } catch (e) { }
+          }
 
-          // 2. Query Firestore cce_marks_v2 & cce_marks & Bunny CDN in parallel
+          // 2. Query Firestore cce_marks_v2 & cce_marks & Bunny CDN in parallel (teacher-isolated)
           const tasks = [];
           for (const sem of ["sem1", "sem2"]) {
             const altSem = sem === "sem1" ? "first" : "second";
@@ -660,11 +667,12 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
                 dIds.push(`${currentTeacherId}_${selectedClass}_${y}_${sem}`);
                 dIds.push(`${currentTeacherId}_${selectedClass}_${currentMedium}_${y}_${sem}`);
                 dIds.push(`${currentTeacherId}_${selectedClass}_${y}_${sem}_${currentMedium}`);
+              } else {
+                dIds.push(`${selectedClass}_${y}_${sem}`);
+                dIds.push(`${selectedClass}_${currentMedium}_${y}_${sem}`);
+                dIds.push(`${selectedClass}_${y}_${sem}_${currentMedium}`);
+                dIds.push(`${selectedClass}_${y}_${altSem}`);
               }
-              dIds.push(`${selectedClass}_${y}_${sem}`);
-              dIds.push(`${selectedClass}_${currentMedium}_${y}_${sem}`);
-              dIds.push(`${selectedClass}_${y}_${sem}_${currentMedium}`);
-              dIds.push(`${selectedClass}_${y}_${altSem}`);
             }
 
             for (const dId of dIds) {
@@ -674,16 +682,19 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
               );
             }
 
-            // Bunny CDN
+            // Bunny CDN (teacher-isolated)
             tasks.push(
               (async () => {
                 try {
                   const { fetchJsonFromBunny } = await import("@/lib/bunnyStorage");
-                  const bunnyPaths = [
-                    currentTeacherId ? `cce_results/${currentTeacherId}_${selectedClass}_${academicYear}_marks_${sem}.json` : null,
-                    `cce_results/${selectedClass}_${academicYear}_marks_${sem}.json`,
-                    `cce_results/${selectedClass}_${academicYear}_marks_${altSem}.json`,
-                  ].filter(Boolean);
+                  const bunnyPaths = (
+                    currentTeacherId
+                      ? [`cce_results/${currentTeacherId}_${selectedClass}_${academicYear}_marks_${sem}.json`]
+                      : [
+                          `cce_results/${selectedClass}_${academicYear}_marks_${sem}.json`,
+                          `cce_results/${selectedClass}_${academicYear}_marks_${altSem}.json`,
+                        ]
+                  ).filter(Boolean);
                   for (const bp of bunnyPaths) {
                     const bData = await fetchJsonFromBunny(bp).catch(() => null);
                     if (bData && typeof bData === "object") return { sem, bunnyData: bData };
@@ -695,11 +706,11 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
           }
 
           // General docs (without semester suffix)
-          const generalDocIds = [
-            docId,
-            currentTeacherId ? `${currentTeacherId}_${selectedClass}_${academicYear}` : null,
-            `${selectedClass}_${academicYear}_${currentMedium}`,
-          ].filter(Boolean);
+          const generalDocIds = (
+            currentTeacherId
+              ? [docId, `${currentTeacherId}_${selectedClass}_${academicYear}`]
+              : [docId, `${selectedClass}_${academicYear}_${currentMedium}`]
+          ).filter(Boolean);
 
           for (const gId of generalDocIds) {
             tasks.push(
@@ -804,10 +815,12 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
         // Task 4: Remarks Data (checking cce_remarks_v2 & cce_remarks for both sem1 & sem2 in parallel)
         (async () => {
           let mergedRemarks = {};
-          // 1. Check LocalStorage caches
+          // 1. Check LocalStorage caches (teacher-isolated when currentTeacherId is present)
           for (const sem of ["sem1", "sem2"]) {
             try {
-              const cacheKey = `cce_remarks_cache_${selectedClass}_${academicYear}_${sem}_${currentMedium}`;
+              const cacheKey = currentTeacherId
+                ? `cce_remarks_cache_${currentTeacherId}_${selectedClass}_${academicYear}_${sem}_${currentMedium}`
+                : `cce_remarks_cache_${selectedClass}_${academicYear}_${sem}_${currentMedium}`;
               const cached = localStorage.getItem(cacheKey);
               if (cached) {
                 const parsed = JSON.parse(cached);
@@ -821,17 +834,22 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
             } catch (e) { }
           }
 
-          // 2. Query Firestore cce_remarks_v2 & cce_remarks in parallel
+          // 2. Query Firestore cce_remarks_v2 & cce_remarks in parallel (teacher-isolated)
           const semList = ["sem1", "sem2"];
           const tasks = [];
           for (const sem of semList) {
-            const dIds = [
-              currentTeacherId ? `${currentTeacherId}_${selectedClass}_${academicYear}_${sem}_${currentMedium}` : null,
-              currentTeacherId ? `${currentTeacherId}_${selectedClass}_${academicYear}_${sem}` : null,
-              `${selectedClass}_${academicYear}_${sem}_${currentMedium}`,
-              `${selectedClass}_${academicYear}_${sem}`,
-              `${selectedClass}_${academicYear}`,
-            ].filter(Boolean);
+            const dIds = (
+              currentTeacherId
+                ? [
+                    `${currentTeacherId}_${selectedClass}_${academicYear}_${sem}_${currentMedium}`,
+                    `${currentTeacherId}_${selectedClass}_${academicYear}_${sem}`,
+                  ]
+                : [
+                    `${selectedClass}_${academicYear}_${sem}_${currentMedium}`,
+                    `${selectedClass}_${academicYear}_${sem}`,
+                    `${selectedClass}_${academicYear}`,
+                  ]
+            ).filter(Boolean);
 
             for (const dId of dIds) {
               tasks.push(

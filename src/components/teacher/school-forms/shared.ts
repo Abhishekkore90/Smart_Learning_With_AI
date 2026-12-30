@@ -86,30 +86,15 @@ export async function downloadElementsAsPdf(
     import("jspdf"),
   ]);
 
-  const { prefix, nameSuffix = "", orientation, targetWidthPx, targetMinHeightPx } = options;
+  const { prefix, nameSuffix = "", orientation } = options;
 
-  const pdf = new jsPDF({
-    orientation,
-    unit: "mm",
-    format: "a4",
-  });
-
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const pageHeight = pdf.internal.pageSize.getHeight();
-  const margin = 8;
-  const maxWidth = pageWidth - margin * 2;
-  const maxHeight = pageHeight - margin * 2;
-
-  for (let i = 0; i < elements.length; i++) {
-    const el = elements[i];
-    if (i > 0) pdf.addPage();
-
+  const canvases: HTMLCanvasElement[] = [];
+  for (const el of elements) {
     const canvas = await html2canvas(el, {
       scale: 2,
       useCORS: true,
       logging: false,
       backgroundColor: "#ffffff",
-      windowWidth: targetWidthPx,
       scrollX: 0,
       scrollY: 0,
       onclone: (clonedDoc: Document, clonedEl: HTMLElement) => {
@@ -117,36 +102,53 @@ export async function downloadElementsAsPdf(
         while (parent && parent !== clonedDoc.body) {
           parent.style.transform = "none";
           (parent.style as any).zoom = "1";
-          parent.style.width = "auto";
-          parent.style.maxWidth = "none";
-          parent.style.minWidth = "auto";
-          parent.style.overflow = "visible";
           parent = parent.parentElement;
         }
-        clonedEl.style.width = `${targetWidthPx}px`;
-        clonedEl.style.minWidth = `${targetWidthPx}px`;
-        clonedEl.style.maxWidth = `${targetWidthPx}px`;
-        clonedEl.style.minHeight = `${targetMinHeightPx}px`;
-        clonedEl.style.display = "flex";
-        clonedEl.style.flexDirection = "column";
-        clonedEl.style.justifyContent = "space-between";
-        clonedEl.style.margin = "0";
         clonedEl.style.boxShadow = "none";
         clonedEl.style.backgroundColor = "#ffffff";
-        clonedEl.style.fontFamily = '"Noto Sans Devanagari", "Segoe UI", Arial, sans-serif';
-        clonedEl.style.letterSpacing = "0px";
-        clonedEl.style.wordSpacing = "1px";
       },
     });
+    canvases.push(canvas);
+  }
 
-    const imgData = canvas.toDataURL("image/png");
-    const ratio = Math.min(maxWidth / canvas.width, maxHeight / canvas.height);
-    const renderWidth = canvas.width * ratio;
-    const renderHeight = canvas.height * ratio;
-    const offsetX = (pageWidth - renderWidth) / 2;
-    const offsetY = margin;
+  const MAX_BYTES = 1.9 * 1024 * 1024;
+  const qualities = [0.82, 0.68, 0.52, 0.38];
+  let finalPdf: InstanceType<typeof jsPDF> | null = null;
 
-    pdf.addImage(imgData, "PNG", offsetX, offsetY, renderWidth, renderHeight);
+  for (const quality of qualities) {
+    const pdf = new jsPDF({
+      orientation,
+      unit: "mm",
+      format: "a4",
+      compress: true,
+    });
+
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 8;
+    const maxWidth = pageWidth - margin * 2;
+    const maxHeight = pageHeight - margin * 2;
+
+    canvases.forEach((canvas, i) => {
+      if (i > 0) pdf.addPage();
+      const imgData = canvas.toDataURL("image/jpeg", quality);
+      const ratio = Math.min(maxWidth / canvas.width, maxHeight / canvas.height);
+      const renderWidth = canvas.width * ratio;
+      const renderHeight = canvas.height * ratio;
+      const offsetX = (pageWidth - renderWidth) / 2;
+      const offsetY =
+        canvases.length === 1
+          ? Math.max(margin, (pageHeight - renderHeight) / 2)
+          : margin;
+
+      pdf.addImage(imgData, "JPEG", offsetX, offsetY, renderWidth, renderHeight, undefined, "MEDIUM");
+    });
+
+    finalPdf = pdf;
+    const byteLength = pdf.output("arraybuffer").byteLength;
+    if (byteLength <= MAX_BYTES) {
+      break;
+    }
   }
 
   const safeSuffix = nameSuffix
@@ -155,5 +157,5 @@ export async function downloadElementsAsPdf(
     .replace(/^_+|_+$/g, "");
   const fileName = safeSuffix ? `${prefix}_${safeSuffix}.pdf` : `${prefix}.pdf`;
 
-  pdf.save(fileName);
+  finalPdf?.save(fileName);
 }

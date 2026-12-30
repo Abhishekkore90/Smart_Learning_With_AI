@@ -110,6 +110,23 @@ export interface MasikPatrakData {
   preparerName: string;
 }
 
+const SAVINGS_TYPES = ["७ वर्षीय", "इंदिरा विकास", "आर डी", "किसान विकास"] as const;
+const BUILDING_TYPES = [
+  "एसडी.एलबी",
+  "जि.प.",
+  "स्थानिक विकास",
+  "एनआर इ.पी.",
+  "९५",
+  "५",
+  "७५",
+  "२५",
+  "डोंगरी विकास",
+  "जवाहर योजना",
+  "खाजगी",
+  "खडू फळा",
+  "इतर",
+] as const;
+
 const emptyBG = (): BoysGirls => ({ b: 0, g: 0 });
 const emptyClassGrid = (rows: number): BoysGirls[][] =>
   Array.from({ length: rows }, () => Array.from({ length: 8 }, emptyBG));
@@ -682,6 +699,220 @@ export function MasikPatrakView({
             </table>
           </div>
 
+          {/* 3A. Migrated Students */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 overflow-x-auto">
+            <h3 className="text-sm font-black text-slate-900 mb-3">
+              ३अ. स्थलांतरीत पट
+            </h3>
+            <table className="w-full border-collapse text-[11px] min-w-[900px]">
+              <thead>
+                <tr className="bg-slate-100 border border-slate-300">
+                  <th className="p-1.5 text-left border-r border-slate-300">तपशील</th>
+                  {CLASSES.map((c) => (
+                    <th key={c} colSpan={2} className="p-1 border-r border-slate-300">
+                      {c}
+                    </th>
+                  ))}
+                  <th colSpan={2} className="p-1 bg-indigo-50">एकूण</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    ["migratedOut", "स्थलांतर होऊन गेलेले"],
+                    ["migratedIn", "स्थलांतर होऊन आलेले"],
+                  ] as const
+                ).map(([key, label]) => {
+                  const row = data[key];
+                  const tot = sumRowBG(row);
+                  return (
+                    <tr key={key} className="border border-slate-300">
+                      <td className="p-1.5 font-bold border-r border-slate-300 whitespace-nowrap">
+                        {label}
+                      </td>
+                      {CLASSES.map((_, ci) =>
+                        (["b", "g"] as const).map((g) => (
+                          <td key={`${ci}-${g}`} className="p-0.5 border-r border-slate-200">
+                            <input
+                              type="number"
+                              min={0}
+                              value={row[ci][g]}
+                              onChange={(e) =>
+                                setData((prev) => ({
+                                  ...prev,
+                                  [key]: prev[key].map((c, idx) =>
+                                    idx === ci ? { ...c, [g]: num(e.target.value) } : c
+                                  ),
+                                }))
+                              }
+                              className="w-9 px-0.5 py-0.5 text-center border border-slate-200 rounded"
+                            />
+                          </td>
+                        ))
+                      )}
+                      <td className="p-1 text-center font-bold bg-indigo-50 border-r border-slate-200">
+                        {tot.b}
+                      </td>
+                      <td className="p-1 text-center font-bold bg-indigo-50">
+                        {tot.g}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* 3B. Uthav, Savings, Trees, Building */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 text-xs">
+            <h3 className="text-sm font-black text-slate-900">
+              ३ब. शैक्षणिक उठाव, अल्पबचत, वृक्षारोपण व इमारत विषयक माहिती
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <p className="font-black text-slate-800">शैक्षणिक उठाव (₹)</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-0.5">मागील रोख</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={data.uthavPrevCash}
+                      onChange={(e) => setData({ ...data, uthavPrevCash: num(e.target.value) })}
+                      className="w-full px-2 py-1 bg-white border border-slate-200 rounded"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-0.5">मागील वस्तूरुपाने</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={data.uthavPrevKind}
+                      onChange={(e) => setData({ ...data, uthavPrevKind: num(e.target.value) })}
+                      className="w-full px-2 py-1 bg-white border border-slate-200 rounded"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-0.5">चालू रोख</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={data.uthavCurrCash}
+                      onChange={(e) => setData({ ...data, uthavCurrCash: num(e.target.value) })}
+                      className="w-full px-2 py-1 bg-white border border-slate-200 rounded"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-0.5">चालू वस्तूरुपाने</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={data.uthavCurrKind}
+                      onChange={(e) => setData({ ...data, uthavCurrKind: num(e.target.value) })}
+                      className="w-full px-2 py-1 bg-white border border-slate-200 rounded"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <p className="font-black text-slate-800">वृक्षारोपण (रोपे संख्या)</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-0.5">मागील रोपे</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={data.treesPrev}
+                      onChange={(e) => setData({ ...data, treesPrev: num(e.target.value) })}
+                      className="w-full px-2 py-1 bg-white border border-slate-200 rounded"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-0.5">चालू रोपे</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={data.treesCurr}
+                      onChange={(e) => setData({ ...data, treesCurr: num(e.target.value) })}
+                      className="w-full px-2 py-1 bg-white border border-slate-200 rounded"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-0.5">एकूण रोपे</label>
+                    <div className="px-2 py-1 bg-indigo-50 border border-indigo-200 rounded font-black text-center">
+                      {data.treesPrev + data.treesCurr}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Small Savings */}
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <p className="font-black text-slate-800">अल्पबचत</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {SAVINGS_TYPES.map((label, idx) => (
+                  <div key={label} className="bg-white p-2 rounded-lg border border-slate-200 space-y-1">
+                    <p className="font-bold text-slate-800">{label}</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="मागील"
+                        value={data.savingsPrev[idx]}
+                        onChange={(e) => {
+                          const next = [...data.savingsPrev] as [number, number, number, number];
+                          next[idx] = num(e.target.value);
+                          setData({ ...data, savingsPrev: next });
+                        }}
+                        className="w-full px-1.5 py-1 border border-slate-200 rounded text-center"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="चालू"
+                        value={data.savingsCurr[idx]}
+                        onChange={(e) => {
+                          const next = [...data.savingsCurr] as [number, number, number, number];
+                          next[idx] = num(e.target.value);
+                          setData({ ...data, savingsCurr: next });
+                        }}
+                        className="w-full px-1.5 py-1 border border-slate-200 rounded text-center"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Building Rooms */}
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <p className="font-black text-slate-800">इमारत विषयक माहिती (खोल्या संख्या)</p>
+              <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-2">
+                {BUILDING_TYPES.map((bLabel, idx) => (
+                  <div key={bLabel}>
+                    <label className="block text-[10.5px] font-bold text-slate-600 mb-0.5 truncate">
+                      {bLabel}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={data.rooms[idx]}
+                      onChange={(e) => {
+                        const next = [...data.rooms] as MasikPatrakData["rooms"];
+                        next[idx] = num(e.target.value);
+                        setData({ ...data, rooms: next });
+                      }}
+                      className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-center"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
           {/* 4. Teachers & Balwadi */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between">
@@ -1042,70 +1273,251 @@ export function MasikPatrakView({
               </div>
             </div>
 
-            {/* Castes Table */}
-            <div>
-              <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
-                जातवारी
-              </div>
-              <table className="w-full border-collapse text-[9px]">
-                <thead>
-                  <tr className="border border-slate-800 bg-slate-50">
-                    <th className="p-0.5 text-left border-r border-slate-800">जात</th>
-                    {CLASSES.map((c) => (
-                      <th
-                        key={c}
-                        colSpan={2}
-                        className="p-0.5 border-r border-slate-800"
-                      >
-                        {c}
-                      </th>
-                    ))}
-                    <th colSpan={2} className="p-0.5">
-                      एकूण
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {CASTES.map((caste, ri) => {
-                    const tot = sumRowBG(data.castes[ri]);
-                    return (
-                      <tr key={ri} className="border border-slate-800 text-center">
-                        <td className="p-0.5 text-left font-bold border-r border-slate-800">
-                          {caste}
+            {/* Bottom Grid: Castes + Migrated (Left) & Uthav + Savings + Trees + Building (Right) */}
+            <div className="grid grid-cols-12 gap-2 items-start">
+              {/* Left 6 cols: जातवारी & स्थलांतरीत पट */}
+              <div className="col-span-6 space-y-2">
+                <div>
+                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                    जातवारी
+                  </div>
+                  <table className="w-full border-collapse text-[8.5px]">
+                    <thead>
+                      <tr className="border border-slate-800 bg-slate-50">
+                        <th className="p-0.5 text-left border-r border-slate-800">जात</th>
+                        {CLASSES.map((c) => (
+                          <th key={c} colSpan={2} className="p-0.5 border-r border-slate-800">
+                            {c}
+                          </th>
+                        ))}
+                        <th colSpan={2} className="p-0.5">एकूण</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {CASTES.map((caste, ri) => {
+                        const tot = sumRowBG(data.castes[ri]);
+                        return (
+                          <tr key={ri} className="border border-slate-800 text-center">
+                            <td className="p-0.5 text-left font-bold border-r border-slate-800 whitespace-nowrap">
+                              {caste}
+                            </td>
+                            {data.castes[ri].map((c, ci) => (
+                              <td key={ci} colSpan={2} className="border-r border-slate-800">
+                                {c.b}/{c.g}
+                              </td>
+                            ))}
+                            <td className="border-r border-slate-300 font-bold">{tot.b}</td>
+                            <td className="font-bold">{tot.g}</td>
+                          </tr>
+                        );
+                      })}
+                      <tr className="border border-slate-800 bg-slate-100 font-black text-center">
+                        <td className="p-0.5 text-left border-r border-slate-800">एकूण</td>
+                        {CLASSES.map((_, ci) => {
+                          const colT = sumColBG(data.castes, ci);
+                          return (
+                            <td key={ci} colSpan={2} className="border-r border-slate-800">
+                              {colT.b}/{colT.g}
+                            </td>
+                          );
+                        })}
+                        <td className="border-r border-slate-300">
+                          {data.castes.reduce((a, r) => a + sumRowBG(r).b, 0)}
                         </td>
-                        {data.castes[ri].map((c, ci) => (
-                          <td
-                            key={ci}
-                            colSpan={2}
-                            className="border-r border-slate-800"
-                          >
-                            {c.b} | {c.g}
+                        <td>{data.castes.reduce((a, r) => a + sumRowBG(r).g, 0)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                    स्थलांतरीत पट
+                  </div>
+                  <table className="w-full border-collapse text-[8.5px]">
+                    <thead>
+                      <tr className="border border-slate-800 bg-slate-50">
+                        <th className="p-0.5 text-left border-r border-slate-800">तपशील</th>
+                        {CLASSES.map((c) => (
+                          <th key={c} colSpan={2} className="p-0.5 border-r border-slate-800">
+                            {c}
+                          </th>
+                        ))}
+                        <th colSpan={2} className="p-0.5">एकूण</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(
+                        [
+                          ["migratedOut", "स्थलांतर होऊन गेलेले"],
+                          ["migratedIn", "स्थलांतर होऊन आलेले"],
+                        ] as const
+                      ).map(([k, label]) => {
+                        const row = data[k];
+                        const tot = sumRowBG(row);
+                        return (
+                          <tr key={k} className="border border-slate-800 text-center">
+                            <td className="p-0.5 text-left font-bold border-r border-slate-800 whitespace-nowrap">
+                              {label}
+                            </td>
+                            {row.map((c, ci) => (
+                              <td key={ci} colSpan={2} className="border-r border-slate-800">
+                                {c.b}/{c.g}
+                              </td>
+                            ))}
+                            <td className="border-r border-slate-300 font-bold">{tot.b}</td>
+                            <td className="font-bold">{tot.g}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Right 6 cols: शैक्षणिक उठाव, अल्पबचत, वृक्षारोपण, इमारत विषयक माहिती */}
+              <div className="col-span-6 space-y-2">
+                <div>
+                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                    शैक्षणिक उठाव
+                  </div>
+                  <table className="w-full border-collapse text-[8.5px] text-center">
+                    <thead>
+                      <tr className="border border-slate-800 bg-slate-50">
+                        <th colSpan={3} className="p-0.5 border-r border-slate-800">मागील महिनाअखेर</th>
+                        <th colSpan={3} className="p-0.5 border-r border-slate-800">चालू महिनाअखेर</th>
+                        <th colSpan={3} className="p-0.5">एकूण</th>
+                      </tr>
+                      <tr className="border border-slate-800 bg-slate-50">
+                        <th>रोख</th>
+                        <th>वस्तू</th>
+                        <th className="border-r border-slate-800">एकूण</th>
+                        <th>रोख</th>
+                        <th>वस्तू</th>
+                        <th className="border-r border-slate-800">एकूण</th>
+                        <th>रोख</th>
+                        <th>वस्तू</th>
+                        <th>एकूण</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border border-slate-800 font-bold">
+                        <td>{data.uthavPrevCash}</td>
+                        <td>{data.uthavPrevKind}</td>
+                        <td className="border-r border-slate-800">
+                          {data.uthavPrevCash + data.uthavPrevKind}
+                        </td>
+                        <td>{data.uthavCurrCash}</td>
+                        <td>{data.uthavCurrKind}</td>
+                        <td className="border-r border-slate-800">
+                          {data.uthavCurrCash + data.uthavCurrKind}
+                        </td>
+                        <td>{data.uthavPrevCash + data.uthavCurrCash}</td>
+                        <td>{data.uthavPrevKind + data.uthavCurrKind}</td>
+                        <td>
+                          {data.uthavPrevCash + data.uthavPrevKind + data.uthavCurrCash + data.uthavCurrKind}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                    अल्पबचत
+                  </div>
+                  <table className="w-full border-collapse text-[8px] text-center">
+                    <thead>
+                      <tr className="border border-slate-800 bg-slate-50">
+                        <th colSpan={4} className="p-0.5 border-r border-slate-800">मागील महिनाअखेर</th>
+                        <th colSpan={4} className="p-0.5 border-r border-slate-800">चालू महिनाअखेर</th>
+                        <th colSpan={4} className="p-0.5">एकूण</th>
+                      </tr>
+                      <tr className="border border-slate-800 bg-slate-50">
+                        {["७व", "इं.वि.", "आरडी", "कि.वि.", "७व", "इं.वि.", "आरडी", "कि.वि.", "७व", "इं.वि.", "आरडी", "कि.वि."].map(
+                          (h, idx) => (
+                            <th
+                              key={idx}
+                              className={idx === 3 || idx === 7 ? "border-r border-slate-800" : "border-r border-slate-200"}
+                            >
+                              {h}
+                            </th>
+                          )
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border border-slate-800 font-bold">
+                        {data.savingsPrev.map((v, i) => (
+                          <td key={`sp-${i}`} className={i === 3 ? "border-r border-slate-800" : "border-r border-slate-200"}>
+                            {v}
                           </td>
                         ))}
-                        <td className="border-r border-slate-300 font-bold">
-                          {tot.b}
-                        </td>
-                        <td className="font-bold">{tot.g}</td>
+                        {data.savingsCurr.map((v, i) => (
+                          <td key={`sc-${i}`} className={i === 3 ? "border-r border-slate-800" : "border-r border-slate-200"}>
+                            {v}
+                          </td>
+                        ))}
+                        {data.savingsPrev.map((v, i) => (
+                          <td key={`st-${i}`} className="border-r border-slate-200">
+                            {v + data.savingsCurr[i]}
+                          </td>
+                        ))}
                       </tr>
-                    );
-                  })}
-                  <tr className="border border-slate-800 bg-slate-100 font-black text-center">
-                    <td className="p-0.5 text-left border-r border-slate-800">एकूण</td>
-                    {CLASSES.map((_, ci) => {
-                      const colT = sumColBG(data.castes, ci);
-                      return (
-                        <td key={ci} colSpan={2} className="border-r border-slate-800">
-                          {colT.b} | {colT.g}
-                        </td>
-                      );
-                    })}
-                    <td className="border-r border-slate-300">
-                      {data.castes.reduce((a, r) => a + sumRowBG(r).b, 0)}
-                    </td>
-                    <td>{data.castes.reduce((a, r) => a + sumRowBG(r).g, 0)}</td>
-                  </tr>
-                </tbody>
-              </table>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                    वृक्षारोपण
+                  </div>
+                  <table className="w-full border-collapse text-[8.5px] text-center">
+                    <thead>
+                      <tr className="border border-slate-800 bg-slate-50">
+                        <th className="p-0.5 border-r border-slate-800">मागील महिनाअखेरची रोपे</th>
+                        <th className="p-0.5 border-r border-slate-800">चालू महिनाअखेरची रोपे</th>
+                        <th className="p-0.5">एकूण रोपे</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border border-slate-800 font-bold">
+                        <td className="p-0.5 border-r border-slate-800">{data.treesPrev}</td>
+                        <td className="p-0.5 border-r border-slate-800">{data.treesCurr}</td>
+                        <td className="p-0.5">{data.treesPrev + data.treesCurr}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                    इमारत विषयक माहिती
+                  </div>
+                  <table className="w-full border-collapse text-[7.5px] text-center">
+                    <thead>
+                      <tr className="border border-slate-800 bg-slate-50">
+                        <th className="p-0.5 border-r border-slate-800">प्रकार</th>
+                        {BUILDING_TYPES.map((b) => (
+                          <th key={b} className="p-0.5 border-r border-slate-300">
+                            {b}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border border-slate-800 font-bold">
+                        <td className="p-0.5 border-r border-slate-800">खोल्या संख्या</td>
+                        {data.rooms.map((r, idx) => (
+                          <td key={idx} className="p-0.5 border-r border-slate-300">
+                            {r}
+                          </td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         </div>

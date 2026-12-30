@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { matchStudentClassAndMedium } from "@/result/firestoreMarksHelper";
 // @ts-ignore
 import { getTeacherId } from "@/lib/teacherIsolationHelper";
+import { useAuth } from "@/hooks/use-auth";
 import { useCCEQuota } from "@/components/teacher/CCEQuotaContext";
 import { db } from "@/lib/firebase";
 import {
@@ -352,6 +353,7 @@ export function CCERemarks({
   selectedMedium?: string;
   onBack: () => void;
 }) {
+  const { user, profile } = useAuth();
   const { isStudentUnlocked, requireStudentAccess } = useCCEQuota();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
@@ -518,7 +520,7 @@ export function CCERemarks({
       return m.includes("semi") || m.includes("सेमी");
     };
 
-    const currentTeacherId = getTeacherId();
+    const currentTeacherId = getTeacherId(user, profile);
     const q = query(
       collection(db, "users"),
       where("role", "==", "student")
@@ -536,18 +538,19 @@ export function CCERemarks({
       isMounted = false;
       unsub();
     };
-  }, [selectedClass, selectedMedium]);
+  }, [selectedClass, selectedMedium, user?.uid, profile?.id]);
 
-  // Load remarks for all students (strict medium isolation with fallback)
+  // Load remarks for all students (strict teacher & medium isolation)
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
     setAllRemarks({});
 
+    const teacherId = getTeacherId(user, profile);
+    const cacheKey = `cce_remarks_cache_${teacherId || "guest"}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
+
     try {
-      const cached = localStorage.getItem(
-        `cce_remarks_cache_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`
-      );
+      const cached = localStorage.getItem(cacheKey);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed && typeof parsed === "object") {
@@ -556,27 +559,15 @@ export function CCERemarks({
       }
     } catch (e) {}
 
+    const activeDocId = teacherId
+      ? `${teacherId}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`
+      : `${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
+
     const loadAllRemarks = async () => {
       let merged: Record<string, StudentRemarks> = {};
-      const teacherId = getTeacherId();
-
-      const teacherDocId = `${teacherId}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
-      const primaryDocId = `${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
-      const fallbackDocId = `${selectedClass}_${academicYear}_${activeSemester}_marathi`;
-      const genericDocId = `${selectedClass}_${academicYear}_${activeSemester}`;
 
       try {
-        let sSnap = teacherId ? await getDoc(doc(db, "cce_remarks_v2", teacherDocId)) : null;
-        if (!sSnap || !sSnap.exists()) {
-          sSnap = await getDoc(doc(db, "cce_remarks_v2", primaryDocId));
-        }
-        if (!sSnap.exists() && selectedMedium === "semi") {
-          sSnap = await getDoc(doc(db, "cce_remarks_v2", fallbackDocId));
-        }
-        if (!sSnap.exists()) {
-          sSnap = await getDoc(doc(db, "cce_remarks_v2", genericDocId));
-        }
-
+        const sSnap = await getDoc(doc(db, "cce_remarks_v2", activeDocId));
         if (sSnap.exists()) {
           const data = sSnap.data();
           const recs = data.records || data.remarks || data.data || {};
@@ -594,11 +585,6 @@ export function CCERemarks({
       }
     };
 
-    const teacherId = getTeacherId();
-    const activeDocId = teacherId
-      ? `${teacherId}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`
-      : `${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
-
     const primaryRef = doc(db, "cce_remarks_v2", activeDocId);
     const unsub = onSnapshot(
       primaryRef,
@@ -608,10 +594,7 @@ export function CCERemarks({
           const recs = snap.data().records || {};
           setAllRemarks(recs);
           try {
-            localStorage.setItem(
-              `cce_remarks_cache_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`,
-              JSON.stringify(recs)
-            );
+            localStorage.setItem(cacheKey, JSON.stringify(recs));
           } catch (e) {}
         }
         setLoading(false);
@@ -628,28 +611,34 @@ export function CCERemarks({
       isMounted = false;
       unsub();
     };
-  }, [selectedClass, academicYear, activeSemester, selectedMedium]);
+  }, [selectedClass, academicYear, activeSemester, selectedMedium, user?.uid, profile?.id]);
 
   // Helper to retrieve student's remarks record
   const getStudentRemarksRecord = (st: Student): StudentRemarks => {
     if (!allRemarks || typeof allRemarks !== "object") return {};
 
     if (st.id && allRemarks[st.id]) return allRemarks[st.id];
+
+    const sId = (st.id || "").toLowerCase();
+    if (sId) {
+      for (const [k, v] of Object.entries(allRemarks)) {
+        if (k.toLowerCase().trim() === sId) return v;
+      }
+    }
+
     if (st.rollNo && allRemarks[st.rollNo]) return allRemarks[st.rollNo];
     if (st.rollNo && allRemarks[String(st.rollNo)]) return allRemarks[String(st.rollNo)];
     if (st.name && allRemarks[st.name]) return allRemarks[st.name];
     if (st.fullName && allRemarks[st.fullName]) return allRemarks[st.fullName];
 
-    const sId = (st.id || "").toLowerCase();
     const sName = (st.fullName || st.name || "").toLowerCase().trim();
     const sRoll = (st.rollNo || "").trim();
 
     for (const [k, v] of Object.entries(allRemarks)) {
       const kLower = k.toLowerCase().trim();
-      if (sId && kLower === sId) return v;
       if (sRoll && (kLower === sRoll || kLower === `roll_${sRoll}` || kLower === `student_${sRoll}`))
         return v;
-      if (sName && (kLower === sName || kLower.includes(sName) || sName.includes(kLower))) return v;
+      if (sName && kLower === sName) return v;
     }
 
     return {};
@@ -799,19 +788,18 @@ export function CCERemarks({
 
     setSaving(true);
 
+    const teacherId = getTeacherId(user, profile);
+    const cacheKey = `cce_remarks_cache_${teacherId || "guest"}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
+
     const updated = {
       ...allRemarks,
       [sKey]: studentRemarks,
       ...(editingStudent.id ? { [editingStudent.id]: studentRemarks } : {}),
-      ...(editingStudent.rollNo ? { [editingStudent.rollNo]: studentRemarks } : {}),
     };
 
     // 1. Instant Local Cache Update (0ms)
     try {
-      localStorage.setItem(
-        `cce_remarks_cache_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`,
-        JSON.stringify(updated)
-      );
+      localStorage.setItem(cacheKey, JSON.stringify(updated));
     } catch (e) {}
 
     // 2. Instant Local State Update (0ms)
@@ -830,32 +818,23 @@ export function CCERemarks({
 
     setSaving(false);
 
-    // 4. Background Async Firestore Sync (non-blocking)
+    // 4. Background Async Firestore Sync (strictly teacher-isolated when teacherId is present)
     try {
-      const teacherId = getTeacherId();
-      const docIdsToSave = [
-        `${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`,
-      ];
-      if (teacherId) {
-        docIdsToSave.push(`${teacherId}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`);
-      }
+      const targetDocId = teacherId
+        ? `${teacherId}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`
+        : `${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
 
-      for (const dId of docIdsToSave) {
-        setDoc(
-          doc(db, "cce_remarks_v2", dId),
-          {
-            class: selectedClass,
-            academicYear,
-            semester: activeSemester,
-            medium: selectedMedium,
-            teacherId,
-            records: updated,
-            updatedAt: new Date().toISOString(),
-          }
-        ).catch((err) => {
-          console.warn("Background Firestore save warning:", err);
-        });
-      }
+      setDoc(doc(db, "cce_remarks_v2", targetDocId), {
+        class: selectedClass,
+        academicYear,
+        semester: activeSemester,
+        medium: selectedMedium,
+        teacherId,
+        records: updated,
+        updatedAt: new Date().toISOString(),
+      }).catch((err) => {
+        console.warn("Background Firestore save warning:", err);
+      });
     } catch (err: any) {
       console.warn("Background save failed:", err);
     }
@@ -881,33 +860,27 @@ export function CCERemarks({
         delete updated[k];
       });
 
+      const teacherId = getTeacherId(user, profile);
+      const cacheKey = `cce_remarks_cache_${teacherId || "guest"}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
+
       setStudentRemarks({});
       setAllRemarks(updated);
       try {
-        localStorage.setItem(
-          `cce_remarks_cache_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`,
-          JSON.stringify(updated)
-        );
+        localStorage.setItem(cacheKey, JSON.stringify(updated));
       } catch (e) {}
 
-      const teacherId = getTeacherId();
-      const docIdsToSave = [`${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`];
-      if (teacherId) {
-        docIdsToSave.push(`${teacherId}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`);
-      }
-      await Promise.all(
-        docIdsToSave.map((dId) =>
-          setDoc(doc(db, "cce_remarks_v2", dId), {
-            class: selectedClass,
-            academicYear,
-            semester: activeSemester,
-            medium: selectedMedium,
-            teacherId,
-            records: updated,
-            updatedAt: new Date().toISOString(),
-          })
-        )
-      );
+      const targetDocId = teacherId
+        ? `${teacherId}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`
+        : `${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
+      await setDoc(doc(db, "cce_remarks_v2", targetDocId), {
+        class: selectedClass,
+        academicYear,
+        semester: activeSemester,
+        medium: selectedMedium,
+        teacherId,
+        records: updated,
+        updatedAt: new Date().toISOString(),
+      });
       toast.success(`🗑️ '${studentName}' च्या सर्व नोंदी डॅशबोर्ड व बॅकएंडमधून हटवल्या!`);
     } catch (err: any) {
       toast.error("नोंदी हटवताना त्रुटी आली: " + (err?.message || err));
@@ -928,23 +901,26 @@ export function CCERemarks({
 
     setSaving(true);
     try {
+      const teacherId = getTeacherId(user, profile);
+      const cacheKey = `cce_remarks_cache_${teacherId || "guest"}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
       setAllRemarks({});
       setStudentRemarks({});
       try {
-        localStorage.removeItem(
-          `cce_remarks_cache_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`
-        );
+        localStorage.removeItem(cacheKey);
       } catch (e) {}
 
-      const teacherId = getTeacherId();
       const targetDocIds = Array.from(
         new Set(
-          [
-            teacherId ? `${teacherId}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}` : null,
-            teacherId ? `${teacherId}_${selectedClass}_${academicYear}_${activeSemester}` : null,
-            `${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`,
-            `${selectedClass}_${academicYear}_${activeSemester}`,
-          ].filter(Boolean) as string[]
+          (teacherId
+            ? [
+                `${teacherId}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`,
+                `${teacherId}_${selectedClass}_${academicYear}_${activeSemester}`,
+              ]
+            : [
+                `${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`,
+                `${selectedClass}_${academicYear}_${activeSemester}`,
+              ]
+          ).filter(Boolean) as string[]
         )
       );
 

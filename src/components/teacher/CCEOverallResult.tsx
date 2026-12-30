@@ -97,12 +97,23 @@ export function CCEOverallResult({
     const loadAll = async () => {
       setLoading(true);
       const result: Record<string, any> = {};
+      const currentTeacherId = getTeacherId();
       for (const examKey of EXAMS) {
         try {
-          const docIds = [
-            currentMedium === "semi" ? `${selectedClass}_${currentMedium}_${academicYear}_${examKey}` : null,
-            `${selectedClass}_${academicYear}_${examKey}`,
-          ].filter(Boolean) as string[];
+          const docIds = (
+            currentTeacherId
+              ? [
+                  currentMedium === "semi"
+                    ? `${currentTeacherId}_${selectedClass}_${currentMedium}_${academicYear}_${examKey}`
+                    : null,
+                  `${currentTeacherId}_${selectedClass}_${academicYear}_${examKey}`,
+                  `${currentTeacherId}_${selectedClass}_${currentMedium}_${academicYear}_${examKey}`,
+                ]
+              : [
+                  currentMedium === "semi" ? `${selectedClass}_${currentMedium}_${academicYear}_${examKey}` : null,
+                  `${selectedClass}_${academicYear}_${examKey}`,
+                ]
+          ).filter(Boolean) as string[];
 
           let recs: any = {};
           for (const dId of docIds) {

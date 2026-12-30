@@ -676,19 +676,27 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
         let mergedMarks = {};
 
         const loadMarksDoc = async (examKey) => {
-          const docIdsToTry = selectedMedium === "semi"
-            ? [
-                currentTeacherId ? `${currentTeacherId}_${selectedClass}_${selectedMedium}_${academicYear}_${examKey}` : null,
-                `${selectedClass}_${selectedMedium}_${academicYear}_${examKey}`,
-                currentTeacherId ? `${currentTeacherId}_${selectedClass}_${academicYear}_${examKey}` : null,
-                `${selectedClass}_${academicYear}_${examKey}`,
-              ].filter(Boolean)
-            : [
-                currentTeacherId ? `${currentTeacherId}_${selectedClass}_${academicYear}_${examKey}` : null,
-                currentTeacherId ? `${currentTeacherId}_${selectedClass}_${selectedMedium}_${academicYear}_${examKey}` : null,
-                `${selectedClass}_${academicYear}_${examKey}`,
-                `${selectedClass}_${selectedMedium}_${academicYear}_${examKey}`,
-              ].filter(Boolean);
+          const docIdsToTry = (
+            currentTeacherId
+              ? selectedMedium === "semi"
+                ? [
+                    `${currentTeacherId}_${selectedClass}_${selectedMedium}_${academicYear}_${examKey}`,
+                    `${currentTeacherId}_${selectedClass}_${academicYear}_${examKey}`,
+                  ]
+                : [
+                    `${currentTeacherId}_${selectedClass}_${academicYear}_${examKey}`,
+                    `${currentTeacherId}_${selectedClass}_${selectedMedium}_${academicYear}_${examKey}`,
+                  ]
+              : selectedMedium === "semi"
+                ? [
+                    `${selectedClass}_${selectedMedium}_${academicYear}_${examKey}`,
+                    `${selectedClass}_${academicYear}_${examKey}`,
+                  ]
+                : [
+                    `${selectedClass}_${academicYear}_${examKey}`,
+                    `${selectedClass}_${selectedMedium}_${academicYear}_${examKey}`,
+                  ]
+          ).filter(Boolean);
           const snaps = await Promise.allSettled(docIdsToTry.map(dId => getDoc(doc(db, "cce_marks_v2", dId))));
           for (const res of snaps) {
             if (res.status === "fulfilled" && res.value && res.value.exists()) {
@@ -725,38 +733,40 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
           }
         });
 
-        // Bunny CDN fallback in parallel — only for selected term
-        try {
-          const { fetchJsonFromBunny } = await import("@/lib/bunnyStorage");
-          const bunnyFiles = termSuffix === "sem1"
-            ? [
-                `cce_results/${selectedClass}_${academicYear}_marks_first.json`,
-                `cce_results/${selectedClass}_${academicYear}_marks_sem1.json`,
-              ]
-            : [
-                `cce_results/${selectedClass}_${academicYear}_marks_second.json`,
-                `cce_results/${selectedClass}_${academicYear}_marks_sem2.json`,
-              ];
-          const bunnyResults = await Promise.all(bunnyFiles.map(file => fetchJsonFromBunny(file)));
-          for (const bData of bunnyResults) {
-            if (bData && typeof bData === "object") {
-              Object.keys(bData).forEach((stdKey) => {
-                if (!mergedMarks[stdKey]) mergedMarks[stdKey] = {};
-                const stdObj = bData[stdKey];
-                if (stdObj && typeof stdObj === "object") {
-                  Object.keys(stdObj).forEach((subKey) => {
-                    if (!mergedMarks[stdKey][subKey]) mergedMarks[stdKey][subKey] = {};
-                    if (typeof stdObj[subKey] === "object") {
-                      Object.assign(mergedMarks[stdKey][subKey], stdObj[subKey]);
-                    } else {
-                      mergedMarks[stdKey][subKey] = stdObj[subKey];
-                    }
-                  });
-                }
-              });
+        // Bunny CDN fallback in parallel — only when currentTeacherId is absent
+        if (!currentTeacherId) {
+          try {
+            const { fetchJsonFromBunny } = await import("@/lib/bunnyStorage");
+            const bunnyFiles = termSuffix === "sem1"
+              ? [
+                  `cce_results/${selectedClass}_${academicYear}_marks_first.json`,
+                  `cce_results/${selectedClass}_${academicYear}_marks_sem1.json`,
+                ]
+              : [
+                  `cce_results/${selectedClass}_${academicYear}_marks_second.json`,
+                  `cce_results/${selectedClass}_${academicYear}_marks_sem2.json`,
+                ];
+            const bunnyResults = await Promise.all(bunnyFiles.map(file => fetchJsonFromBunny(file)));
+            for (const bData of bunnyResults) {
+              if (bData && typeof bData === "object") {
+                Object.keys(bData).forEach((stdKey) => {
+                  if (!mergedMarks[stdKey]) mergedMarks[stdKey] = {};
+                  const stdObj = bData[stdKey];
+                  if (stdObj && typeof stdObj === "object") {
+                    Object.keys(stdObj).forEach((subKey) => {
+                      if (!mergedMarks[stdKey][subKey]) mergedMarks[stdKey][subKey] = {};
+                      if (typeof stdObj[subKey] === "object") {
+                        Object.assign(mergedMarks[stdKey][subKey], stdObj[subKey]);
+                      } else {
+                        mergedMarks[stdKey][subKey] = stdObj[subKey];
+                      }
+                    });
+                  }
+                });
+              }
             }
-          }
-        } catch (e) {}
+          } catch (e) {}
+        }
 
         setMarksData(mergedMarks);
       } catch (e) {
@@ -769,13 +779,18 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
 
         const loadSemesterRemarks = async (sem) => {
           let recs = {};
-          const cacheKeysToTry = [
-            currentTeacherId ? `cce_remarks_cache_${currentTeacherId}_${selectedClass}_${academicYear}_${sem}_${selectedMedium}` : null,
-            currentTeacherId ? `cce_remarks_cache_${currentTeacherId}_${selectedClass}_${academicYear}_${sem}` : null,
-            `cce_remarks_cache_${selectedClass}_${academicYear}_${sem}_${selectedMedium}`,
-            `cce_remarks_cache_${selectedClass}_${academicYear}_${sem}`,
-            `cce_remarks_${selectedClass}_${academicYear}_${sem}`,
-          ].filter(Boolean);
+          const cacheKeysToTry = (
+            currentTeacherId
+              ? [
+                  `cce_remarks_cache_${currentTeacherId}_${selectedClass}_${academicYear}_${sem}_${selectedMedium}`,
+                  `cce_remarks_cache_${currentTeacherId}_${selectedClass}_${academicYear}_${sem}`,
+                ]
+              : [
+                  `cce_remarks_cache_${selectedClass}_${academicYear}_${sem}_${selectedMedium}`,
+                  `cce_remarks_cache_${selectedClass}_${academicYear}_${sem}`,
+                  `cce_remarks_${selectedClass}_${academicYear}_${sem}`,
+                ]
+          ).filter(Boolean);
 
           for (const cKey of cacheKeysToTry) {
             try {
@@ -796,13 +811,18 @@ const BoardResult = ({ initialClass = "1st", initialYear = "2025-26", initialTer
             } catch (e) {}
           }
 
-          const docIds = [
-            currentTeacherId ? `${currentTeacherId}_${selectedClass}_${academicYear}_${sem}_${selectedMedium}` : null,
-            currentTeacherId ? `${currentTeacherId}_${selectedClass}_${academicYear}_${sem}` : null,
-            `${selectedClass}_${academicYear}_${sem}_${selectedMedium}`,
-            `${selectedClass}_${academicYear}_${sem}`,
-            `${selectedClass}_${selectedMedium}_${academicYear}_${sem}`,
-          ].filter(Boolean);
+          const docIds = (
+            currentTeacherId
+              ? [
+                  `${currentTeacherId}_${selectedClass}_${academicYear}_${sem}_${selectedMedium}`,
+                  `${currentTeacherId}_${selectedClass}_${academicYear}_${sem}`,
+                ]
+              : [
+                  `${selectedClass}_${academicYear}_${sem}_${selectedMedium}`,
+                  `${selectedClass}_${academicYear}_${sem}`,
+                  `${selectedClass}_${selectedMedium}_${academicYear}_${sem}`,
+                ]
+          ).filter(Boolean);
 
           const snaps = await Promise.allSettled(docIds.map(dId => getDoc(doc(db, "cce_remarks_v2", dId))));
           for (const res of snaps) {

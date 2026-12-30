@@ -19,6 +19,7 @@ import { matchStudentClassAndMedium } from "@/result/firestoreMarksHelper";
 import { getDefaultSubjectsForClass, deduplicateAndNormalizeSubjects, normalizeSubjectTitle, isClass6 } from "@/data/cceSubjects";
 // @ts-ignore
 import { getTeacherId } from "@/lib/teacherIsolationHelper";
+import { useAuth } from "@/hooks/use-auth";
 import { useCCEQuota } from "@/components/teacher/CCEQuotaContext";
 
 const EXAMS_SEM1 = [
@@ -140,6 +141,7 @@ export function CCEMarksEntry({
   onBack: () => void;
   selectedMedium?: string;
 }) {
+  const { user, profile } = useAuth();
   const { isStudentUnlocked, requireStudentAccess } = useCCEQuota();
   const [selectedMedium, setSelectedMedium] = useState<"marathi" | "semi">(() => {
     if (propMedium) return propMedium === "semi" ? "semi" : "marathi";
@@ -168,7 +170,7 @@ export function CCEMarksEntry({
 
   // Instant real-time listener for students
   useEffect(() => {
-    const currentTeacherId = getTeacherId();
+    const currentTeacherId = getTeacherId(user, profile);
     const q = query(collection(db, "users"), where("role", "==", "student"));
     const unsub = onSnapshot(q, (snap) => {
       const raw = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as (Student & { medium?: string; isSemiEnglish?: boolean })[];
@@ -178,15 +180,17 @@ export function CCEMarksEntry({
       setStudents(filtered.sort((a, b) => parseInt(a.rollNo || "999") - parseInt(b.rollNo || "999")));
     });
     return () => unsub();
-  }, [selectedClass, selectedMedium]);
+  }, [selectedClass, selectedMedium, user?.uid, profile?.id]);
 
-  // Instant real-time listener for subjects and marks
+  // Instant real-time listener for subjects and marks (strict teacher isolation)
   useEffect(() => {
     setLoading(true);
-    const currentTeacherId = getTeacherId();
+    setAllMarks({});
+    const currentTeacherId = getTeacherId(user, profile);
+    const cacheKey = `cce_marks_cache_${currentTeacherId || "guest"}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
 
     try {
-      const cached = localStorage.getItem(`cce_marks_cache_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`);
+      const cached = localStorage.getItem(cacheKey);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed && typeof parsed === "object") {
@@ -235,83 +239,29 @@ export function CCEMarksEntry({
           ? `${currentTeacherId}_${selectedClass}_${selectedMedium}_${academicYear}_${activeSemester}`
           : `${currentTeacherId}_${selectedClass}_${academicYear}_${activeSemester}`)
       : primaryDocId;
-    const generalDocId = selectedMedium === "semi" ? `${selectedClass}_${selectedMedium}_${academicYear}` : `${selectedClass}_${academicYear}`;
 
-    const unsubMarks = onSnapshot(doc(db, "cce_marks_v2", primaryDocId), async (snap) => {
+    const unsubMarks = onSnapshot(doc(db, "cce_marks_v2", teacherDocId), async (snap) => {
       let recs: Record<string, Record<string, SubjectMarks>> = {};
       if (snap.exists()) {
         const d = snap.data();
         recs = d.records || d.marksData || d.data || {};
-      }
-      
-      if (!recs || Object.keys(recs).length === 0) {
+      } else if (currentTeacherId && selectedMedium === "marathi") {
+        // Also check teacher-scoped medium doc for Marathi if primary legacy teacher doc doesn't exist yet
         try {
-          if (currentTeacherId) {
-            const tSnap = await getDoc(doc(db, "cce_marks_v2", teacherDocId));
-            if (tSnap.exists()) {
-              const td = tSnap.data();
-              recs = td.records || td.marksData || td.data || {};
-            }
+          const altSnap = await getDoc(
+            doc(db, "cce_marks_v2", `${currentTeacherId}_${selectedClass}_${selectedMedium}_${academicYear}_${activeSemester}`)
+          );
+          if (altSnap.exists()) {
+            const ad = altSnap.data();
+            recs = ad.records || ad.marksData || ad.data || {};
           }
         } catch (e) {}
-
-        // Check general doc for term-nested property or student-nested term property
-        if (!recs || Object.keys(recs).length === 0) {
-          try {
-            const genSnap = await getDoc(doc(db, "cce_marks_v2", generalDocId));
-            if (genSnap.exists()) {
-              const gd = genSnap.data();
-              const semData = gd[activeSemester] || gd[activeSemester === "sem1" ? "semester1" : "semester2"];
-              if (semData && typeof semData === "object") {
-                recs = semData.records || semData.marksData || semData;
-              } else if (gd.records && typeof gd.records === "object") {
-                const extracted: Record<string, Record<string, SubjectMarks>> = {};
-                for (const [sKey, sVal] of Object.entries(gd.records)) {
-                  if (sVal && typeof sVal === "object") {
-                    if ((sVal as any)[activeSemester]) {
-                      extracted[sKey] = (sVal as any)[activeSemester];
-                    } else if ((sVal as any)[activeSemester === "sem1" ? "semester1" : "semester2"]) {
-                      extracted[sKey] = (sVal as any)[activeSemester === "sem1" ? "semester1" : "semester2"];
-                    }
-                  }
-                }
-                if (Object.keys(extracted).length > 0) recs = extracted;
-              }
-            }
-          } catch (e) {}
-        }
-
-        // If still empty and medium is semi, check legacy general doc as fallback
-        if ((!recs || Object.keys(recs).length === 0) && selectedMedium === "semi") {
-          try {
-            const legacySnap = await getDoc(doc(db, "cce_marks_v2", `${selectedClass}_${academicYear}_${activeSemester}`));
-            if (legacySnap.exists()) {
-              const ld = legacySnap.data();
-              const lRecs = ld.records || ld.marksData || ld.data || {};
-              if (lRecs && Object.keys(lRecs).length > 0) recs = lRecs;
-            }
-          } catch (e) {}
-        }
-
-        // Fallback: Bunny CDN
-        if (!recs || Object.keys(recs).length === 0) {
-          try {
-            const { fetchJsonFromBunny } = await import("@/lib/bunnyStorage");
-            const bunnyPrefix = selectedMedium === "semi" ? `${selectedClass}_semi_${academicYear}` : `${selectedClass}_${academicYear}`;
-            const bunnyFile = activeSemester === "sem1" 
-              ? `cce_results/${bunnyPrefix}_marks_first.json`
-              : `cce_results/${bunnyPrefix}_marks_second.json`;
-            const bunnySemFile = `cce_results/${bunnyPrefix}_marks_${activeSemester}.json`;
-
-            const bData = (await fetchJsonFromBunny(bunnySemFile)) || (await fetchJsonFromBunny(bunnyFile));
-            if (bData && typeof bData === "object") {
-              recs = bData;
-            }
-          } catch (e) {}
-        }
       }
 
       setAllMarks(recs || {});
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(recs || {}));
+      } catch (e) {}
       setLoading(false);
     });
 
@@ -319,7 +269,7 @@ export function CCEMarksEntry({
       unsubSettings();
       unsubMarks();
     };
-  }, [selectedClass, academicYear, activeSemester, selectedMedium]);
+  }, [selectedClass, academicYear, activeSemester, selectedMedium, user?.uid, profile?.id]);
 
   useEffect(() => {
     const currentTeacherId = getTeacherId();
@@ -634,74 +584,44 @@ export function CCEMarksEntry({
   };
 
   const saveMarks = async () => {
+    const currentTeacherId = getTeacherId(user, profile);
+    const cacheKey = `cce_marks_cache_${currentTeacherId || "guest"}_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`;
+
     // 1. Instant Local Cache Update (0ms)
     try {
-      localStorage.setItem(
-        `cce_marks_cache_${selectedClass}_${academicYear}_${activeSemester}_${selectedMedium}`,
-        JSON.stringify(allMarks)
-      );
+      localStorage.setItem(cacheKey, JSON.stringify(allMarks));
     } catch (e) {}
 
     toast.success(`${activeSemester === "sem1" ? "प्रथम सत्र" : "द्वितीय सत्र"} चे गुण जतन झाले!`);
 
-    // 2. Background Non-Blocking Network Sync (Firestore & Bunny CDN)
+    // 2. Background Non-Blocking Network Sync (strictly teacher-isolated when currentTeacherId is present)
     try {
-      const currentTeacherId = getTeacherId();
       const docData = {
         class: selectedClass,
         academicYear,
         semester: activeSemester,
         exam: activeSemester,
+        teacherId: currentTeacherId,
         records: allMarks,
         updatedAt: new Date().toISOString(),
       };
 
-      const docIdsToSave = [
-        `${selectedClass}_${selectedMedium}_${academicYear}_${activeSemester}`,
-      ];
-
-      // Only save to generic doc without medium if medium is marathi (preserves Marathi legacy, prevents Semi from clobbering Marathi)
-      if (selectedMedium === "marathi") {
-        docIdsToSave.push(`${selectedClass}_${academicYear}_${activeSemester}`);
-      }
-
+      const docIdsToSave: string[] = [];
       if (currentTeacherId) {
         docIdsToSave.push(`${currentTeacherId}_${selectedClass}_${selectedMedium}_${academicYear}_${activeSemester}`);
         if (selectedMedium === "marathi") {
           docIdsToSave.push(`${currentTeacherId}_${selectedClass}_${academicYear}_${activeSemester}`);
         }
+      } else {
+        docIdsToSave.push(`${selectedClass}_${selectedMedium}_${academicYear}_${activeSemester}`);
+        if (selectedMedium === "marathi") {
+          docIdsToSave.push(`${selectedClass}_${academicYear}_${activeSemester}`);
+        }
       }
 
-      // Fire network saves in parallel in the background without blocking the UI
-      Promise.allSettled([
-        ...docIdsToSave.map((dId) => setDoc(doc(db, "cce_marks_v2", dId), docData, { merge: true })),
-        setDoc(
-          doc(db, "cce_marks_v2", selectedMedium === "semi" ? `${selectedClass}_${selectedMedium}_${academicYear}` : `${selectedClass}_${academicYear}`),
-          {
-            class: selectedClass,
-            medium: selectedMedium,
-            academicYear,
-            [activeSemester]: allMarks,
-            [activeSemester === "sem1" ? "semester1" : "semester2"]: allMarks,
-            updatedAt: new Date().toISOString(),
-          },
-          { merge: true }
-        ),
-        (async () => {
-          try {
-            const { saveJsonToBunny } = await import("@/lib/bunnyStorage");
-            const bunnyPrefix = selectedMedium === "semi" ? `${selectedClass}_semi_${academicYear}` : `${selectedClass}_${academicYear}`;
-            await saveJsonToBunny(
-              `cce_results/${bunnyPrefix}_marks_${activeSemester}.json`,
-              allMarks
-            );
-            const aliasBunnyFile = activeSemester === "sem1" 
-              ? `cce_results/${bunnyPrefix}_marks_first.json`
-              : `cce_results/${bunnyPrefix}_marks_second.json`;
-            await saveJsonToBunny(aliasBunnyFile, allMarks);
-          } catch (e) {}
-        })(),
-      ]).catch((err) => {
+      Promise.allSettled(
+        docIdsToSave.map((dId) => setDoc(doc(db, "cce_marks_v2", dId), docData, { merge: true }))
+      ).catch((err) => {
         console.warn("Background marks save warning:", err);
       });
     } catch (err: any) {

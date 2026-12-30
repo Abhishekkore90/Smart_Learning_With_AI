@@ -21,11 +21,6 @@ export interface PoshanAharData {
   honorariumState: number;
   wednesdayCount: number;
   remarks: string;
-  // Kheer & Nachani Satva
-  kheerPat: number;
-  kheerDays: number;
-  nachaniPat: number;
-  nachaniDays: number;
 }
 
 export function createInitialPoshanAharState(profile: any): PoshanAharData {
@@ -50,10 +45,6 @@ export function createInitialPoshanAharState(profile: any): PoshanAharData {
     honorariumState: 1900,
     wednesdayCount: 2,
     remarks: "",
-    kheerPat: 15,
-    kheerDays: 13,
-    nachaniPat: 15,
-    nachaniDays: 4,
   };
 }
 
@@ -105,37 +96,10 @@ export function PoshanAharPramanpatraView({
   );
   const totalHonorarium = data.honorariumCenter + data.honorariumState;
 
-  // Kheer & Nachani calculations
-  const kheerItems = [
-    { name: "तांदूळ", std: "1 kg", perStudent: 0.02 },
-    { name: "दूध पावडर", std: "750 ग्रॅम", perStudent: 0.015 },
-    { name: "साखर", std: "800 ग्रॅम", perStudent: 0.016 },
-    { name: "मीठ", std: "10 ग्रॅम", perStudent: 0.00021 },
-  ].map((item) => {
-    const daily = item.perStudent * data.kheerPat;
-    const total = daily * data.kheerDays;
-    return { ...item, daily, total };
-  });
-
-  const nachaniItems = [
-    { name: "नाचणी", std: "1 kg", perStudent: 0.02 },
-    { name: "साखर", std: "500 ग्रॅम", perStudent: 0.01 },
-    { name: "मीठ", std: "चवीनुसार", perStudent: 0.00021 },
-  ].map((item) => {
-    const daily = item.perStudent * data.nachaniPat;
-    const total = daily * data.nachaniDays;
-    return { ...item, daily, total };
-  });
-
-  const totalMilkPowder = kheerItems[1].total;
-  const totalSugar = kheerItems[2].total + nachaniItems[1].total;
-  const totalSalt = kheerItems[3].total + nachaniItems[2].total;
-  const totalNachani = nachaniItems[0].total;
-
   return (
     <div className="space-y-4">
       {/* Mode Switcher */}
-      <div className="flex items-center justify-between bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex items-center justify-between bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -161,18 +125,26 @@ export function PoshanAharPramanpatraView({
           </button>
         </div>
         <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-          अनुदान व खीर/नाचणी प्रमाण आपोआप मोजले जाते
+          इंधन भाजीपाला व मानधन अनुदान आपोआप मोजले जाते
         </span>
       </div>
 
+      {/* Part 1: Full-Width Data Entry */}
       {activeTab === "edit" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Certificate & Honorarium Inputs */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3 text-xs">
-            <h3 className="text-sm font-black text-slate-900">
-              पोषण आहार प्रमाणपत्र माहिती
-            </h3>
-            <div className="grid grid-cols-2 gap-2.5">
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 sm:p-6 space-y-4 text-xs">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-lg font-black text-slate-900">
+                पोषण आहार प्रमाणपत्र माहिती
+              </h2>
+              <p className="text-xs text-slate-500 font-medium">
+                माहिती भरा आणि &ldquo;२. प्रमाणपत्र पहा&rdquo; वर क्लिक करून A4 प्रमाणपत्र पहा व PDF डाउनलोड करा.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">माहे</label>
                 <input
@@ -377,82 +349,21 @@ export function PoshanAharPramanpatraView({
                 />
               </div>
             </div>
-          </div>
 
-          {/* Kheer & Nachani Satva Calculator */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3 text-xs">
-            <h3 className="text-sm font-black text-slate-900">
-              खीर व नाचणी सत्व प्रमाण (Auto Calculator)
-            </h3>
-
-            <div className="grid grid-cols-2 gap-3 p-3 bg-amber-50/60 rounded-xl border border-amber-200">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">खीर पट</label>
-                <input
-                  type="number"
-                  value={data.kheerPat}
-                  onChange={(e) => setData({ ...data, kheerPat: num(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  खीर शिजवलेले दिवस
-                </label>
-                <input
-                  type="number"
-                  value={data.kheerDays}
-                  onChange={(e) => setData({ ...data, kheerDays: num(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 p-3 bg-indigo-50/60 rounded-xl border border-indigo-200">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  नाचणी सत्व पट
-                </label>
-                <input
-                  type="number"
-                  value={data.nachaniPat}
-                  onChange={(e) =>
-                    setData({ ...data, nachaniPat: num(e.target.value) })
-                  }
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  नाचणी सत्व दिवस
-                </label>
-                <input
-                  type="number"
-                  value={data.nachaniDays}
-                  onChange={(e) =>
-                    setData({ ...data, nachaniDays: num(e.target.value) })
-                  }
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-            </div>
-
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
-              <p className="font-black text-slate-800">एकूण वापर (Auto Summary)</p>
-              <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                <div>दूध पावडर: {totalMilkPowder.toFixed(3)} kg</div>
-                <div>साखर: {totalSugar.toFixed(3)} kg</div>
-                <div>मीठ: {totalSalt.toFixed(3)} kg</div>
-                <div>नाचणी: {totalNachani.toFixed(3)} kg</div>
-              </div>
+            {/* Live Totals Summary */}
+            <div className="p-3.5 bg-indigo-50/70 rounded-xl border border-indigo-200/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-bold text-indigo-950">
+              <div>एकूण पट: {totalPat}</div>
+              <div>एकूण लाभार्थी: {totalBen}</div>
+              <div>एकूण अनुदान: ₹{totalGrant}</div>
+              <div>एकूण मानधन: ₹{totalHonorarium}</div>
             </div>
           </div>
         </div>
       )}
 
-      {/* A4 Landscape Preview (always mounted for PDF capture) */}
+      {/* Part 2: Full-Width A4 Landscape Preview (always mounted for PDF capture) */}
       <div className={activeTab === "preview" ? "" : "sr-only"}>
-        <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-3 overflow-x-auto">
+        <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-3 sm:p-4 overflow-x-auto">
           <div
             ref={previewRef}
             className="bg-white p-5 text-slate-950 text-xs min-w-[980px] flex flex-col justify-between space-y-4 border border-slate-800"
@@ -608,70 +519,6 @@ export function PoshanAharPramanpatraView({
                   </tr>
                 </tbody>
               </table>
-
-              {/* Kheer & Nachani Summary Strip */}
-              <div className="grid grid-cols-2 gap-3 pt-1 text-[10.5px]">
-                <table className="w-full border-collapse text-center">
-                  <thead>
-                    <tr className="bg-slate-100 border border-slate-800 font-black">
-                      <th colSpan={4} className="p-1">
-                        खीर प्रमाण (पट: {data.kheerPat}, दिवस: {data.kheerDays})
-                      </th>
-                    </tr>
-                    <tr className="border border-slate-800 bg-slate-50">
-                      <th className="p-1 border-r border-slate-800">साहित्य</th>
-                      <th className="p-1 border-r border-slate-800">प्रमाण</th>
-                      <th className="p-1 border-r border-slate-800">१ दिवस</th>
-                      <th className="p-1">एकूण वापर</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {kheerItems.map((it) => (
-                      <tr key={it.name} className="border border-slate-800">
-                        <td className="p-1 border-r border-slate-800 font-bold text-left">
-                          {it.name}
-                        </td>
-                        <td className="p-1 border-r border-slate-800">{it.std}</td>
-                        <td className="p-1 border-r border-slate-800">
-                          {it.daily.toFixed(3)}
-                        </td>
-                        <td className="p-1 font-bold">{it.total.toFixed(3)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                <table className="w-full border-collapse text-center">
-                  <thead>
-                    <tr className="bg-slate-100 border border-slate-800 font-black">
-                      <th colSpan={4} className="p-1">
-                        नाचणी सत्व प्रमाण (पट: {data.nachaniPat}, दिवस:{" "}
-                        {data.nachaniDays})
-                      </th>
-                    </tr>
-                    <tr className="border border-slate-800 bg-slate-50">
-                      <th className="p-1 border-r border-slate-800">साहित्य</th>
-                      <th className="p-1 border-r border-slate-800">प्रमाण</th>
-                      <th className="p-1 border-r border-slate-800">१ दिवस</th>
-                      <th className="p-1">एकूण वापर</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {nachaniItems.map((it) => (
-                      <tr key={it.name} className="border border-slate-800">
-                        <td className="p-1 border-r border-slate-800 font-bold text-left">
-                          {it.name}
-                        </td>
-                        <td className="p-1 border-r border-slate-800">{it.std}</td>
-                        <td className="p-1 border-r border-slate-800">
-                          {it.daily.toFixed(3)}
-                        </td>
-                        <td className="p-1 font-bold">{it.total.toFixed(3)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </div>
 
             <div className="pt-8 flex justify-between items-end text-xs font-bold">
