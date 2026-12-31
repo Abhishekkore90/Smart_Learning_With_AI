@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { matchStudentClassAndMedium } from "@/result/firestoreMarksHelper";
 // @ts-ignore
 import { getTeacherId } from "@/lib/teacherIsolationHelper";
+import { useAuth } from "@/hooks/use-auth";
 import { useCCEQuota } from "@/components/teacher/CCEQuotaContext";
 
 interface Student {
@@ -46,6 +47,7 @@ export function CCEAttendance({
   academicYear: string;
   onBack: () => void;
 }) {
+  const { user, profile } = useAuth();
   const { isStudentUnlocked, requireStudentAccess } = useCCEQuota();
   const [students, setStudents] = useState<Student[]>([]);
   const [selectedMonth, setSelectedMonth] = useState(MONTHS[0]);
@@ -65,12 +67,12 @@ export function CCEAttendance({
   const today = new Date();
   const todayDay = today.getDate();
 
-  const currentTeacherId = getTeacherId();
+  const currentTeacherId = getTeacherId(user, profile);
 
   // 1. Fetch student roster (Filtered by Class and Medium)
   useEffect(() => {
     const currentMedium = localStorage.getItem("cce_selected_medium") || "marathi";
-    const tId = getTeacherId();
+    const tId = getTeacherId(user, profile);
     const q = query(
       collection(db, "users"),
       where("role", "==", "student")
@@ -86,7 +88,7 @@ export function CCEAttendance({
   // 2. Load daily attendance for selected month
   useEffect(() => {
     if (!selectedClass || !academicYear || !selectedMonth?.key) return;
-    const tId = getTeacherId();
+    const tId = getTeacherId(user, profile);
     const loadAttendance = async () => {
       setLoading(true);
       try {
@@ -109,7 +111,7 @@ export function CCEAttendance({
   useEffect(() => {
     if (!selectedClass || !academicYear) return;
     let isMounted = true;
-    const tId = getTeacherId();
+    const tId = getTeacherId(user, profile);
     const cacheKey = `cce_monthly_attendance_${tId}_${selectedClass}_${academicYear}`;
     setMonthlyAttendance({});
     try {
@@ -145,33 +147,54 @@ export function CCEAttendance({
     };
   }, [selectedClass, academicYear, currentTeacherId]);
 
-  // 4. Load working days with real-time sync (Strictly teacher-scoped)
+  // 4. Load working days with real-time sync + localStorage cache (Strictly teacher-scoped)
   useEffect(() => {
     if (!selectedClass || !academicYear) return;
     let isMounted = true;
-    const tId = getTeacherId();
+    const tId = getTeacherId(user, profile);
+    const cacheKey = `cce_working_days_${tId}_${selectedClass}_${academicYear}`;
     const emptyDays = Object.fromEntries(MONTHS.map((m) => [m.key, 0]));
-    setWorkingDays(emptyDays);
+    let hasCached = false;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed === "object") {
+          setWorkingDays({ ...emptyDays, ...parsed });
+          hasCached = true;
+        }
+      }
+    } catch (e) {}
+    if (!hasCached) setWorkingDays(emptyDays);
+
     const ref = doc(db, "cce_working_days", `${tId}_${selectedClass}_${academicYear}`);
     const unsub = onSnapshot(
       ref,
       (snap) => {
         if (!isMounted) return;
-        if (snap.exists() && snap.data().days) {
-          setWorkingDays(snap.data().days);
+        if (snap.exists() && (snap.data().days || snap.data().workingDays)) {
+          const daysObj = snap.data().days || snap.data().workingDays;
+          setWorkingDays({ ...emptyDays, ...daysObj });
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(daysObj));
+          } catch (e) {}
         } else {
           // Check teacher-scoped legacy doc fallback only (never read unscoped global doc)
           getDoc(doc(db, "cce_attendance", `${tId}_${selectedClass}_${academicYear}_working_days`))
             .then((legacySnap) => {
               if (!isMounted) return;
               if (legacySnap.exists() && (legacySnap.data().workingDays || legacySnap.data().days)) {
-                setWorkingDays(legacySnap.data().workingDays || legacySnap.data().days);
-              } else {
+                const daysObj = legacySnap.data().workingDays || legacySnap.data().days;
+                setWorkingDays({ ...emptyDays, ...daysObj });
+                try {
+                  localStorage.setItem(cacheKey, JSON.stringify(daysObj));
+                } catch (e) {}
+              } else if (!hasCached) {
                 setWorkingDays(emptyDays);
               }
             })
             .catch(() => {
-              if (isMounted) setWorkingDays(emptyDays);
+              if (isMounted && !hasCached) setWorkingDays(emptyDays);
             });
         }
       },
@@ -185,7 +208,7 @@ export function CCEAttendance({
 
   const saveAttendance = async () => {
     setSaving(true);
-    const tId = getTeacherId();
+    const tId = getTeacherId(user, profile);
     try {
       const docRef = doc(db, "cce_attendance", `${tId}_${selectedClass}_${academicYear}_${selectedMonth.key}`);
       await setDoc(
@@ -200,6 +223,41 @@ export function CCEAttendance({
         },
         { merge: true }
       );
+
+      // Sync daily P counts into teacher-scoped _monthly doc so ProgressSheet & BoardResult reflect daily attendance
+      const updatedMonthly = { ...monthlyAttendance };
+      Object.entries(attendance).forEach(([stId, dayMap]) => {
+        if (!dayMap || typeof dayMap !== "object") return;
+        let presentCount = 0;
+        for (let d = 1; d <= selectedMonth.days; d++) {
+          if (dayMap[d] === "P") presentCount++;
+        }
+        updatedMonthly[stId] = {
+          ...(updatedMonthly[stId] || {}),
+          [selectedMonth.key]: presentCount,
+        };
+      });
+
+      const monthlyRef = doc(db, "cce_attendance", `${tId}_${selectedClass}_${academicYear}_monthly`);
+      await setDoc(
+        monthlyRef,
+        {
+          teacherId: tId,
+          class: selectedClass,
+          academicYear,
+          records: updatedMonthly,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      setMonthlyAttendance(updatedMonthly);
+      try {
+        localStorage.setItem(
+          `cce_monthly_attendance_${tId}_${selectedClass}_${academicYear}`,
+          JSON.stringify(updatedMonthly)
+        );
+      } catch (e) {}
+
       toast.success("उपस्थिती जतन झाली!");
     } catch (err: any) {
       console.error(err);
@@ -227,7 +285,13 @@ export function CCEAttendance({
 
   const saveWorkingDays = async () => {
     setSavingWorkingDays(true);
-    const tId = getTeacherId();
+    const tId = getTeacherId(user, profile);
+    try {
+      localStorage.setItem(
+        `cce_working_days_${tId}_${selectedClass}_${academicYear}`,
+        JSON.stringify(workingDays)
+      );
+    } catch (e) {}
     try {
       const ref = doc(db, "cce_working_days", `${tId}_${selectedClass}_${academicYear}`);
       await setDoc(

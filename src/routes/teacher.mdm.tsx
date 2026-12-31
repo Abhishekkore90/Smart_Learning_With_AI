@@ -383,9 +383,23 @@ function TeacherMDMPage() {
     }
   }, [tab]);
 
-  // Monthly Report States
-  const [monthlyReportMonth, setMonthlyReportMonth] = useState<string | null>("August");
-  const [monthlyReportYear, setMonthlyReportYear] = useState<string>("2026-27");
+  // Monthly Report States (default to current ongoing month & academic year)
+  const currentMonthIdx = new Date().getMonth();
+  const currentYearNum = new Date().getFullYear();
+  const currentEnglishMonth = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ][currentMonthIdx];
+  const currentMarathiMonth = [
+    "जानेवारी", "फेब्रुवारी", "मार्च", "एप्रिल", "मे", "जून",
+    "जुलै", "ऑगस्ट", "सप्टेंबर", "ऑक्टोबर", "नोव्हेंबर", "डिसेंबर",
+  ][currentMonthIdx];
+  const acadStartYear = currentMonthIdx >= 3 ? currentYearNum : currentYearNum - 1;
+  const defaultAcadYear = `${acadStartYear}-${String(acadStartYear + 1).slice(-2)}`;
+  const defaultAcadYearSlash = `${acadStartYear}/${String(acadStartYear + 1).slice(-2)}`;
+
+  const [monthlyReportMonth, setMonthlyReportMonth] = useState<string | null>(currentEnglishMonth);
+  const [monthlyReportYear, setMonthlyReportYear] = useState<string>(defaultAcadYear);
   const [selectedReportCategory, setSelectedReportCategory] = useState<"tandul_bhag1" | "dhanyadi_bhag2" | "masik_goshwara" | "anudan_report" | "purak_ahar_report">("masik_goshwara");
   const [reportSchoolName, setReportSchoolName] = useState("");
   const [reportTeacherName, setReportTeacherName] = useState("");
@@ -418,14 +432,14 @@ function TeacherMDMPage() {
     </div>
   );
   const [annualReportType, setAnnualReportType] = useState("तांदूळ उपयोगिता (किलोग्रॅम मध्ये)");
-  const [stockDemandMonth, setStockDemandMonth] = useState<string>("सप्टेंबर");
-  const [stockDemandYear, setStockDemandYear] = useState<string>("2026-27");
+  const [stockDemandMonth, setStockDemandMonth] = useState<string>(currentMarathiMonth);
+  const [stockDemandYear, setStockDemandYear] = useState<string>(defaultAcadYear);
   const [stockDemandPatSankhya, setStockDemandPatSankhya] = useState<string>("");
   const [stockDemandClass, setStockDemandClass] = useState<"1 To 5" | "6 To 8">("1 To 5");
   const [stockDemandWorkingDays, setStockDemandWorkingDays] = useState<string>("");
   const [monthlyMdmReportType, setMonthlyMdmReportType] = useState<string>("daily_tandul_register");
-  const [monthlyMdmReportSelectedMonth, setMonthlyMdmReportSelectedMonth] = useState<string>("जून");
-  const [monthlyMdmReportYear, setMonthlyMdmReportYear] = useState<string>("2026/27");
+  const [monthlyMdmReportSelectedMonth, setMonthlyMdmReportSelectedMonth] = useState<string>(currentMarathiMonth);
+  const [monthlyMdmReportYear, setMonthlyMdmReportYear] = useState<string>(defaultAcadYearSlash);
   const [monthlyReportPatSankhya, setMonthlyReportPatSankhya] = useState<string>("");
   const [monthlyReportWorkingDays, setMonthlyReportWorkingDays] = useState<string>("");
   const monthlyMdmReportMonth = `${monthlyMdmReportSelectedMonth} सन ${monthlyMdmReportYear}`;
@@ -1157,7 +1171,7 @@ function TeacherMDMPage() {
             const vegGrant = beneficiary * (annualSubTab === "6-8" ? 3.5 : 2.5);
 
             const prevStock = stockData ? stockData.prev : 10;
-            const receivedSupplier = stockData ? stockData.received : idx === 3 ? 10 : 0;
+            const receivedSupplier = stockData ? stockData.received : 0;
             const receivedPublic = 0;
             const totalReceived = prevStock + receivedSupplier + receivedPublic;
             const usedStock = stockData ? stockData.used : idx === 3 ? 9 : 0;
@@ -5261,6 +5275,37 @@ function TeacherMDMPage() {
     }
 
     return Number(totalUsed.toFixed(6));
+  };
+
+  const getUsedDaysForMonth = (
+    monthName: string,
+    yearStr: string,
+    classStr: string,
+    itemName: string
+  ): number => {
+    let daysCount = 0;
+
+    const monthMap: { [k: string]: number } = {
+      "January": 1, "February": 2, "March": 3, "April": 4,
+      "May": 5, "June": 6, "July": 7, "August": 8,
+      "September": 9, "October": 10, "November": 11, "December": 12,
+      "जानेवारी": 1, "फेब्रुवारी": 2, "मार्च": 3, "एप्रिल": 4,
+      "मे": 5, "जून": 6, "जुलै": 7, "ऑगस्ट": 8,
+      "सप्टेंबर": 9, "ऑक्टोबर": 10, "नोव्हेंबर": 11, "डिसेंबर": 12
+    };
+
+    const monthNum = monthMap[monthName] || monthMap[monthName.trim()] || 7;
+    const year = parseInt(yearStr, 10) || 2026;
+    const daysInMonth = new Date(year, monthNum, 0).getDate();
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateISO = `${year}-${String(monthNum).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      if (getUsedForDate(dateISO, classStr, itemName) > 0) {
+        daysCount++;
+      }
+    }
+
+    return daysCount;
   };
 
   const getInitialOpeningStockValue = (name: string): number => {
@@ -15660,11 +15705,17 @@ function TeacherMDMPage() {
                                 const opening = stockData?.prev || 0;
                                 const originalReceived = stockData?.received || 0;
                                 const borrowed = getLokForMonth(itemKey, monthlyReportMonth || "April", calcYear);
-                                const received = originalReceived + borrowed;
-                                const total = opening + received;
+                                const received = originalReceived;
+                                const total = opening + received + borrowed;
                                 const spent = stockData?.used || 0;
                                 const spoiled = getDamagedForMonth(itemKey, monthlyReportMonth || "April", calcYear);
                                 const closing = total - spent - spoiled;
+                                const itemCookedDays = getUsedDaysForMonth(
+                                  monthlyReportMonth || "April",
+                                  calcYear.toString(),
+                                  cls,
+                                  targetKey
+                                );
                                 return {
                                   opening,
                                   received,
@@ -15672,7 +15723,8 @@ function TeacherMDMPage() {
                                   total,
                                   spent,
                                   spoiled,
-                                  closing
+                                  closing,
+                                  cookedDays: itemCookedDays,
                                 };
                               };
 
@@ -15749,12 +15801,17 @@ function TeacherMDMPage() {
                               const primaryMaxEnrolled = getMaxDailyEnrolled("1 To 5");
                               const upperMaxEnrolled = getMaxDailyEnrolled("6 To 8");
 
-                              const primaryCenterGrant = primaryBeneficiarySum * 1.55;
-                              const primaryStateGrant = primaryBeneficiarySum * 1.04;
+                              const pKendraRate = parseFloat(primaryKendraShare || "") || 1.55;
+                              const pRajyaRate = parseFloat(primaryRajyaShare || "") || 1.04;
+                              const uKendraRate = parseFloat(upperKendraShare || "") || 1.55;
+                              const uRajyaRate = parseFloat(upperRajyaShare || "") || 1.04;
+
+                              const primaryCenterGrant = primaryBeneficiarySum * pKendraRate;
+                              const primaryStateGrant = primaryBeneficiarySum * pRajyaRate;
                               const primaryTotalGrant = primaryCenterGrant + primaryStateGrant;
 
-                              const upperCenterGrant = upperBeneficiarySum * 1.55;
-                              const upperStateGrant = upperBeneficiarySum * 1.04;
+                              const upperCenterGrant = upperBeneficiarySum * uKendraRate;
+                              const upperStateGrant = upperBeneficiarySum * uRajyaRate;
                               const upperTotalGrant = upperCenterGrant + upperStateGrant;
 
                               const totalCenterGrant = primaryCenterGrant + upperCenterGrant;
@@ -15858,7 +15915,7 @@ function TeacherMDMPage() {
                                                 const data = getBFormStockData(item.key, cls);
                                                 return (
                                                   <td key={item.key} className="border border-black p-0.5 font-semibold text-xs leading-tight whitespace-nowrap">
-                                                    {data.opening > 0 ? toMarathiNumbers(data.opening.toFixed(3)) : ""}
+                                                    {data.opening > 0 ? toMarathiNumbers(data.opening.toFixed(3)) : toMarathiNumbers("0")}
                                                   </td>
                                                 );
                                               })}
@@ -15872,7 +15929,7 @@ function TeacherMDMPage() {
                                                 const data = getBFormStockData(item.key, cls);
                                                 return (
                                                   <td key={item.key} className="border border-black p-0.5 font-semibold text-xs leading-tight whitespace-nowrap">
-                                                    {data.received > 0 ? toMarathiNumbers(data.received.toFixed(3)) : ""}
+                                                    {data.received > 0 ? toMarathiNumbers(data.received.toFixed(3)) : toMarathiNumbers("0")}
                                                   </td>
                                                 );
                                               })}
@@ -15886,7 +15943,7 @@ function TeacherMDMPage() {
                                                 const data = getBFormStockData(item.key, cls);
                                                 return (
                                                   <td key={item.key} className="border border-black p-0.5 font-semibold text-xs leading-tight whitespace-nowrap">
-                                                    {data.borrowed > 0 ? toMarathiNumbers(data.borrowed.toFixed(3)) : ""}
+                                                    {data.borrowed > 0 ? toMarathiNumbers(data.borrowed.toFixed(3)) : toMarathiNumbers("0")}
                                                   </td>
                                                 );
                                               })}
@@ -15900,7 +15957,7 @@ function TeacherMDMPage() {
                                                 const data = getBFormStockData(item.key, cls);
                                                 return (
                                                   <td key={item.key} className="border border-black p-0.5 text-xs leading-tight whitespace-nowrap">
-                                                    {data.total > 0 ? toMarathiNumbers(data.total.toFixed(3)) : ""}
+                                                    {data.total > 0 ? toMarathiNumbers(data.total.toFixed(3)) : toMarathiNumbers("0")}
                                                   </td>
                                                 );
                                               })}
@@ -15914,7 +15971,7 @@ function TeacherMDMPage() {
                                                 const data = getBFormStockData(item.key, cls);
                                                 return (
                                                   <td key={item.key} className="border border-black p-0.5 font-semibold text-xs leading-tight whitespace-nowrap">
-                                                    {data.spent > 0 || item.key === "Rice" ? (cookedDays > 0 ? toMarathiNumbers(cookedDays.toString()) : "") : ""}
+                                                    {data.cookedDays > 0 ? toMarathiNumbers(data.cookedDays.toString()) : toMarathiNumbers("0")}
                                                   </td>
                                                 );
                                               })}
@@ -15928,7 +15985,7 @@ function TeacherMDMPage() {
                                                 const data = getBFormStockData(item.key, cls);
                                                 return (
                                                   <td key={item.key} className="border border-black p-0.5 font-semibold text-xs leading-tight whitespace-nowrap">
-                                                    {data.spent > 0 || item.key === "Rice" ? (beneficiarySum > 0 ? toMarathiNumbers(beneficiarySum.toString()) : "") : ""}
+                                                    {data.spent > 0 || item.key === "Rice" ? (beneficiarySum > 0 ? toMarathiNumbers(beneficiarySum.toString()) : toMarathiNumbers("0")) : toMarathiNumbers("0")}
                                                   </td>
                                                 );
                                               })}
@@ -15942,7 +15999,7 @@ function TeacherMDMPage() {
                                                 const data = getBFormStockData(item.key, cls);
                                                 return (
                                                   <td key={item.key} className="border border-black p-0.5 font-semibold text-xs leading-tight whitespace-nowrap">
-                                                    {data.spent > 0 ? toMarathiNumbers(data.spent.toFixed(3)) : ""}
+                                                    {data.spent > 0 ? toMarathiNumbers(data.spent.toFixed(3)) : toMarathiNumbers("0")}
                                                   </td>
                                                 );
                                               })}
@@ -15956,7 +16013,7 @@ function TeacherMDMPage() {
                                                 const data = getBFormStockData(item.key, cls);
                                                 return (
                                                   <td key={item.key} className="border border-black p-0.5 font-semibold text-xs leading-tight whitespace-nowrap">
-                                                    {data.spoiled > 0 ? toMarathiNumbers(data.spoiled.toFixed(3)) : ""}
+                                                    {data.spoiled > 0 ? toMarathiNumbers(data.spoiled.toFixed(3)) : toMarathiNumbers("0")}
                                                   </td>
                                                 );
                                               })}
@@ -16517,8 +16574,8 @@ function TeacherMDMPage() {
                                         primaryStateGrant={primaryStateGrant}
                                         upperCenterGrant={upperCenterGrant}
                                         upperStateGrant={upperStateGrant}
-                                         upperKendraShare="1.55"
-                                         upperRajyaShare="1.04"
+                                         upperKendraShare={uKendraRate.toFixed(2)}
+                                         upperRajyaShare={uRajyaRate.toFixed(2)}
                                          totalGrantAll={totalGrantAll}
                                       />
                                     </A4DocumentMobileScaleWrapper>
@@ -17126,7 +17183,7 @@ function TeacherMDMPage() {
                                       const vegGrant = (beneficiary * (annualSubTab === "6-8" ? 3.5 : 2.5));
 
                                       const prevStock = stockData ? stockData.prev : 10;
-                                      const receivedSupplier = stockData ? stockData.received : (idx === 3 ? 10 : 0);
+                                      const receivedSupplier = stockData ? stockData.received : 0;
                                       const receivedPublic = 0;
                                       const totalReceived = prevStock + receivedSupplier + receivedPublic;
                                       const usedStock = stockData ? stockData.used : (idx === 3 ? 9 : 0);

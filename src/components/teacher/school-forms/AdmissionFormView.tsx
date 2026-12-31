@@ -441,159 +441,209 @@ export function AdmissionFormView({
         <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-3 sm:p-5">
           <div
             ref={previewRef}
-            className="border border-slate-800 bg-white p-5 sm:p-6 text-slate-900 text-xs flex flex-col justify-between"
+            className="border-[3px] border-slate-900 bg-white text-slate-900 text-xs flex flex-col text-left"
           >
-            <div>
-              <h1 className="text-center text-lg sm:text-xl font-black text-slate-950 mb-3">
-                शाळा प्रवेश अर्ज
+            {/* Official School Header */}
+            <div className="px-5 pt-4 pb-3 bg-gradient-to-b from-slate-50 to-white border-b-2 border-slate-900 text-center space-y-1">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
+                {data.schoolName || "शाळेचे नाव"}
               </h1>
-
-              <div className="space-y-1 text-xs mb-3">
-                <div className="flex justify-between gap-4">
-                  <span>
-                    <span className="font-bold">शाळेचे नाव:</span>{" "}
-                    {data.schoolName || "________________________"}
-                  </span>
-                  <span>
-                    <span className="font-bold">केंद्र:</span>{" "}
-                    {data.kendra || "________________"}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span>
-                    <span className="font-bold">तालुका:</span>{" "}
-                    {data.taluka || "____________"}
-                  </span>
-                  <span>
-                    <span className="font-bold">जिल्हा:</span>{" "}
-                    {data.district || "____________"}
-                  </span>
-                  <span>
-                    <span className="font-bold">UDISE क्रमांक:</span>{" "}
-                    {data.udise || "____________"}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <span>
-                    <span className="font-bold">शैक्षणिक वर्ष:</span>{" "}
+              <p className="text-xs font-medium text-slate-700">
+                <span className="font-bold">केंद्र :</span>{" "}
+                {data.kendra || "________"}
+                {"  |  "}
+                <span className="font-bold">तालुका :</span>{" "}
+                {data.taluka || "________"}
+                {"  |  "}
+                <span className="font-bold">जिल्हा :</span>{" "}
+                {data.district || "________"}
+              </p>
+              <div className="pt-1 flex items-center justify-between gap-2 text-[11px] font-bold text-slate-800">
+                <span>
+                  UDISE क्र. :{" "}
+                  <span className="font-semibold">{data.udise || "________"}</span>
+                </span>
+                <span className="inline-block px-4 py-1 rounded-sm bg-slate-900 text-white text-xs sm:text-sm font-black tracking-wide">
+                  शाळा प्रवेश अर्ज
+                </span>
+                <span>
+                  शैक्षणिक वर्ष :{" "}
+                  <span className="font-semibold">
                     {data.academicYear || "२०___ - २०___"}
                   </span>
-                  <span>
-                    <span className="font-bold">अर्ज दिनांक:</span>{" "}
-                    {formatDateDDMMYYYY(data.applicationDate) || "____ / ____ / २०____"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="text-xs leading-relaxed mb-2.5">
-                <p className="font-bold">प्रति, मा. मुख्याध्यापक,</p>
-                <p>
-                  माझ्या पाल्यास आपल्या शाळेत इयत्ता{" "}
-                  <span className="font-bold underline decoration-dotted px-1">
-                    {data.applyingClass || "________"}
-                  </span>{" "}
-                  मध्ये प्रवेश मिळावा, ही विनंती. पाल्याची माहिती खालीलप्रमाणे आहे.
-                </p>
-              </div>
-
-              <table className="w-full border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-200/80 border border-slate-800">
-                    <th className="w-[42%] px-2.5 py-1.5 text-left font-black border-r border-slate-800">
-                      तपशील
-                    </th>
-                    <th className="px-2.5 py-1.5 text-left font-black">माहिती</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    [
-                      "विद्यार्थ्याचे संपूर्ण नाव\n(आडनाव, नाव, वडिलांचे नाव)",
-                      data.studentFullName,
-                    ],
-                    ["आईचे नाव", data.motherName],
-                    ["लिंग", data.gender],
-                    ["जन्मदिनांक (अंकी)", dobNum],
-                    ["जन्मदिनांक (अक्षरी)", dobWords],
-                    ["जन्मस्थळ (गाव, तालुका, जिल्हा, राज्य)", data.birthPlace],
-                    ["राष्ट्रीयत्व व मातृभाषा", data.nationalityAndMotherTongue],
-                    ["धर्म, जात व प्रवर्ग", data.religionCasteCategory],
-                    ["आधार क्रमांक (असल्यास)", data.aadharNo],
-                    ["पूर्वीची शाळा व इयत्ता (असल्यास)", data.previousSchoolAndClass],
-                    ["पूर्वीच्या शाळेचा दाखला क्रमांक व दिनांक", data.previousLcNoAndDate],
-                    ["विद्यार्थी आयडी / PEN (असल्यास)", data.studentIdOrPen],
-                    ["दिव्यांगत्व असल्यास प्रकार", data.disabilityType],
-                    ["पालकाचे नाव व विद्यार्थ्यांशी नाते", data.parentNameAndRelation],
-                    ["पालकाचा व्यवसाय", data.parentOccupation],
-                    ["मोबाईल क्रमांक", data.mobileNo],
-                    ["संपूर्ण पत्ता", data.fullAddress],
-                  ].map(([label, val], i) => (
-                    <tr key={i} className="border border-slate-800">
-                      <td className="px-2.5 py-1 font-bold border-r border-slate-800 whitespace-pre-line text-left align-top">
-                        {label}
-                      </td>
-                      <td className="px-2.5 py-1 font-medium text-left align-top">
-                        {val || ""}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="mt-2.5 text-[11px] space-y-1">
-                <p>
-                  <span className="font-bold">सोबत जोडलेली कागदपत्रे (✓ करा):</span>{" "}
-                  {data.docBirthProof ? "☑" : "☐"} जन्माचा पुरावा{"  "}
-                  {data.docAadhar ? "☑" : "☐"} आधार प्रत{"  "}
-                  {data.docLc ? "☑" : "☐"} शाळा सोडल्याचा दाखला{"  "}
-                  {data.docCaste ? "☑" : "☐"} जातीचा दाखला{"  "}
-                  {data.docPhoto ? "☑" : "☐"} फोटो{"  "}
-                  {data.docOther ? "☑" : "☐"} इतर
-                </p>
-                <p>वरील माहिती माझ्या माहितीप्रमाणे खरी आहे.</p>
-              </div>
-
-              <div className="mt-6 flex justify-end">
-                <div className="text-center border-t border-slate-800 pt-1 px-4 text-[11px] font-bold">
-                  पालकाची सही व नाव
-                </div>
+                </span>
               </div>
             </div>
 
-            {/* Office Use Box */}
-            <div className="mt-4 border border-slate-800 p-2.5 text-[11px] space-y-3">
-              <p className="font-black">कार्यालयीन वापरासाठी</p>
-              <div className="flex flex-wrap justify-between gap-2">
-                <span>
-                  प्रवेश दिला / नाही:{" "}
-                  <span className="font-bold">
-                    {data.officeAdmissionStatus || "________"}
-                  </span>
-                </span>
-                <span>
-                  इयत्ता व तुकडी:{" "}
-                  <span className="font-bold">
-                    {data.officeClassAndDivision || "________"}
-                  </span>
-                </span>
-                <span>
-                  दिनांक:{" "}
-                  <span className="font-bold">
-                    {formatDateDDMMYYYY(data.officeDate) || "____/____/२०____"}
-                  </span>
-                </span>
-                <span>
-                  ज. रजि. क्र.:{" "}
-                  <span className="font-bold">{data.officeGrNo || "________"}</span>
-                </span>
+            {/* Body Container */}
+            <div className="flex-1 flex flex-col p-4 sm:p-5 gap-3">
+              {/* Application Date + Request Letter + Photo Box */}
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1 space-y-1.5 text-xs leading-relaxed">
+                  <div className="font-bold text-slate-800">
+                    अर्ज दिनांक :{" "}
+                    <span className="font-semibold">
+                      {formatDateDDMMYYYY(data.applicationDate) || "____ / ____ / २०____"}
+                    </span>
+                  </div>
+                  <p className="font-bold text-slate-950">प्रति, मा. मुख्याध्यापक,</p>
+                  <p className="text-slate-800">
+                    माझ्या पाल्यास आपल्या शाळेत इयत्ता{" "}
+                    <span className="font-bold underline decoration-dotted px-1.5 text-slate-950">
+                      {data.applyingClass || "________"}
+                    </span>{" "}
+                    मध्ये प्रवेश मिळावा, ही विनंती. पाल्याची सविस्तर माहिती खालीलप्रमाणे आहे:
+                  </p>
+                </div>
+
+                {/* Passport Photo Slot */}
+                <div className="shrink-0 w-20 h-24 rounded-md border border-dashed border-slate-500 bg-slate-50 flex flex-col items-center justify-center text-[10px] font-bold text-slate-500">
+                  <User className="size-5 text-slate-400 mb-0.5" />
+                  <span>फोटो</span>
+                </div>
               </div>
 
-              <div className="pt-6 flex justify-between items-end font-bold">
-                <div className="border-t border-slate-800 pt-1 px-3">
-                  वर्गशिक्षकाची सही
+              {/* Numbered Student & Parent Information Table */}
+              <div className="flex-1 flex flex-col">
+                <table className="w-full h-full table-fixed border-collapse text-xs">
+                  <colgroup>
+                    <col style={{ width: "7%" }} />
+                    <col style={{ width: "42%" }} />
+                    <col style={{ width: "51%" }} />
+                  </colgroup>
+                  <thead>
+                    <tr className="bg-slate-900 text-white border border-slate-900">
+                      <th
+                        style={{ textAlign: "center" }}
+                        className="px-1.5 py-1.5 font-black border-r border-slate-700"
+                      >
+                        अ.क्र.
+                      </th>
+                      <th
+                        style={{ textAlign: "left" }}
+                        className="px-2.5 py-1.5 font-black border-r border-slate-700"
+                      >
+                        तपशील
+                      </th>
+                      <th
+                        style={{ textAlign: "left" }}
+                        className="px-2.5 py-1.5 font-black"
+                      >
+                        विद्यार्थी / पालक माहिती
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      [
+                        "विद्यार्थ्याचे संपूर्ण नाव (आडनाव, नाव, वडिलांचे नाव)",
+                        data.studentFullName,
+                      ],
+                      ["आईचे नाव", data.motherName],
+                      ["लिंग", data.gender],
+                      ["जन्मदिनांक (अंकी)", dobNum],
+                      ["जन्मदिनांक (अक्षरी)", dobWords],
+                      ["जन्मस्थळ (गाव, तालुका, जिल्हा, राज्य)", data.birthPlace],
+                      ["राष्ट्रीयत्व व मातृभाषा", data.nationalityAndMotherTongue],
+                      ["धर्म, जात व प्रवर्ग", data.religionCasteCategory],
+                      ["आधार क्रमांक (असल्यास)", data.aadharNo],
+                      ["पूर्वीची शाळा व इयत्ता (असल्यास)", data.previousSchoolAndClass],
+                      ["पूर्वीच्या शाळेचा दाखला क्रमांक व दिनांक", data.previousLcNoAndDate],
+                      ["विद्यार्थी आयडी / PEN (असल्यास)", data.studentIdOrPen],
+                      ["दिव्यांगत्व असल्यास प्रकार", data.disabilityType],
+                      ["पालकाचे नाव व विद्यार्थ्यांशी नाते", data.parentNameAndRelation],
+                      ["पालकाचा व्यवसाय", data.parentOccupation],
+                      ["मोबाईल क्रमांक", data.mobileNo],
+                      ["संपूर्ण पत्ता", data.fullAddress],
+                    ].map(([label, val], i) => (
+                      <tr
+                        key={i}
+                        className="border border-slate-800 even:bg-slate-50/70"
+                      >
+                        <td
+                          style={{ textAlign: "center" }}
+                          className="px-1.5 py-1.5 font-bold text-slate-700 border-r border-slate-800 align-middle"
+                        >
+                          {i + 1}
+                        </td>
+                        <td
+                          style={{ textAlign: "left" }}
+                          className="px-2.5 py-1.5 font-bold text-slate-950 border-r border-slate-800 align-middle"
+                        >
+                          {label}
+                        </td>
+                        <td
+                          style={{ textAlign: "left" }}
+                          className="px-2.5 py-1.5 font-medium text-slate-900 align-middle"
+                        >
+                          {val || ""}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Documents Checklist + Parent Declaration & Signature */}
+              <div className="bg-slate-50/80 border border-slate-300 rounded-md px-3 py-2 text-[11px] space-y-1.5">
+                <p>
+                  <span className="font-bold">सोबत जोडलेली कागदपत्रे (✓ करा):</span>{" "}
+                  {data.docBirthProof ? "☑" : "☐"} जन्माचा पुरावा{"   "}
+                  {data.docAadhar ? "☑" : "☐"} आधार प्रत{"   "}
+                  {data.docLc ? "☑" : "☐"} शाळा सोडल्याचा दाखला{"   "}
+                  {data.docCaste ? "☑" : "☐"} जातीचा दाखला{"   "}
+                  {data.docPhoto ? "☑" : "☐"} फोटो{"   "}
+                  {data.docOther ? "☑" : "☐"} इतर
+                </p>
+                <div className="flex items-end justify-between gap-4 pt-3">
+                  <p className="font-medium text-slate-800">
+                    वरील नमूद केलेली सर्व माहिती माझ्या माहितीप्रमाणे खरी व बरोबर आहे.
+                  </p>
+                  <div className="shrink-0 text-center border-t border-slate-800 pt-1 px-4 font-bold">
+                    पालकाची सही व नाव
+                  </div>
                 </div>
-                <div className="border-t border-slate-800 pt-1 px-3">
-                  मुख्याध्यापकाची सही व शिक्का
+              </div>
+
+              {/* Office Use Box */}
+              <div className="border-2 border-slate-900 text-[11px]">
+                <div className="bg-slate-200/80 border-b border-slate-900 px-3 py-1 font-black text-slate-950">
+                  कार्यालयीन वापरासाठी (For Office Use Only)
+                </div>
+                <div className="p-2.5 space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <span>
+                      प्रवेश दिला / नाही:{" "}
+                      <span className="font-bold">
+                        {data.officeAdmissionStatus || "________"}
+                      </span>
+                    </span>
+                    <span>
+                      इयत्ता व तुकडी:{" "}
+                      <span className="font-bold">
+                        {data.officeClassAndDivision || "________"}
+                      </span>
+                    </span>
+                    <span>
+                      दिनांक:{" "}
+                      <span className="font-bold">
+                        {formatDateDDMMYYYY(data.officeDate) || "____/____/२०____"}
+                      </span>
+                    </span>
+                    <span>
+                      ज. रजि. क्र.:{" "}
+                      <span className="font-bold">{data.officeGrNo || "________"}</span>
+                    </span>
+                  </div>
+
+                  <div className="pt-5 flex justify-between items-end font-bold">
+                    <div className="border-t border-slate-800 pt-1 px-4">
+                      वर्गशिक्षकाची सही
+                    </div>
+                    <div className="border-t border-slate-800 pt-1 px-4">
+                      मुख्याध्यापकाची सही व शिक्का
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

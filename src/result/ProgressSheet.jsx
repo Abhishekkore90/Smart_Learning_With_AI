@@ -1645,7 +1645,11 @@ const ProgressSheet = ({ initialClass = "1st", initialYear = "2025-26", initialS
         if (attendanceData[k]) { stdAttMap = attendanceData[k]; break; }
       }
       if (stdAttMap && typeof stdAttMap === "object") {
-        const val = stdAttMap[m.key.toLowerCase()] || stdAttMap[m.label];
+        const rawVal = stdAttMap[m.key.toLowerCase()];
+        const val =
+          rawVal !== undefined && rawVal !== null && rawVal !== ""
+            ? rawVal
+            : stdAttMap[m.label];
         if (val !== undefined && val !== null && val !== "") {
           const parsed = Number(val);
           if (!isNaN(parsed) && parsed >= 0) return parsed;

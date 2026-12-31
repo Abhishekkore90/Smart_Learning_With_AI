@@ -96,7 +96,7 @@ export interface MasikPatrakData {
   savingsCurr: [number, number, number, number];
   treesPrev: number;
   treesCurr: number;
-  rooms: [number, number, number, number, number, number, number, number, number, number, number];
+  rooms: number[];
   teachers: TeacherRow[];
   balwadiName: string;
   balwadiTai: string;
@@ -167,7 +167,7 @@ export function createInitialMasikPatrakState(profile: any): MasikPatrakData {
     savingsCurr: [0, 0, 0, 0],
     treesPrev: 0,
     treesCurr: 0,
-    rooms: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    rooms: Array.from({ length: BUILDING_TYPES.length }, () => 0),
     teachers: [
       {
         name: profile?.name || "",
@@ -221,7 +221,16 @@ export function MasikPatrakView({
     if (typeof window !== "undefined") {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.rooms) && parsed.rooms.length < BUILDING_TYPES.length) {
+            parsed.rooms = [
+              ...parsed.rooms,
+              ...Array.from({ length: BUILDING_TYPES.length - parsed.rooms.length }, () => 0),
+            ];
+          }
+          return parsed;
+        }
       } catch {
         // ignore
       }
@@ -410,9 +419,30 @@ export function MasikPatrakView({
               />
               <input
                 type="text"
+                value={data.payBeat}
+                onChange={(e) => setData({ ...data, payBeat: e.target.value })}
+                placeholder="पगार बीट"
+                className="px-3 py-2 border border-slate-200 rounded-xl"
+              />
+              <input
+                type="text"
                 value={data.taluka}
                 onChange={(e) => setData({ ...data, taluka: e.target.value })}
                 placeholder="तालुका"
+                className="px-3 py-2 border border-slate-200 rounded-xl"
+              />
+              <input
+                type="text"
+                value={data.medium}
+                onChange={(e) => setData({ ...data, medium: e.target.value })}
+                placeholder="माध्यम (उदा. मराठी)"
+                className="px-3 py-2 border border-slate-200 rounded-xl"
+              />
+              <input
+                type="text"
+                value={data.management}
+                onChange={(e) => setData({ ...data, management: e.target.value })}
+                placeholder="व्यवस्थापन (उदा. जिल्हा परिषद)"
                 className="px-3 py-2 border border-slate-200 rounded-xl"
               />
               <input
@@ -510,7 +540,13 @@ export function MasikPatrakView({
             <h3 className="text-sm font-black text-slate-900 mb-3">
               १. इयत्तानिहाय पटसंख्या (शिल्लक आपोआप मोजली जाते)
             </h3>
-            <table className="w-full border-collapse text-xs min-w-[780px]">
+            <table className="w-full table-fixed border-collapse text-xs min-w-[880px]">
+              <colgroup>
+                <col style={{ width: "110px" }} />
+                {Array.from({ length: 11 }).map((_, i) => (
+                  <col key={i} style={{ width: "70px" }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr className="bg-slate-100 border border-slate-300">
                   <th className="p-2 border-r border-slate-300" rowSpan={2}>
@@ -535,7 +571,7 @@ export function MasikPatrakView({
                 <tr className="bg-slate-50 border border-slate-300">
                   {["मुले", "मुली", "मुले", "मुली", "मुले", "मुली", "मुले", "मुली", "एकूण", "मुले", "मुली"].map(
                     (h, i) => (
-                      <th key={i} className="p-1 border-r border-slate-300">
+                      <th key={i} className="p-1 border-r border-slate-300 text-center">
                         {h}
                       </th>
                     )
@@ -558,7 +594,7 @@ export function MasikPatrakView({
                             onChange={(e) =>
                               updateEnrollment(idx, field, g, e.target.value)
                             }
-                            className="w-12 px-1 py-0.5 text-center border border-slate-200 rounded"
+                            className="w-full px-1 py-1 text-center border border-slate-200 rounded"
                           />
                         </td>
                       ))
@@ -581,7 +617,7 @@ export function MasikPatrakView({
                           onChange={(e) =>
                             updateEnrollment(idx, "avg", g, e.target.value)
                           }
-                          className="w-12 px-1 py-0.5 text-center border border-slate-200 rounded"
+                          className="w-full px-1 py-1 text-center border border-slate-200 rounded"
                         />
                       </td>
                     ))}
@@ -596,18 +632,41 @@ export function MasikPatrakView({
             <h3 className="text-sm font-black text-slate-900 mb-3">
               २. शालेय योजना बाबतची माहिती
             </h3>
-            <table className="w-full border-collapse text-[11px] min-w-[900px]">
+            <table className="w-full table-fixed border-collapse text-[11px] min-w-[1060px]">
+              <colgroup>
+                <col style={{ width: "210px" }} />
+                {Array.from({ length: 18 }).map((_, i) => (
+                  <col key={i} style={{ width: "47px" }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr className="bg-slate-100 border border-slate-300">
-                  <th className="p-1.5 text-left border-r border-slate-300">योजना</th>
+                  <th className="p-1.5 text-left border-r border-slate-300" rowSpan={2}>
+                    योजना
+                  </th>
                   {CLASSES.map((c) => (
-                    <th key={c} colSpan={2} className="p-1 border-r border-slate-300">
+                    <th key={c} colSpan={2} className="p-1 border-r border-slate-300 text-center">
                       {c}
                     </th>
                   ))}
-                  <th colSpan={2} className="p-1 bg-indigo-50">
+                  <th colSpan={2} className="p-1 bg-indigo-50 text-center">
                     एकूण
                   </th>
+                </tr>
+                <tr className="bg-slate-50 border border-slate-300 text-[10px]">
+                  {Array.from({ length: 9 }).map((_, ci) => (
+                    <>
+                      <th key={`sb-${ci}`} className="p-0.5 border-r border-slate-200 text-center">
+                        मुले
+                      </th>
+                      <th
+                        key={`sg-${ci}`}
+                        className={`p-0.5 text-center ${ci < 8 ? "border-r border-slate-300" : ""}`}
+                      >
+                        मुली
+                      </th>
+                    </>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -615,12 +674,15 @@ export function MasikPatrakView({
                   const tot = sumRowBG(data.schemes[ri]);
                   return (
                     <tr key={ri} className="border border-slate-300">
-                      <td className="p-1.5 font-bold border-r border-slate-300 whitespace-nowrap">
+                      <td className="p-1.5 font-bold border-r border-slate-300 truncate">
                         {scheme}
                       </td>
                       {CLASSES.map((_, ci) =>
                         (["b", "g"] as const).map((g) => (
-                          <td key={`${ci}-${g}`} className="p-0.5 border-r border-slate-200">
+                          <td
+                            key={`${ci}-${g}`}
+                            className={`p-1 ${g === "b" ? "border-r border-slate-200" : "border-r border-slate-300"}`}
+                          >
                             <input
                               type="number"
                               min={0}
@@ -628,7 +690,7 @@ export function MasikPatrakView({
                               onChange={(e) =>
                                 updateGrid("schemes", ri, ci, g, e.target.value)
                               }
-                              className="w-9 px-0.5 py-0.5 text-center border border-slate-200 rounded"
+                              className="w-full px-0.5 py-0.5 text-center border border-slate-200 rounded"
                             />
                           </td>
                         ))
@@ -649,18 +711,41 @@ export function MasikPatrakView({
           {/* 3. Castes */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 overflow-x-auto">
             <h3 className="text-sm font-black text-slate-900 mb-3">३. जातवारी</h3>
-            <table className="w-full border-collapse text-[11px] min-w-[900px]">
+            <table className="w-full table-fixed border-collapse text-[11px] min-w-[1060px]">
+              <colgroup>
+                <col style={{ width: "210px" }} />
+                {Array.from({ length: 18 }).map((_, i) => (
+                  <col key={i} style={{ width: "47px" }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr className="bg-slate-100 border border-slate-300">
-                  <th className="p-1.5 text-left border-r border-slate-300">जात</th>
+                  <th className="p-1.5 text-left border-r border-slate-300" rowSpan={2}>
+                    जात
+                  </th>
                   {CLASSES.map((c) => (
-                    <th key={c} colSpan={2} className="p-1 border-r border-slate-300">
+                    <th key={c} colSpan={2} className="p-1 border-r border-slate-300 text-center">
                       {c}
                     </th>
                   ))}
-                  <th colSpan={2} className="p-1 bg-indigo-50">
+                  <th colSpan={2} className="p-1 bg-indigo-50 text-center">
                     एकूण
                   </th>
+                </tr>
+                <tr className="bg-slate-50 border border-slate-300 text-[10px]">
+                  {Array.from({ length: 9 }).map((_, ci) => (
+                    <>
+                      <th key={`cb-${ci}`} className="p-0.5 border-r border-slate-200 text-center">
+                        मुले
+                      </th>
+                      <th
+                        key={`cg-${ci}`}
+                        className={`p-0.5 text-center ${ci < 8 ? "border-r border-slate-300" : ""}`}
+                      >
+                        मुली
+                      </th>
+                    </>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -668,12 +753,15 @@ export function MasikPatrakView({
                   const tot = sumRowBG(data.castes[ri]);
                   return (
                     <tr key={ri} className="border border-slate-300">
-                      <td className="p-1.5 font-bold border-r border-slate-300 whitespace-nowrap">
+                      <td className="p-1.5 font-bold border-r border-slate-300 truncate">
                         {caste}
                       </td>
                       {CLASSES.map((_, ci) =>
                         (["b", "g"] as const).map((g) => (
-                          <td key={`${ci}-${g}`} className="p-0.5 border-r border-slate-200">
+                          <td
+                            key={`${ci}-${g}`}
+                            className={`p-1 ${g === "b" ? "border-r border-slate-200" : "border-r border-slate-300"}`}
+                          >
                             <input
                               type="number"
                               min={0}
@@ -681,7 +769,7 @@ export function MasikPatrakView({
                               onChange={(e) =>
                                 updateGrid("castes", ri, ci, g, e.target.value)
                               }
-                              className="w-9 px-0.5 py-0.5 text-center border border-slate-200 rounded"
+                              className="w-full px-0.5 py-0.5 text-center border border-slate-200 rounded"
                             />
                           </td>
                         ))
@@ -704,16 +792,41 @@ export function MasikPatrakView({
             <h3 className="text-sm font-black text-slate-900 mb-3">
               ३अ. स्थलांतरीत पट
             </h3>
-            <table className="w-full border-collapse text-[11px] min-w-[900px]">
+            <table className="w-full table-fixed border-collapse text-[11px] min-w-[1060px]">
+              <colgroup>
+                <col style={{ width: "210px" }} />
+                {Array.from({ length: 18 }).map((_, i) => (
+                  <col key={i} style={{ width: "47px" }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr className="bg-slate-100 border border-slate-300">
-                  <th className="p-1.5 text-left border-r border-slate-300">तपशील</th>
+                  <th className="p-1.5 text-left border-r border-slate-300" rowSpan={2}>
+                    तपशील
+                  </th>
                   {CLASSES.map((c) => (
-                    <th key={c} colSpan={2} className="p-1 border-r border-slate-300">
+                    <th key={c} colSpan={2} className="p-1 border-r border-slate-300 text-center">
                       {c}
                     </th>
                   ))}
-                  <th colSpan={2} className="p-1 bg-indigo-50">एकूण</th>
+                  <th colSpan={2} className="p-1 bg-indigo-50 text-center">
+                    एकूण
+                  </th>
+                </tr>
+                <tr className="bg-slate-50 border border-slate-300 text-[10px]">
+                  {Array.from({ length: 9 }).map((_, ci) => (
+                    <>
+                      <th key={`mb-${ci}`} className="p-0.5 border-r border-slate-200 text-center">
+                        मुले
+                      </th>
+                      <th
+                        key={`mg-${ci}`}
+                        className={`p-0.5 text-center ${ci < 8 ? "border-r border-slate-300" : ""}`}
+                      >
+                        मुली
+                      </th>
+                    </>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -727,12 +840,15 @@ export function MasikPatrakView({
                   const tot = sumRowBG(row);
                   return (
                     <tr key={key} className="border border-slate-300">
-                      <td className="p-1.5 font-bold border-r border-slate-300 whitespace-nowrap">
+                      <td className="p-1.5 font-bold border-r border-slate-300 truncate">
                         {label}
                       </td>
                       {CLASSES.map((_, ci) =>
                         (["b", "g"] as const).map((g) => (
-                          <td key={`${ci}-${g}`} className="p-0.5 border-r border-slate-200">
+                          <td
+                            key={`${ci}-${g}`}
+                            className={`p-1 ${g === "b" ? "border-r border-slate-200" : "border-r border-slate-300"}`}
+                          >
                             <input
                               type="number"
                               min={0}
@@ -745,7 +861,7 @@ export function MasikPatrakView({
                                   ),
                                 }))
                               }
-                              className="w-9 px-0.5 py-0.5 text-center border border-slate-200 rounded"
+                              className="w-full px-0.5 py-0.5 text-center border border-slate-200 rounded"
                             />
                           </td>
                         ))
@@ -1028,6 +1144,13 @@ export function MasikPatrakView({
                   />
                   <input
                     type="text"
+                    value={t.talukaJoinDate}
+                    onChange={(e) => updateTeacher(idx, "talukaJoinDate", e.target.value)}
+                    placeholder="तालुक्यात सुरु तारीख"
+                    className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg"
+                  />
+                  <input
+                    type="text"
                     value={t.schoolJoinDate}
                     onChange={(e) => updateTeacher(idx, "schoolJoinDate", e.target.value)}
                     placeholder="या शाळेत सुरु तारीख"
@@ -1042,50 +1165,136 @@ export function MasikPatrakView({
                   />
                   <input
                     type="text"
+                    value={t.training}
+                    onChange={(e) => updateTeacher(idx, "training", e.target.value)}
+                    placeholder="सेवांतर्गत प्रशिक्षण"
+                    className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg"
+                  />
+                  <input
+                    type="text"
                     value={t.spouseService}
                     onChange={(e) => updateTeacher(idx, "spouseService", e.target.value)}
                     placeholder="पती/पत्नी सेवेत?"
+                    className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    value={t.remarks}
+                    onChange={(e) => updateTeacher(idx, "remarks", e.target.value)}
+                    placeholder="शेरा"
                     className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg"
                   />
                 </div>
               </div>
             ))}
 
-            <div className="pt-2 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <input
-                type="text"
-                value={data.balwadiName}
-                onChange={(e) => setData({ ...data, balwadiName: e.target.value })}
-                placeholder="बालवाडीचे नाव व ठिकाण"
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
-              />
-              <input
-                type="text"
-                value={data.balwadiTai}
-                onChange={(e) => setData({ ...data, balwadiTai: e.target.value })}
-                placeholder="बालवाडी ताईचे नाव"
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
-              />
-              <input
-                type="number"
-                min={0}
-                value={data.balwadiBoys}
-                onChange={(e) =>
-                  setData({ ...data, balwadiBoys: num(e.target.value) })
-                }
-                placeholder="बालवाडी मुले"
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
-              />
-              <input
-                type="number"
-                min={0}
-                value={data.balwadiGirls}
-                onChange={(e) =>
-                  setData({ ...data, balwadiGirls: num(e.target.value) })
-                }
-                placeholder="बालवाडी मुली"
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
-              />
+            <div className="pt-3 border-t border-slate-200 space-y-3 text-xs">
+              <p className="font-black text-slate-800">
+                ५. बालवाडी विषयक माहिती (जिल्हा परिषदेची असल्यास)
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <input
+                  type="text"
+                  value={data.balwadiName}
+                  onChange={(e) => setData({ ...data, balwadiName: e.target.value })}
+                  placeholder="बालवाडीचे नाव व ठिकाण"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                />
+                <input
+                  type="text"
+                  value={data.balwadiTai}
+                  onChange={(e) => setData({ ...data, balwadiTai: e.target.value })}
+                  placeholder="बालवाडी ताईचे नाव"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                />
+                <input
+                  type="text"
+                  value={data.balwadiStartDate}
+                  onChange={(e) => setData({ ...data, balwadiStartDate: e.target.value })}
+                  placeholder="सुरु झाल्याची तारीख"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                />
+                <input
+                  type="text"
+                  value={data.balwadiQual}
+                  onChange={(e) => setData({ ...data, balwadiQual: e.target.value })}
+                  placeholder="शैक्षणिक पात्रता"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={data.balwadiBoys}
+                  onChange={(e) =>
+                    setData({ ...data, balwadiBoys: num(e.target.value) })
+                  }
+                  placeholder="बालवाडी मुले"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={data.balwadiGirls}
+                  onChange={(e) =>
+                    setData({ ...data, balwadiGirls: num(e.target.value) })
+                  }
+                  placeholder="बालवाडी मुली"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                />
+                <select
+                  value={data.balwadiOwnBuilding}
+                  onChange={(e) =>
+                    setData({ ...data, balwadiOwnBuilding: e.target.value })
+                  }
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
+                >
+                  <option value="होय">स्वतंत्र इमारत: होय</option>
+                  <option value="नाही">स्वतंत्र इमारत: नाही</option>
+                </select>
+                <input
+                  type="text"
+                  value={data.balwadiRemark}
+                  onChange={(e) => setData({ ...data, balwadiRemark: e.target.value })}
+                  placeholder="अभिप्राय"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                />
+              </div>
+
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                <p className="font-bold text-slate-700">अधिकाऱ्यांच्या भेटी संख्या</p>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {(["शि.वि.अ.", "उ.शि.अ.", "ग.शि.अ.", "शि.अ.", "मु.का.अ.", "इतर"] as const).map(
+                    (vLabel, vIdx) => (
+                      <div key={vLabel}>
+                        <label className="block text-[10.5px] font-bold text-slate-600 mb-0.5">
+                          {vLabel}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={data.visits[vIdx]}
+                          onChange={(e) => {
+                            const next = [...data.visits] as MasikPatrakData["visits"];
+                            next[vIdx] = num(e.target.value);
+                            setData({ ...data, visits: next });
+                          }}
+                          className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-center"
+                        />
+                      </div>
+                    )
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={data.preparerName}
+                  onChange={(e) => setData({ ...data, preparerName: e.target.value })}
+                  placeholder="तयार करणाऱ्याचे नाव (सही खालील नाव)"
+                  className="px-2.5 py-1.5 border border-slate-200 rounded-lg"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -1097,35 +1306,76 @@ export function MasikPatrakView({
         <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-3 overflow-x-auto">
           <div
             ref={page1Ref}
-            className="bg-white p-3 text-slate-950 text-[10px] min-w-[980px] space-y-2"
+            className="border-[2.5px] border-slate-900 bg-white p-3 text-slate-950 text-[9.5px] min-w-[1060px] flex flex-col justify-between gap-2 text-left"
           >
-            <div className="text-center font-black text-sm border-b border-slate-800 pb-1">
-              {data.zilhaParishad}
-            </div>
+            {/* Header Section */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between bg-slate-900 text-white px-3 py-1">
+                <span className="text-[10px] font-bold">माहे : {data.monthYear}</span>
+                <span className="text-sm font-black tracking-wide">
+                  {data.zilhaParishad} — मासिक पत्रक
+                </span>
+                <span className="text-[10px] font-bold">सन : {data.academicYear}</span>
+              </div>
 
-            <div className="grid grid-cols-12 gap-2 text-[10px] border-b border-slate-800 pb-1.5">
-              <div className="col-span-5 space-y-0.5">
-                <div>
-                  <span className="font-bold">शाळेचे नाव:</span> {data.schoolName}
+              <div className="grid grid-cols-12 gap-2 items-stretch border border-slate-800 p-1.5 bg-slate-50/60 text-[9.5px]">
+                <div className="col-span-4 space-y-0.5 border-r border-slate-300 pr-2">
+                  <div>
+                    <span className="font-bold">शाळेचे नाव :</span> {data.schoolName || "—"}
+                  </div>
+                  <div>
+                    <span className="font-bold">केंद्र :</span> {data.kendra || "—"}{" "}
+                    | <span className="font-bold">पगार बीट :</span> {data.payBeat || "—"}
+                  </div>
+                  <div>
+                    <span className="font-bold">तालुका :</span> {data.taluka || "—"}
+                  </div>
                 </div>
-                <div>
-                  <span className="font-bold">केंद्र:</span> {data.kendra} |{" "}
-                  <span className="font-bold">तालुका:</span> {data.taluka}
+
+                <div className="col-span-4 space-y-0.5 border-r border-slate-300 px-2">
+                  <div>
+                    <span className="font-bold">माध्यम :</span> {data.medium || "—"}
+                  </div>
+                  <div>
+                    <span className="font-bold">व्यवस्थापन :</span> {data.management || "—"}
+                  </div>
+                  <div>
+                    <span className="font-bold">प्रकार :</span> {data.schoolType || "—"}{" "}
+                    ({data.classRange || "—"})
+                  </div>
                 </div>
-              </div>
-              <div className="col-span-4 text-center space-y-0.5">
-                <div className="font-black text-xs">मासिक पत्रक</div>
-                <div>
-                  माध्यम: {data.medium} | माहे: {data.monthYear} | सन:{" "}
-                  {data.academicYear}
-                </div>
-              </div>
-              <div className="col-span-3 text-right space-y-0.5">
-                <div>
-                  प्रकार: {data.schoolType} ({data.classRange})
-                </div>
-                <div>
-                  शिक्षक: प्र.{totalTrained} / अप्र.{totalUntrained} / एक.{totalMale + totalFemale}
+
+                <div className="col-span-4 pl-1">
+                  <table className="w-full border-collapse text-[8.5px] text-center bg-white">
+                    <thead>
+                      <tr className="bg-slate-200/80 border border-slate-800 font-bold">
+                        <th className="px-1 py-0.5 border-r border-slate-800">शिक्षक</th>
+                        <th className="px-1 py-0.5 border-r border-slate-800">प्रशिक्षित</th>
+                        <th className="px-1 py-0.5 border-r border-slate-800">अप्रशिक्षित</th>
+                        <th className="px-1 py-0.5">एकूण</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border border-slate-800">
+                        <td className="px-1 py-0.5 font-bold border-r border-slate-800">पुरुष</td>
+                        <td className="border-r border-slate-800">{data.maleTrained}</td>
+                        <td className="border-r border-slate-800">{data.maleUntrained}</td>
+                        <td className="font-bold">{totalMale}</td>
+                      </tr>
+                      <tr className="border border-slate-800">
+                        <td className="px-1 py-0.5 font-bold border-r border-slate-800">स्त्री</td>
+                        <td className="border-r border-slate-800">{data.femaleTrained}</td>
+                        <td className="border-r border-slate-800">{data.femaleUntrained}</td>
+                        <td className="font-bold">{totalFemale}</td>
+                      </tr>
+                      <tr className="border border-slate-800 bg-slate-100 font-black">
+                        <td className="px-1 py-0.5 border-r border-slate-800">एकूण</td>
+                        <td className="border-r border-slate-800">{totalTrained}</td>
+                        <td className="border-r border-slate-800">{totalUntrained}</td>
+                        <td>{totalMale + totalFemale}</td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
@@ -1133,34 +1383,56 @@ export function MasikPatrakView({
             {/* Side-by-side Enrollment & Schemes */}
             <div className="grid grid-cols-12 gap-2">
               <div className="col-span-5">
-                <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                <div className="font-black text-center bg-slate-200 border border-b-0 border-slate-800 py-0.5 text-[9.5px]">
                   इयत्तानिहाय पटसंख्या
                 </div>
-                <table className="w-full border-collapse text-[9px]">
+                <table className="w-full table-fixed border-collapse text-[8px]">
+                  <colgroup>
+                    <col style={{ width: "10%" }} />
+                    {Array.from({ length: 15 }).map((_, i) => (
+                      <col key={i} style={{ width: "6%" }} />
+                    ))}
+                  </colgroup>
                   <thead>
-                    <tr className="border border-slate-800 bg-slate-50">
-                      <th className="p-0.5 border-r border-slate-800">इयत्ता</th>
-                      <th className="p-0.5 border-r border-slate-800" colSpan={3}>
-                        मागील
+                    <tr className="border border-slate-800 bg-slate-100">
+                      <th className="p-0.5 border-r border-slate-800" rowSpan={2}>
+                        इयत्ता
                       </th>
                       <th className="p-0.5 border-r border-slate-800" colSpan={3}>
-                        नवीन
+                        माहे गुदस्त अखेर
                       </th>
                       <th className="p-0.5 border-r border-slate-800" colSpan={3}>
-                        कमी
+                        मजकुरी नवीन
                       </th>
                       <th className="p-0.5 border-r border-slate-800" colSpan={3}>
-                        शिल्लक
+                        मजकुरी कमी
+                      </th>
+                      <th className="p-0.5 border-r border-slate-800" colSpan={3}>
+                        मजकुरी शिल्लक
                       </th>
                       <th className="p-0.5" colSpan={3}>
-                        सरासरी
+                        सरासरी उपस्थिती
                       </th>
+                    </tr>
+                    <tr className="border border-slate-800 bg-slate-50 text-[7px]">
+                      {Array.from({ length: 5 }).map((_, gi) => (
+                        <>
+                          <th key={`b-${gi}`} className="border-r border-slate-300">मुले</th>
+                          <th key={`g-${gi}`} className="border-r border-slate-300">मुली</th>
+                          <th
+                            key={`t-${gi}`}
+                            className={gi < 4 ? "border-r border-slate-800 font-bold" : "font-bold"}
+                          >
+                            एकूण
+                          </th>
+                        </>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
                     {enrollmentComputed.map((r, i) => (
-                      <tr key={i} className="border border-slate-800 text-center">
-                        <td className="p-0.5 font-bold border-r border-slate-800 text-left">
+                      <tr key={i} className="border border-slate-800 text-center even:bg-slate-50/60">
+                        <td className="px-1 py-0.5 font-bold border-r border-slate-800 text-left">
                           {CLASSES[i]}
                         </td>
                         <td className="border-r border-slate-300">{r.prev.b}</td>
@@ -1188,8 +1460,8 @@ export function MasikPatrakView({
                         <td className="font-bold">{r.avg.b + r.avg.g}</td>
                       </tr>
                     ))}
-                    <tr className="border border-slate-800 bg-slate-100 font-black text-center">
-                      <td className="p-0.5 border-r border-slate-800 text-left">
+                    <tr className="border border-slate-800 bg-slate-200/80 font-black text-center">
+                      <td className="px-1 py-0.5 border-r border-slate-800 text-left">
                         एकूण
                       </td>
                       <td className="border-r border-slate-300">{enrollTotals.prevB}</td>
@@ -1221,13 +1493,19 @@ export function MasikPatrakView({
               </div>
 
               <div className="col-span-7">
-                <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                <div className="font-black text-center bg-slate-200 border border-b-0 border-slate-800 py-0.5 text-[9.5px]">
                   शालेय योजना बाबतची माहिती
                 </div>
-                <table className="w-full border-collapse text-[8.5px]">
+                <table className="w-full table-fixed border-collapse text-[8px]">
+                  <colgroup>
+                    <col style={{ width: "28%" }} />
+                    {Array.from({ length: 18 }).map((_, i) => (
+                      <col key={i} style={{ width: "4%" }} />
+                    ))}
+                  </colgroup>
                   <thead>
-                    <tr className="border border-slate-800 bg-slate-50">
-                      <th className="p-0.5 text-left border-r border-slate-800">
+                    <tr className="border border-slate-800 bg-slate-100">
+                      <th className="px-1 py-0.5 text-left border-r border-slate-800" rowSpan={2}>
                         योजना
                       </th>
                       {CLASSES.map((c) => (
@@ -1243,23 +1521,37 @@ export function MasikPatrakView({
                         एकूण
                       </th>
                     </tr>
+                    <tr className="border border-slate-800 bg-slate-50 text-[7px]">
+                      {Array.from({ length: 9 }).map((_, ci) => (
+                        <>
+                          <th key={`sb-${ci}`} className="border-r border-slate-300">मु</th>
+                          <th
+                            key={`sg-${ci}`}
+                            className={ci < 8 ? "border-r border-slate-800" : ""}
+                          >
+                            मुली
+                          </th>
+                        </>
+                      ))}
+                    </tr>
                   </thead>
                   <tbody>
                     {SCHEMES.map((s, ri) => {
                       const tot = sumRowBG(data.schemes[ri]);
                       return (
-                        <tr key={ri} className="border border-slate-800 text-center">
-                          <td className="p-0.5 text-left font-bold border-r border-slate-800">
+                        <tr key={ri} className="border border-slate-800 text-center even:bg-slate-50/60">
+                          <td className="px-1 py-0.5 text-left font-bold border-r border-slate-800 whitespace-nowrap">
                             {s}
                           </td>
                           {data.schemes[ri].map((c, ci) => (
-                            <td
-                              key={`${ci}-bg`}
-                              colSpan={2}
-                              className="border-r border-slate-800"
-                            >
-                              {c.b}/{c.g}
-                            </td>
+                            <>
+                              <td key={`${ci}-b`} className="border-r border-slate-300">
+                                {c.b}
+                              </td>
+                              <td key={`${ci}-g`} className="border-r border-slate-800">
+                                {c.g}
+                              </td>
+                            </>
                           ))}
                           <td className="border-r border-slate-300 font-bold">
                             {tot.b}
@@ -1268,6 +1560,26 @@ export function MasikPatrakView({
                         </tr>
                       );
                     })}
+                    <tr className="border border-slate-800 bg-slate-200/80 font-black text-center">
+                      <td className="px-1 py-0.5 text-left border-r border-slate-800">एकूण</td>
+                      {CLASSES.map((_, ci) => {
+                        const colT = sumColBG(data.schemes, ci);
+                        return (
+                          <>
+                            <td key={`st-${ci}-b`} className="border-r border-slate-300">
+                              {colT.b}
+                            </td>
+                            <td key={`st-${ci}-g`} className="border-r border-slate-800">
+                              {colT.g}
+                            </td>
+                          </>
+                        );
+                      })}
+                      <td className="border-r border-slate-300">
+                        {data.schemes.reduce((a, r) => a + sumRowBG(r).b, 0)}
+                      </td>
+                      <td>{data.schemes.reduce((a, r) => a + sumRowBG(r).g, 0)}</td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -1278,13 +1590,21 @@ export function MasikPatrakView({
               {/* Left 6 cols: जातवारी & स्थलांतरीत पट */}
               <div className="col-span-6 space-y-2">
                 <div>
-                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                  <div className="font-black text-center bg-slate-200 border border-b-0 border-slate-800 py-0.5 text-[9.5px]">
                     जातवारी
                   </div>
-                  <table className="w-full border-collapse text-[8.5px]">
+                  <table className="w-full table-fixed border-collapse text-[8px]">
+                    <colgroup>
+                      <col style={{ width: "28%" }} />
+                      {Array.from({ length: 18 }).map((_, i) => (
+                        <col key={i} style={{ width: "4%" }} />
+                      ))}
+                    </colgroup>
                     <thead>
-                      <tr className="border border-slate-800 bg-slate-50">
-                        <th className="p-0.5 text-left border-r border-slate-800">जात</th>
+                      <tr className="border border-slate-800 bg-slate-100">
+                        <th className="px-1 py-0.5 text-left border-r border-slate-800" rowSpan={2}>
+                          जात
+                        </th>
                         {CLASSES.map((c) => (
                           <th key={c} colSpan={2} className="p-0.5 border-r border-slate-800">
                             {c}
@@ -1292,33 +1612,56 @@ export function MasikPatrakView({
                         ))}
                         <th colSpan={2} className="p-0.5">एकूण</th>
                       </tr>
+                      <tr className="border border-slate-800 bg-slate-50 text-[7px]">
+                        {Array.from({ length: 9 }).map((_, ci) => (
+                          <>
+                            <th key={`cb-${ci}`} className="border-r border-slate-300">मु</th>
+                            <th
+                              key={`cg-${ci}`}
+                              className={ci < 8 ? "border-r border-slate-800" : ""}
+                            >
+                              मुली
+                            </th>
+                          </>
+                        ))}
+                      </tr>
                     </thead>
                     <tbody>
                       {CASTES.map((caste, ri) => {
                         const tot = sumRowBG(data.castes[ri]);
                         return (
-                          <tr key={ri} className="border border-slate-800 text-center">
-                            <td className="p-0.5 text-left font-bold border-r border-slate-800 whitespace-nowrap">
+                          <tr key={ri} className="border border-slate-800 text-center even:bg-slate-50/60">
+                            <td className="px-1 py-0.5 text-left font-bold border-r border-slate-800 whitespace-nowrap">
                               {caste}
                             </td>
                             {data.castes[ri].map((c, ci) => (
-                              <td key={ci} colSpan={2} className="border-r border-slate-800">
-                                {c.b}/{c.g}
-                              </td>
+                              <>
+                                <td key={`${ci}-b`} className="border-r border-slate-300">
+                                  {c.b}
+                                </td>
+                                <td key={`${ci}-g`} className="border-r border-slate-800">
+                                  {c.g}
+                                </td>
+                              </>
                             ))}
                             <td className="border-r border-slate-300 font-bold">{tot.b}</td>
                             <td className="font-bold">{tot.g}</td>
                           </tr>
                         );
                       })}
-                      <tr className="border border-slate-800 bg-slate-100 font-black text-center">
-                        <td className="p-0.5 text-left border-r border-slate-800">एकूण</td>
+                      <tr className="border border-slate-800 bg-slate-200/80 font-black text-center">
+                        <td className="px-1 py-0.5 text-left border-r border-slate-800">एकूण</td>
                         {CLASSES.map((_, ci) => {
                           const colT = sumColBG(data.castes, ci);
                           return (
-                            <td key={ci} colSpan={2} className="border-r border-slate-800">
-                              {colT.b}/{colT.g}
-                            </td>
+                            <>
+                              <td key={`ct-${ci}-b`} className="border-r border-slate-300">
+                                {colT.b}
+                              </td>
+                              <td key={`ct-${ci}-g`} className="border-r border-slate-800">
+                                {colT.g}
+                              </td>
+                            </>
                           );
                         })}
                         <td className="border-r border-slate-300">
@@ -1331,19 +1674,40 @@ export function MasikPatrakView({
                 </div>
 
                 <div>
-                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                  <div className="font-black text-center bg-slate-200 border border-b-0 border-slate-800 py-0.5 text-[9.5px]">
                     स्थलांतरीत पट
                   </div>
-                  <table className="w-full border-collapse text-[8.5px]">
+                  <table className="w-full table-fixed border-collapse text-[8px]">
+                    <colgroup>
+                      <col style={{ width: "28%" }} />
+                      {Array.from({ length: 18 }).map((_, i) => (
+                        <col key={i} style={{ width: "4%" }} />
+                      ))}
+                    </colgroup>
                     <thead>
-                      <tr className="border border-slate-800 bg-slate-50">
-                        <th className="p-0.5 text-left border-r border-slate-800">तपशील</th>
+                      <tr className="border border-slate-800 bg-slate-100">
+                        <th className="px-1 py-0.5 text-left border-r border-slate-800" rowSpan={2}>
+                          तपशील
+                        </th>
                         {CLASSES.map((c) => (
                           <th key={c} colSpan={2} className="p-0.5 border-r border-slate-800">
                             {c}
                           </th>
                         ))}
                         <th colSpan={2} className="p-0.5">एकूण</th>
+                      </tr>
+                      <tr className="border border-slate-800 bg-slate-50 text-[7px]">
+                        {Array.from({ length: 9 }).map((_, ci) => (
+                          <>
+                            <th key={`mb-${ci}`} className="border-r border-slate-300">मु</th>
+                            <th
+                              key={`mg-${ci}`}
+                              className={ci < 8 ? "border-r border-slate-800" : ""}
+                            >
+                              मुली
+                            </th>
+                          </>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
@@ -1356,14 +1720,19 @@ export function MasikPatrakView({
                         const row = data[k];
                         const tot = sumRowBG(row);
                         return (
-                          <tr key={k} className="border border-slate-800 text-center">
-                            <td className="p-0.5 text-left font-bold border-r border-slate-800 whitespace-nowrap">
+                          <tr key={k} className="border border-slate-800 text-center even:bg-slate-50/60">
+                            <td className="px-1 py-0.5 text-left font-bold border-r border-slate-800 whitespace-nowrap">
                               {label}
                             </td>
                             {row.map((c, ci) => (
-                              <td key={ci} colSpan={2} className="border-r border-slate-800">
-                                {c.b}/{c.g}
-                              </td>
+                              <>
+                                <td key={`${ci}-b`} className="border-r border-slate-300">
+                                  {c.b}
+                                </td>
+                                <td key={`${ci}-g`} className="border-r border-slate-800">
+                                  {c.g}
+                                </td>
+                              </>
                             ))}
                             <td className="border-r border-slate-300 font-bold">{tot.b}</td>
                             <td className="font-bold">{tot.g}</td>
@@ -1378,42 +1747,42 @@ export function MasikPatrakView({
               {/* Right 6 cols: शैक्षणिक उठाव, अल्पबचत, वृक्षारोपण, इमारत विषयक माहिती */}
               <div className="col-span-6 space-y-2">
                 <div>
-                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                  <div className="font-black text-center bg-slate-200 border border-b-0 border-slate-800 py-0.5 text-[9.5px]">
                     शैक्षणिक उठाव
                   </div>
-                  <table className="w-full border-collapse text-[8.5px] text-center">
+                  <table className="w-full border-collapse text-[8px] text-center">
                     <thead>
-                      <tr className="border border-slate-800 bg-slate-50">
+                      <tr className="border border-slate-800 bg-slate-100">
                         <th colSpan={3} className="p-0.5 border-r border-slate-800">मागील महिनाअखेर</th>
                         <th colSpan={3} className="p-0.5 border-r border-slate-800">चालू महिनाअखेर</th>
                         <th colSpan={3} className="p-0.5">एकूण</th>
                       </tr>
-                      <tr className="border border-slate-800 bg-slate-50">
-                        <th>रोख</th>
-                        <th>वस्तू</th>
+                      <tr className="border border-slate-800 bg-slate-50 text-[7.5px]">
+                        <th className="border-r border-slate-300">रोख</th>
+                        <th className="border-r border-slate-300">वस्तू</th>
                         <th className="border-r border-slate-800">एकूण</th>
-                        <th>रोख</th>
-                        <th>वस्तू</th>
+                        <th className="border-r border-slate-300">रोख</th>
+                        <th className="border-r border-slate-300">वस्तू</th>
                         <th className="border-r border-slate-800">एकूण</th>
-                        <th>रोख</th>
-                        <th>वस्तू</th>
+                        <th className="border-r border-slate-300">रोख</th>
+                        <th className="border-r border-slate-300">वस्तू</th>
                         <th>एकूण</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr className="border border-slate-800 font-bold">
-                        <td>{data.uthavPrevCash}</td>
-                        <td>{data.uthavPrevKind}</td>
+                        <td className="py-0.5 border-r border-slate-300">{data.uthavPrevCash}</td>
+                        <td className="border-r border-slate-300">{data.uthavPrevKind}</td>
                         <td className="border-r border-slate-800">
                           {data.uthavPrevCash + data.uthavPrevKind}
                         </td>
-                        <td>{data.uthavCurrCash}</td>
-                        <td>{data.uthavCurrKind}</td>
+                        <td className="border-r border-slate-300">{data.uthavCurrCash}</td>
+                        <td className="border-r border-slate-300">{data.uthavCurrKind}</td>
                         <td className="border-r border-slate-800">
                           {data.uthavCurrCash + data.uthavCurrKind}
                         </td>
-                        <td>{data.uthavPrevCash + data.uthavCurrCash}</td>
-                        <td>{data.uthavPrevKind + data.uthavCurrKind}</td>
+                        <td className="border-r border-slate-300">{data.uthavPrevCash + data.uthavCurrCash}</td>
+                        <td className="border-r border-slate-300">{data.uthavPrevKind + data.uthavCurrKind}</td>
                         <td>
                           {data.uthavPrevCash + data.uthavPrevKind + data.uthavCurrCash + data.uthavCurrKind}
                         </td>
@@ -1423,12 +1792,12 @@ export function MasikPatrakView({
                 </div>
 
                 <div>
-                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                  <div className="font-black text-center bg-slate-200 border border-b-0 border-slate-800 py-0.5 text-[9.5px]">
                     अल्पबचत
                   </div>
-                  <table className="w-full border-collapse text-[8px] text-center">
+                  <table className="w-full border-collapse text-[7.5px] text-center">
                     <thead>
-                      <tr className="border border-slate-800 bg-slate-50">
+                      <tr className="border border-slate-800 bg-slate-100">
                         <th colSpan={4} className="p-0.5 border-r border-slate-800">मागील महिनाअखेर</th>
                         <th colSpan={4} className="p-0.5 border-r border-slate-800">चालू महिनाअखेर</th>
                         <th colSpan={4} className="p-0.5">एकूण</th>
@@ -1438,7 +1807,7 @@ export function MasikPatrakView({
                           (h, idx) => (
                             <th
                               key={idx}
-                              className={idx === 3 || idx === 7 ? "border-r border-slate-800" : "border-r border-slate-200"}
+                              className={idx === 3 || idx === 7 ? "border-r border-slate-800" : "border-r border-slate-300"}
                             >
                               {h}
                             </th>
@@ -1449,17 +1818,17 @@ export function MasikPatrakView({
                     <tbody>
                       <tr className="border border-slate-800 font-bold">
                         {data.savingsPrev.map((v, i) => (
-                          <td key={`sp-${i}`} className={i === 3 ? "border-r border-slate-800" : "border-r border-slate-200"}>
+                          <td key={`sp-${i}`} className={`py-0.5 ${i === 3 ? "border-r border-slate-800" : "border-r border-slate-300"}`}>
                             {v}
                           </td>
                         ))}
                         {data.savingsCurr.map((v, i) => (
-                          <td key={`sc-${i}`} className={i === 3 ? "border-r border-slate-800" : "border-r border-slate-200"}>
+                          <td key={`sc-${i}`} className={i === 3 ? "border-r border-slate-800" : "border-r border-slate-300"}>
                             {v}
                           </td>
                         ))}
                         {data.savingsPrev.map((v, i) => (
-                          <td key={`st-${i}`} className="border-r border-slate-200">
+                          <td key={`st-${i}`} className={i < 3 ? "border-r border-slate-300" : ""}>
                             {v + data.savingsCurr[i]}
                           </td>
                         ))}
@@ -1469,12 +1838,12 @@ export function MasikPatrakView({
                 </div>
 
                 <div>
-                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                  <div className="font-black text-center bg-slate-200 border border-b-0 border-slate-800 py-0.5 text-[9.5px]">
                     वृक्षारोपण
                   </div>
-                  <table className="w-full border-collapse text-[8.5px] text-center">
+                  <table className="w-full border-collapse text-[8px] text-center">
                     <thead>
-                      <tr className="border border-slate-800 bg-slate-50">
+                      <tr className="border border-slate-800 bg-slate-100">
                         <th className="p-0.5 border-r border-slate-800">मागील महिनाअखेरची रोपे</th>
                         <th className="p-0.5 border-r border-slate-800">चालू महिनाअखेरची रोपे</th>
                         <th className="p-0.5">एकूण रोपे</th>
@@ -1491,12 +1860,12 @@ export function MasikPatrakView({
                 </div>
 
                 <div>
-                  <div className="font-black text-center bg-slate-100 border border-slate-800 py-0.5">
+                  <div className="font-black text-center bg-slate-200 border border-b-0 border-slate-800 py-0.5 text-[9.5px]">
                     इमारत विषयक माहिती
                   </div>
                   <table className="w-full border-collapse text-[7.5px] text-center">
                     <thead>
-                      <tr className="border border-slate-800 bg-slate-50">
+                      <tr className="border border-slate-800 bg-slate-100">
                         <th className="p-0.5 border-r border-slate-800">प्रकार</th>
                         {BUILDING_TYPES.map((b) => (
                           <th key={b} className="p-0.5 border-r border-slate-300">
@@ -1508,9 +1877,9 @@ export function MasikPatrakView({
                     <tbody>
                       <tr className="border border-slate-800 font-bold">
                         <td className="p-0.5 border-r border-slate-800">खोल्या संख्या</td>
-                        {data.rooms.map((r, idx) => (
+                        {BUILDING_TYPES.map((_, idx) => (
                           <td key={idx} className="p-0.5 border-r border-slate-300">
-                            {r}
+                            {data.rooms[idx] || 0}
                           </td>
                         ))}
                       </tr>
@@ -1526,30 +1895,32 @@ export function MasikPatrakView({
         <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-3 overflow-x-auto">
           <div
             ref={page2Ref}
-            className="bg-white p-4 text-slate-950 text-[10px] min-w-[980px] flex flex-col justify-between space-y-4"
+            className="border-[2.5px] border-slate-900 bg-white p-4 text-slate-950 text-[10px] min-w-[1060px] flex flex-col justify-between space-y-4 text-left"
           >
             <div className="space-y-4">
               <div>
-                <div className="font-black text-center bg-slate-100 border border-slate-800 py-1 text-xs">
+                <div className="font-black text-center bg-slate-900 text-white border border-slate-900 py-1 text-xs">
                   शिक्षक माहिती
                 </div>
-                <table className="w-full border-collapse text-[9px]">
+                <table className="w-full border-collapse text-[8.5px]">
                   <thead>
-                    <tr className="border border-slate-800 bg-slate-50">
+                    <tr className="border border-slate-800 bg-slate-100">
                       {[
                         "अ.नं.",
                         "शिक्षकाचे नाव",
-                        "मूळ गाव / तालुका",
+                        "राहण्याचे मुळ गाव तालुका / जिल्हा",
                         "हुद्दा",
-                        "पात्रता",
-                        "कायम/हंगामी",
+                        "शैक्षणिक पात्रता सन",
+                        "कायम / हंगामी",
                         "जात",
                         "जन्मतारीख",
-                        "अखंड नेमणूक",
-                        "शाळेत सुरु",
-                        "सेवानिवृत्त",
-                        "प्रशिक्षण",
-                        "पती/पत्नी सेवा",
+                        "अखंड नेमणूक तारीख",
+                        "या तालुक्यात सुरु तारीख",
+                        "या शाळेत सुरु तारीख",
+                        "सेवानिवृत तारीख",
+                        "सेवांतर्गत प्रशिक्षण",
+                        "पती/पत्नी सेवेत?",
+                        "शेरा",
                       ].map((h) => (
                         <th key={h} className="p-1 border-r border-slate-800">
                           {h}
@@ -1559,22 +1930,24 @@ export function MasikPatrakView({
                   </thead>
                   <tbody>
                     {data.teachers.map((t, i) => (
-                      <tr key={i} className="border border-slate-800 text-center">
+                      <tr key={i} className="border border-slate-800 text-center even:bg-slate-50/60">
                         <td className="p-1 border-r border-slate-800">{i + 1}</td>
                         <td className="p-1 border-r border-slate-800 font-bold text-left">
-                          {t.name}
+                          {t.name || "—"}
                         </td>
-                        <td className="p-1 border-r border-slate-800">{t.nativePlace}</td>
-                        <td className="p-1 border-r border-slate-800">{t.designation}</td>
-                        <td className="p-1 border-r border-slate-800">{t.qualification}</td>
-                        <td className="p-1 border-r border-slate-800">{t.status}</td>
-                        <td className="p-1 border-r border-slate-800">{t.caste}</td>
-                        <td className="p-1 border-r border-slate-800">{t.dob}</td>
-                        <td className="p-1 border-r border-slate-800">{t.continuousDate}</td>
-                        <td className="p-1 border-r border-slate-800">{t.schoolJoinDate}</td>
-                        <td className="p-1 border-r border-slate-800">{t.retirementDate}</td>
-                        <td className="p-1 border-r border-slate-800">{t.training}</td>
-                        <td className="p-1">{t.spouseService}</td>
+                        <td className="p-1 border-r border-slate-800">{t.nativePlace || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.designation || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.qualification || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.status || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.caste || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.dob || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.continuousDate || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.talukaJoinDate || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.schoolJoinDate || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.retirementDate || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.training || "—"}</td>
+                        <td className="p-1 border-r border-slate-800">{t.spouseService || "—"}</td>
+                        <td className="p-1">{t.remarks || "—"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1582,51 +1955,98 @@ export function MasikPatrakView({
               </div>
 
               <div>
-                <div className="font-black text-center bg-slate-100 border border-slate-800 py-1 text-xs">
-                  बालवाडी विषयक माहिती
+                <div className="font-black text-center bg-slate-900 text-white border border-slate-900 py-1 text-xs">
+                  बालवाडी विषयक माहिती (जिल्हा परिषदेची असल्यास)
                 </div>
-                <table className="w-full border-collapse text-[10px]">
+                <table className="w-full border-collapse text-[9px] text-center">
                   <thead>
-                    <tr className="border border-slate-800 bg-slate-50">
-                      <th className="p-1 border-r border-slate-800">बालवाडी नाव व ठिकाण</th>
-                      <th className="p-1 border-r border-slate-800">ताईचे नाव</th>
-                      <th className="p-1 border-r border-slate-800">मुले</th>
-                      <th className="p-1 border-r border-slate-800">मुली</th>
-                      <th className="p-1 border-r border-slate-800">एकूण</th>
-                      <th className="p-1">स्वतंत्र इमारत</th>
+                    <tr className="border border-slate-800 bg-slate-100">
+                      <th className="p-1 border-r border-slate-800" rowSpan={2}>
+                        बालवाडीचे नाव व ठिकाण
+                      </th>
+                      <th className="p-1 border-r border-slate-800" rowSpan={2}>
+                        बालवाडी ताईचे नाव
+                      </th>
+                      <th className="p-1 border-r border-slate-800" rowSpan={2}>
+                        सुरु झाल्याची तारीख
+                      </th>
+                      <th className="p-1 border-r border-slate-800" rowSpan={2}>
+                        शैक्षणिक पात्रता
+                      </th>
+                      <th className="p-1 border-r border-slate-800" colSpan={3}>
+                        विद्यार्थी संख्या
+                      </th>
+                      <th className="p-1 border-r border-slate-800" rowSpan={2}>
+                        स्वतंत्र इमारत आहे काय?
+                      </th>
+                      <th className="p-1 border-r border-slate-800" colSpan={6}>
+                        अधिकाऱ्यांच्या भेटी
+                      </th>
+                      <th className="p-1" rowSpan={2}>
+                        अभिप्राय
+                      </th>
+                    </tr>
+                    <tr className="border border-slate-800 bg-slate-50 text-[8px]">
+                      <th className="p-0.5 border-r border-slate-300">मुले</th>
+                      <th className="p-0.5 border-r border-slate-300">मुली</th>
+                      <th className="p-0.5 border-r border-slate-800">एकूण</th>
+                      {["शि.वि.अ.", "उ.शि.अ.", "ग.शि.अ.", "शि.अ.", "मु.का.अ.", "इतर"].map(
+                        (v, vi) => (
+                          <th
+                            key={v}
+                            className={`p-0.5 ${vi < 5 ? "border-r border-slate-300" : "border-r border-slate-800"}`}
+                          >
+                            {v}
+                          </th>
+                        )
+                      )}
                     </tr>
                   </thead>
                   <tbody>
-                    <tr className="border border-slate-800 text-center">
+                    <tr className="border border-slate-800">
                       <td className="p-1.5 border-r border-slate-800">{data.balwadiName || "—"}</td>
                       <td className="p-1.5 border-r border-slate-800">{data.balwadiTai || "—"}</td>
-                      <td className="p-1.5 border-r border-slate-800">{data.balwadiBoys}</td>
-                      <td className="p-1.5 border-r border-slate-800">{data.balwadiGirls}</td>
+                      <td className="p-1.5 border-r border-slate-800">{data.balwadiStartDate || "—"}</td>
+                      <td className="p-1.5 border-r border-slate-800">{data.balwadiQual || "—"}</td>
+                      <td className="p-1.5 border-r border-slate-300">{data.balwadiBoys}</td>
+                      <td className="p-1.5 border-r border-slate-300">{data.balwadiGirls}</td>
                       <td className="p-1.5 border-r border-slate-800 font-bold">
                         {data.balwadiBoys + data.balwadiGirls}
                       </td>
-                      <td className="p-1.5">{data.balwadiOwnBuilding}</td>
+                      <td className="p-1.5 border-r border-slate-800">{data.balwadiOwnBuilding}</td>
+                      {data.visits.map((v, vi) => (
+                        <td
+                          key={vi}
+                          className={`p-1.5 ${vi < 5 ? "border-r border-slate-300" : "border-r border-slate-800"}`}
+                        >
+                          {v}
+                        </td>
+                      ))}
+                      <td className="p-1.5">{data.balwadiRemark || "—"}</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
             </div>
 
-            <div className="pt-12 flex justify-between items-end text-xs font-bold">
-              <div className="text-center">
+            <div className="pt-14 pb-2 px-4 flex justify-between items-end text-xs font-bold">
+              <div className="text-center min-w-[160px]">
                 <div className="border-t border-slate-800 pt-1 px-4">
                   तयार करणाऱ्याची सही
                 </div>
-                <span className="text-[10px] font-normal">{data.preparerName}</span>
+                <span className="text-[10px] font-normal">{data.preparerName || "—"}</span>
               </div>
-              <div className="text-center">
+              <div className="text-center min-w-[180px]">
                 <div className="border-t border-slate-800 pt-1 px-4">
                   मुख्याध्यापक सही व शिक्का
                 </div>
-                <span className="text-[10px] font-normal">{data.schoolName}</span>
+                <span className="text-[10px] font-normal">{data.schoolName || "—"}</span>
               </div>
-              <div className="border-t border-slate-800 pt-1 px-4">
-                शिक्षणविस्तार अधिकारी सही
+              <div className="text-center min-w-[180px]">
+                <div className="border-t border-slate-800 pt-1 px-4">
+                  शिक्षणविस्तार अधिकारी सही
+                </div>
+                <span className="text-[10px] font-normal">&nbsp;</span>
               </div>
             </div>
           </div>

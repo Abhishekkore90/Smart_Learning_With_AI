@@ -1,8 +1,41 @@
 import { useEffect, useState } from "react";
 import { getSavedSchoolDetails } from "./shared";
 
+export interface PrapatraBItem {
+  opening: number;
+  received: number;
+  borrowed: number;
+  cookedDays: number;
+  cookedQty: number;
+}
+
+export const PRAPATRA_B_ITEMS = [
+  { name: "तांदूळ", norm: "100 ग्रॅम" },
+  { name: "मसूर डाळ", norm: "20 ग्रॅम" },
+  { name: "मुगडाळ", norm: "20 ग्रॅम" },
+  { name: "मटकी", norm: "20 ग्रॅम" },
+  { name: "हरभरा", norm: "20 ग्रॅम" },
+  { name: "वाटाणा", norm: "20 ग्रॅम" },
+  { name: "चवळी", norm: "20 ग्रॅम" },
+  { name: "तूरडाळ", norm: "20 ग्रॅम" },
+  { name: "मुग", norm: "20 ग्रॅम" },
+  { name: "सोयाबीन वडी", norm: "" },
+  { name: "जिरे", norm: "0.0003" },
+  { name: "मोहरी", norm: "0.0003" },
+  { name: "हळद", norm: "0.0004" },
+  { name: "कांदा लसूण मसाला", norm: "0.0006" },
+  { name: "मीठ", norm: "0.003" },
+  { name: "मिरची पावडर", norm: "0.0006" },
+  { name: "गरम मसाला", norm: "0.0004" },
+  { name: "सोयाबीन तेल", norm: "0.005495" },
+] as const;
+
 export interface PoshanAharData {
   monthYear: string;
+  academicYear: string;
+  kendra: string;
+  prapatraClassLabel: string;
+  healthCheckCount: number;
   smcName: string;
   schoolName: string;
   cookName: string;
@@ -21,12 +54,17 @@ export interface PoshanAharData {
   honorariumState: number;
   wednesdayCount: number;
   remarks: string;
+  prapatraItems: PrapatraBItem[];
 }
 
 export function createInitialPoshanAharState(profile: any): PoshanAharData {
   const school = getSavedSchoolDetails(profile);
   return {
     monthYear: "जून २०२६",
+    academicYear: "2026-27",
+    kendra: school.kendra || "",
+    prapatraClassLabel: "१ ली ते ५ वी",
+    healthCheckCount: 24,
     smcName: school.kendra || "धोंडेवाडी (पेड)",
     schoolName: school.schoolName || "जि. प. शाळा",
     cookName: "",
@@ -45,12 +83,20 @@ export function createInitialPoshanAharState(profile: any): PoshanAharData {
     honorariumState: 1900,
     wednesdayCount: 2,
     remarks: "",
+    prapatraItems: PRAPATRA_B_ITEMS.map((_, idx) => ({
+      opening: 0,
+      received: 0,
+      borrowed: 0,
+      cookedDays: idx === 0 || idx >= 10 ? 12 : 0,
+      cookedQty: 0,
+    })),
   };
 }
 
 interface Props {
   profile: any;
   previewRef: React.RefObject<HTMLDivElement | null>;
+  prapatraBRef: React.RefObject<HTMLDivElement | null>;
   resetSignal: number;
   onNameChange: (name: string) => void;
 }
@@ -58,6 +104,7 @@ interface Props {
 export function PoshanAharPramanpatraView({
   profile,
   previewRef,
+  prapatraBRef,
   resetSignal,
   onNameChange,
 }: Props) {
@@ -95,6 +142,25 @@ export function PoshanAharPramanpatraView({
     grantCenter1to5 + grantState1to5 + grantCenter6to8 + grantState6to8
   );
   const totalHonorarium = data.honorariumCenter + data.honorariumState;
+
+  const updatePrapatraItem = (
+    idx: number,
+    field: keyof PrapatraBItem,
+    val: string
+  ) => {
+    setData((prev) => ({
+      ...prev,
+      prapatraItems: prev.prapatraItems.map((item, i) =>
+        i === idx ? { ...item, [field]: num(val) } : item
+      ),
+    }));
+  };
+
+  const prapatraComputed = data.prapatraItems.map((item) => {
+    const total = item.opening + item.received + item.borrowed;
+    const closing = Math.max(0, total - item.cookedQty);
+    return { ...item, total, closing };
+  });
 
   return (
     <div className="space-y-4">
@@ -357,16 +423,183 @@ export function PoshanAharPramanpatraView({
               <div>एकूण अनुदान: ₹{totalGrant}</div>
               <div>एकूण मानधन: ₹{totalHonorarium}</div>
             </div>
+
+            {/* Prapatra B Data Entry */}
+            <div className="pt-4 border-t border-slate-200 space-y-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  मासिक &ldquo;ब&rdquo; प्रपत्र माहिती (तांदूळ व धान्यादी माल ताळेबंद)
+                </h3>
+                <p className="text-xs text-slate-500 font-medium">
+                  अ.क्र. ४ (एकूण) व अ.क्र. ८ (महिना अखेर शिल्लक) आपोआप मोजले जाते.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    शैक्षणिक वर्ष (सन)
+                  </label>
+                  <input
+                    type="text"
+                    value={data.academicYear}
+                    onChange={(e) =>
+                      setData({ ...data, academicYear: e.target.value })
+                    }
+                    className="w-full px-3 py-1.5 border border-slate-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">केंद्र</label>
+                  <input
+                    type="text"
+                    value={data.kendra}
+                    onChange={(e) => setData({ ...data, kendra: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-slate-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    प्रपत्र ब इयत्ता
+                  </label>
+                  <input
+                    type="text"
+                    value={data.prapatraClassLabel}
+                    onChange={(e) =>
+                      setData({ ...data, prapatraClassLabel: e.target.value })
+                    }
+                    className="w-full px-3 py-1.5 border border-slate-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    आरोग्य तपासणी विद्यार्थी संख्या
+                  </label>
+                  <input
+                    type="number"
+                    value={data.healthCheckCount}
+                    onChange={(e) =>
+                      setData({ ...data, healthCheckCount: num(e.target.value) })
+                    }
+                    className="w-full px-3 py-1.5 border border-slate-200 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full table-fixed border-collapse text-[11px] min-w-[900px]">
+                  <colgroup>
+                    <col style={{ width: "200px" }} />
+                    <col style={{ width: "110px" }} />
+                    <col style={{ width: "110px" }} />
+                    <col style={{ width: "110px" }} />
+                    <col style={{ width: "100px" }} />
+                    <col style={{ width: "90px" }} />
+                    <col style={{ width: "110px" }} />
+                    <col style={{ width: "100px" }} />
+                  </colgroup>
+                  <thead>
+                    <tr className="bg-slate-100 border border-slate-300 text-center font-black">
+                      <th className="p-2 text-left border-r border-slate-300">
+                        धान्यादी वस्तू
+                      </th>
+                      <th className="p-1.5 border-r border-slate-300">
+                        १. आरंभीची शिल्लक
+                      </th>
+                      <th className="p-1.5 border-r border-slate-300">
+                        २. चालू महिना प्राप्त
+                      </th>
+                      <th className="p-1.5 border-r border-slate-300">
+                        ३. उसनवार / लोकसहभाग
+                      </th>
+                      <th className="p-1.5 border-r border-slate-300 bg-indigo-50">
+                        ४. एकूण (Auto)
+                      </th>
+                      <th className="p-1.5 border-r border-slate-300">
+                        ५. शिजविलेले दिवस
+                      </th>
+                      <th className="p-1.5 border-r border-slate-300">
+                        ७. शिजविलेला माल
+                      </th>
+                      <th className="p-1.5 bg-emerald-50">
+                        ८. अखेर शिल्लक (Auto)
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {PRAPATRA_B_ITEMS.map((item, idx) => {
+                      const row = prapatraComputed[idx];
+                      return (
+                        <tr key={item.name} className="border border-slate-300 even:bg-slate-50/50">
+                          <td className="p-1.5 font-bold border-r border-slate-300">
+                            {item.name}
+                            {item.norm ? (
+                              <span className="text-[10px] font-normal text-slate-500 ml-1">
+                                ({item.norm})
+                              </span>
+                            ) : null}
+                          </td>
+                          {(["opening", "received", "borrowed"] as const).map((f) => (
+                            <td key={f} className="p-1 border-r border-slate-300">
+                              <input
+                                type="number"
+                                step="0.001"
+                                min={0}
+                                value={row[f]}
+                                onChange={(e) =>
+                                  updatePrapatraItem(idx, f, e.target.value)
+                                }
+                                className="w-full px-1.5 py-1 text-center border border-slate-200 rounded bg-white"
+                              />
+                            </td>
+                          ))}
+                          <td className="p-1 text-center font-bold bg-indigo-50/50 border-r border-slate-300">
+                            {row.total.toFixed(3)}
+                          </td>
+                          <td className="p-1 border-r border-slate-300">
+                            <input
+                              type="number"
+                              min={0}
+                              value={row.cookedDays}
+                              onChange={(e) =>
+                                updatePrapatraItem(idx, "cookedDays", e.target.value)
+                              }
+                              className="w-full px-1.5 py-1 text-center border border-slate-200 rounded bg-white"
+                            />
+                          </td>
+                          <td className="p-1 border-r border-slate-300">
+                            <input
+                              type="number"
+                              step="0.001"
+                              min={0}
+                              value={row.cookedQty}
+                              onChange={(e) =>
+                                updatePrapatraItem(idx, "cookedQty", e.target.value)
+                              }
+                              className="w-full px-1.5 py-1 text-center border border-slate-200 rounded bg-white"
+                            />
+                          </td>
+                          <td className="p-1 text-center font-black bg-emerald-50/60">
+                            {row.closing.toFixed(3)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* Part 2: Full-Width A4 Landscape Preview (always mounted for PDF capture) */}
-      <div className={activeTab === "preview" ? "" : "sr-only"}>
+      <div className={activeTab === "preview" ? "space-y-6" : "sr-only"}>
+        {/* PAGE 1: प्रमाणपत्र */}
         <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-3 sm:p-4 overflow-x-auto">
           <div
             ref={previewRef}
-            className="bg-white p-5 text-slate-950 text-xs min-w-[980px] flex flex-col justify-between space-y-4 border border-slate-800"
+            className="bg-white p-6 text-slate-950 text-xs min-w-[1120px] flex flex-col justify-between space-y-4 border-[2.5px] border-slate-900"
           >
             <div className="space-y-3">
               <div className="text-center space-y-0.5">
@@ -527,6 +760,254 @@ export function PoshanAharPramanpatraView({
               </div>
               <div className="border-t border-slate-800 pt-1 px-4">
                 मुख्याध्यापक / सचिव (शाळा व्यवस्थापन समिती)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* PAGE 2: मासिक "ब" प्रपत्र */}
+        <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-3 sm:p-4 overflow-x-auto">
+          <div
+            ref={prapatraBRef}
+            className="bg-white p-4 text-slate-950 text-[10px] min-w-[1120px] flex flex-col justify-between gap-3 border-[2.5px] border-slate-900 text-left"
+          >
+            {/* Header + Metadata */}
+            <div className="space-y-2">
+              <div className="text-center space-y-0.5 bg-slate-900 text-white py-2 px-3">
+                <div className="text-sm font-black tracking-wide">
+                  प्रधानमंत्री पोषण शक्ती निर्माण योजना — सन {data.academicYear}
+                </div>
+                <div className="text-xs font-bold text-slate-100">
+                  मासिक &ldquo;ब&rdquo; प्रपत्र (धान्यादी मालाचा मासिक ताळेबंद अहवाल)
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 text-[11px] font-bold border border-slate-800 bg-slate-50 px-3.5 py-2">
+                <div className="space-y-0.5 border-r border-slate-300 pr-2">
+                  <div>
+                    शाळेचे नाव :{" "}
+                    <span className="font-black text-slate-950">{data.schoolName}</span>
+                  </div>
+                  <div>
+                    केंद्र : <span className="font-semibold">{data.kendra || "—"}</span>
+                  </div>
+                </div>
+                <div className="space-y-0.5 border-r border-slate-300 px-2 text-center">
+                  <div>
+                    माहे : <span className="font-black">{data.monthYear}</span>
+                  </div>
+                  <div>
+                    इयत्ता : <span className="font-semibold">{data.prapatraClassLabel}</span>
+                  </div>
+                </div>
+                <div className="space-y-0.5 pl-2 text-right">
+                  <div>
+                    एकूण पट : <span className="font-black">{totalPat}</span>
+                  </div>
+                  <div>
+                    शिजविलेले दिवस : <span className="font-black">{data.days1to5}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Full-Height 18-Column Table */}
+            <div className="flex-1 flex flex-col">
+              <table className="w-full h-full table-fixed border-collapse text-[8.5px] text-center">
+                <colgroup>
+                  <col style={{ width: "2.8%" }} />
+                  <col style={{ width: "18.2%" }} />
+                  {PRAPATRA_B_ITEMS.map((_, idx) => (
+                    <col key={idx} style={{ width: "4.38%" }} />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr className="border border-slate-900 bg-slate-200 font-black">
+                    <th rowSpan={2} className="p-1 border-r border-slate-900 align-middle">
+                      अ.क्र.
+                    </th>
+                    <th
+                      rowSpan={2}
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 border-r border-slate-900 align-middle"
+                    >
+                      तपशील
+                    </th>
+                    <th colSpan={PRAPATRA_B_ITEMS.length} className="p-1">
+                      एकूण खर्च झालेला तांदूळ व धान्यादी मालाचा तपशील (कि.ग्रॅ.)
+                    </th>
+                  </tr>
+                  <tr className="border border-slate-900 bg-slate-100 font-bold">
+                    {PRAPATRA_B_ITEMS.map((item) => (
+                      <th
+                        key={item.name}
+                        className="p-0.5 border-r border-slate-800 last:border-r-0 align-top leading-tight"
+                      >
+                        <div>{item.name}</div>
+                        {item.norm ? (
+                          <div className="text-[7px] font-normal text-slate-600 mt-0.5">
+                            ({item.norm})
+                          </div>
+                        ) : null}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border border-slate-800">
+                    <td className="p-1.5 border-r border-slate-800 font-bold align-middle">१</td>
+                    <td
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 border-r border-slate-800 font-bold align-middle"
+                    >
+                      आरंभीची शिल्लक (मागील महिना अखेर शिल्लक कि.ग्रॅ.)
+                    </td>
+                    {prapatraComputed.map((r, i) => (
+                      <td
+                        key={i}
+                        className="p-1 border-r border-slate-300 last:border-r-0 align-middle"
+                      >
+                        {r.opening ? r.opening.toFixed(3) : "0"}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr className="border border-slate-800 bg-slate-50/60">
+                    <td className="p-1.5 border-r border-slate-800 font-bold align-middle">२</td>
+                    <td
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 border-r border-slate-800 font-bold align-middle"
+                    >
+                      चालू महिन्यामध्ये प्राप्त तांदूळ व धान्यादी माल कि.ग्रॅ.
+                    </td>
+                    {prapatraComputed.map((r, i) => (
+                      <td
+                        key={i}
+                        className="p-1 border-r border-slate-300 last:border-r-0 align-middle"
+                      >
+                        {r.received ? r.received.toFixed(3) : "0"}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr className="border border-slate-800">
+                    <td className="p-1.5 border-r border-slate-800 font-bold align-middle">३</td>
+                    <td
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 border-r border-slate-800 font-bold align-middle"
+                    >
+                      उसनवार / लोकसहभागातून प्राप्त तांदूळ व धान्यादी माल
+                    </td>
+                    {prapatraComputed.map((r, i) => (
+                      <td
+                        key={i}
+                        className="p-1 border-r border-slate-300 last:border-r-0 align-middle"
+                      >
+                        {r.borrowed ? r.borrowed.toFixed(3) : "0"}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr className="border border-slate-800 bg-indigo-50/70 font-bold">
+                    <td className="p-1.5 border-r border-slate-800 align-middle">४</td>
+                    <td
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 border-r border-slate-800 align-middle"
+                    >
+                      साठा नोंदवही प्रमाणे एकूण कि.ग्रॅ. (१ + २ + ३)
+                    </td>
+                    {prapatraComputed.map((r, i) => (
+                      <td
+                        key={i}
+                        className="p-1 border-r border-slate-300 last:border-r-0 align-middle"
+                      >
+                        {r.total.toFixed(3)}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr className="border border-slate-800">
+                    <td className="p-1.5 border-r border-slate-800 font-bold align-middle">५</td>
+                    <td
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 border-r border-slate-800 font-bold align-middle"
+                    >
+                      शिजविलेले दिवस
+                    </td>
+                    {prapatraComputed.map((r, i) => (
+                      <td
+                        key={i}
+                        className="p-1 border-r border-slate-300 last:border-r-0 align-middle"
+                      >
+                        {r.cookedDays}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr className="border border-slate-800 bg-slate-50/80">
+                    <td className="p-1.5 border-r border-slate-800 font-bold align-middle">६</td>
+                    <td
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 border-r border-slate-800 font-bold align-middle"
+                    >
+                      चालू महिन्यातील लाभार्थी
+                    </td>
+                    <td
+                      colSpan={6}
+                      className="p-1.5 border-r border-slate-800 font-black text-[10.5px] align-middle"
+                    >
+                      {totalBen}
+                    </td>
+                    <td
+                      colSpan={12}
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 font-bold text-[10px] pl-3 align-middle"
+                    >
+                      या महिन्यात आरोग्य तपासणी केलेली विद्यार्थी संख्या :{" "}
+                      <span className="font-black text-slate-950">
+                        {data.healthCheckCount}
+                      </span>
+                    </td>
+                  </tr>
+                  <tr className="border border-slate-800">
+                    <td className="p-1.5 border-r border-slate-800 font-bold align-middle">७</td>
+                    <td
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 border-r border-slate-800 font-bold align-middle"
+                    >
+                      शिजविलेला माल (लाभार्थी प्रमाणे धान्यादी माल कि.ग्रॅ.)
+                    </td>
+                    {prapatraComputed.map((r, i) => (
+                      <td
+                        key={i}
+                        className="p-1 border-r border-slate-300 last:border-r-0 align-middle"
+                      >
+                        {r.cookedQty ? r.cookedQty.toFixed(3) : "0.000"}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr className="border border-slate-900 bg-emerald-50/80 font-black">
+                    <td className="p-1.5 border-r border-slate-800 align-middle">८</td>
+                    <td
+                      style={{ textAlign: "left" }}
+                      className="p-1.5 border-r border-slate-800 align-middle"
+                    >
+                      महिना अखेर शिल्लक तांदूळ व धान्यादी माल कि.ग्रॅ. (४ - ७)
+                    </td>
+                    {prapatraComputed.map((r, i) => (
+                      <td
+                        key={i}
+                        className="p-1 border-r border-slate-300 last:border-r-0 align-middle"
+                      >
+                        {r.closing.toFixed(3)}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="pt-8 pb-1 px-6 flex justify-between items-end text-xs font-bold">
+              <div className="border-t border-slate-800 pt-1 px-5">
+                अध्यक्ष (शाळा व्यवस्थापन समिती)
+              </div>
+              <div className="border-t border-slate-800 pt-1 px-5">
+                मुख्याध्यापक स्वाक्षरी व शिक्का
               </div>
             </div>
           </div>

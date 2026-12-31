@@ -86,7 +86,7 @@ export async function downloadElementsAsPdf(
     import("jspdf"),
   ]);
 
-  const { prefix, nameSuffix = "", orientation } = options;
+  const { prefix, nameSuffix = "", orientation, targetWidthPx, targetMinHeightPx } = options;
 
   const canvases: HTMLCanvasElement[] = [];
   for (const el of elements) {
@@ -95,6 +95,7 @@ export async function downloadElementsAsPdf(
       useCORS: true,
       logging: false,
       backgroundColor: "#ffffff",
+      windowWidth: targetWidthPx,
       scrollX: 0,
       scrollY: 0,
       onclone: (clonedDoc: Document, clonedEl: HTMLElement) => {
@@ -102,8 +103,17 @@ export async function downloadElementsAsPdf(
         while (parent && parent !== clonedDoc.body) {
           parent.style.transform = "none";
           (parent.style as any).zoom = "1";
+          parent.style.width = "auto";
+          parent.style.maxWidth = "none";
+          parent.style.overflow = "visible";
           parent = parent.parentElement;
         }
+        clonedEl.style.width = `${targetWidthPx}px`;
+        clonedEl.style.maxWidth = `${targetWidthPx}px`;
+        if (targetMinHeightPx) {
+          clonedEl.style.minHeight = `${targetMinHeightPx}px`;
+        }
+        clonedEl.style.margin = "0";
         clonedEl.style.boxShadow = "none";
         clonedEl.style.backgroundColor = "#ffffff";
       },
@@ -125,7 +135,7 @@ export async function downloadElementsAsPdf(
 
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
-    const margin = 8;
+    const margin = 6;
     const maxWidth = pageWidth - margin * 2;
     const maxHeight = pageHeight - margin * 2;
 
@@ -136,10 +146,7 @@ export async function downloadElementsAsPdf(
       const renderWidth = canvas.width * ratio;
       const renderHeight = canvas.height * ratio;
       const offsetX = (pageWidth - renderWidth) / 2;
-      const offsetY =
-        canvases.length === 1
-          ? Math.max(margin, (pageHeight - renderHeight) / 2)
-          : margin;
+      const offsetY = margin;
 
       pdf.addImage(imgData, "JPEG", offsetX, offsetY, renderWidth, renderHeight, undefined, "MEDIUM");
     });
