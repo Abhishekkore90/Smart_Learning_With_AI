@@ -5277,13 +5277,14 @@ function TeacherMDMPage() {
     return Number(totalUsed.toFixed(6));
   };
 
-  const getUsedDaysForMonth = (
+  const getItemUsageStatsForMonth = (
     monthName: string,
     yearStr: string,
     classStr: string,
     itemName: string
-  ): number => {
+  ): { daysCount: number; beneficiarySum: number } => {
     let daysCount = 0;
+    let beneficiarySum = 0;
 
     const monthMap: { [k: string]: number } = {
       "January": 1, "February": 2, "March": 3, "April": 4,
@@ -5302,10 +5303,30 @@ function TeacherMDMPage() {
       const dateISO = `${year}-${String(monthNum).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
       if (getUsedForDate(dateISO, classStr, itemName) > 0) {
         daysCount++;
+        const daily = getDailyDataForMonthDate(dateISO, classStr as "1 To 5" | "6 To 8");
+        beneficiarySum += Number(daily.beneficiary) || 0;
       }
     }
 
-    return daysCount;
+    return { daysCount, beneficiarySum };
+  };
+
+  const getUsedDaysForMonth = (
+    monthName: string,
+    yearStr: string,
+    classStr: string,
+    itemName: string
+  ): number => {
+    return getItemUsageStatsForMonth(monthName, yearStr, classStr, itemName).daysCount;
+  };
+
+  const getItemBeneficiaryForMonth = (
+    monthName: string,
+    yearStr: string,
+    classStr: string,
+    itemName: string
+  ): number => {
+    return getItemUsageStatsForMonth(monthName, yearStr, classStr, itemName).beneficiarySum;
   };
 
   const getInitialOpeningStockValue = (name: string): number => {
@@ -15716,6 +15737,12 @@ function TeacherMDMPage() {
                                   cls,
                                   targetKey
                                 );
+                                const itemBeneficiary = getItemBeneficiaryForMonth(
+                                  monthlyReportMonth || "April",
+                                  calcYear.toString(),
+                                  cls,
+                                  targetKey
+                                );
                                 return {
                                   opening,
                                   received,
@@ -15725,6 +15752,7 @@ function TeacherMDMPage() {
                                   spoiled,
                                   closing,
                                   cookedDays: itemCookedDays,
+                                  itemBeneficiary,
                                 };
                               };
 
@@ -15983,9 +16011,25 @@ function TeacherMDMPage() {
                                               <td className="border border-black p-0.5 text-left pl-1 leading-tight">चालू महिन्यातील लाभार्थी</td>
                                               {B_FORM_ITEMS.map((item) => {
                                                 const data = getBFormStockData(item.key, cls);
+                                                const isMenuSpecificItem = [
+                                                  "Mugdal",
+                                                  "Turdal",
+                                                  "Matki",
+                                                  "Cowpea",
+                                                  "Masurdal",
+                                                  "Pease",
+                                                  "Gram",
+                                                  "Moong",
+                                                  "Soyabean Wadi",
+                                                ].includes(item.key);
+                                                const rowBeneficiary = isMenuSpecificItem
+                                                  ? data.itemBeneficiary
+                                                  : data.spent > 0 || item.key === "Rice"
+                                                    ? beneficiarySum
+                                                    : 0;
                                                 return (
                                                   <td key={item.key} className="border border-black p-0.5 font-semibold text-xs leading-tight whitespace-nowrap">
-                                                    {data.spent > 0 || item.key === "Rice" ? (beneficiarySum > 0 ? toMarathiNumbers(beneficiarySum.toString()) : toMarathiNumbers("0")) : toMarathiNumbers("0")}
+                                                    {rowBeneficiary > 0 ? toMarathiNumbers(rowBeneficiary.toString()) : toMarathiNumbers("0")}
                                                   </td>
                                                 );
                                               })}
