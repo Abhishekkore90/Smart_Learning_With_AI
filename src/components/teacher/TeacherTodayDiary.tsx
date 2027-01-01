@@ -518,6 +518,7 @@ interface Props {
   selectedWeek?: string | null;
   selectedDate?: Date | null;
   onDateChange?: (date: Date) => void;
+  onSelectMonth?: (month: string) => void;
   onSelectWeek?: (week: string) => void;
   onBack?: () => void;
   isStudent?: boolean;
@@ -542,6 +543,7 @@ export const TeacherTodayDiary: React.FC<Props> = ({
   selectedWeek = null,
   selectedDate = null,
   onDateChange,
+  onSelectMonth,
   onSelectWeek,
   onBack,
   isStudent = false,
@@ -559,6 +561,7 @@ export const TeacherTodayDiary: React.FC<Props> = ({
   const [loadingRangeMaster, setLoadingRangeMaster] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [calendarViewDate, setCalendarViewDate] = useState<Date>(() => selectedDate || new Date());
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [isAllDaysMode, setIsAllDaysMode] = useState<boolean>(false);
   const [rangeMasterRecord, setRangeMasterRecord] = useState<any>(null);
@@ -2180,6 +2183,24 @@ export const TeacherTodayDiary: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => {
+                  if (!isCalendarOpen) {
+                    setCalendarViewDate(activeDate || selectedDate || new Date());
+                  }
+                  setIsCalendarOpen((prev) => !prev);
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-sm border ${
+                  isCalendarOpen
+                    ? "bg-slate-900 text-amber-300 border-amber-400 ring-2 ring-orange-500/30"
+                    : "bg-white hover:bg-orange-50 text-slate-800 border-slate-300 hover:border-orange-400"
+                }`}
+                title="कॅलेंडरमधून विशिष्ट दिवसाचे पाठ टाचण निवडा"
+              >
+                <CalendarIcon className="size-3.5 text-orange-500" />
+                <span>कॅलेंडर ({activeDate ? format(activeDate, "dd/MM/yyyy") : "तारीख निवडा"})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   const effectiveMonth = selectedMonth || (activeDate ? format(activeDate, "MM") : "06");
                   if (isSlotInFuture(effectiveMonth, currentTabId)) {
                     toast.error("या कालावधीची १० दिवसांची फाईल नियोजित तारखेवर उपलब्ध होईल.");
@@ -2202,6 +2223,108 @@ export const TeacherTodayDiary: React.FC<Props> = ({
               </span>
             </div>
           </div>
+
+          {isCalendarOpen && (() => {
+            const calYear = calendarViewDate.getFullYear();
+            const calMonth = calendarViewDate.getMonth();
+            const firstDayOfWeek = new Date(calYear, calMonth, 1).getDay();
+            const daysInCalMonth = new Date(calYear, calMonth + 1, 0).getDate();
+            const marathiMonths = [
+              "जानेवारी", "फेब्रुवारी", "मार्च", "एप्रिल", "मे", "जून",
+              "जुलै", "ऑगस्ट", "सप्टेंबर", "ऑक्टोबर", "नोव्हेंबर", "डिसेंबर"
+            ];
+            const weekHeaders = ["रवि", "सोम", "मंगळ", "बुध", "गुरु", "शुक्र", "शनि"];
+            const todayIso = format(new Date(), "yyyy-MM-dd");
+            const activeIso = activeDate ? format(activeDate, "yyyy-MM-dd") : "";
+
+            const cells: Array<{ day: number | null }> = [];
+            for (let i = 0; i < firstDayOfWeek; i++) cells.push({ day: null });
+            for (let d = 1; d <= daysInCalMonth; d++) cells.push({ day: d });
+
+            return (
+              <div className="bg-white border-2 border-orange-200 rounded-2xl p-3 sm:p-4 shadow-lg max-w-sm w-full space-y-3">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setCalendarViewDate(new Date(calYear, calMonth - 1, 1))}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 cursor-pointer"
+                    title="मागील महिना"
+                  >
+                    <ChevronLeft className="size-4" />
+                  </button>
+                  <div className="text-sm font-black text-slate-900">
+                    {marathiMonths[calMonth]} {calYear}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCalendarViewDate(new Date(calYear, calMonth + 1, 1))}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 cursor-pointer"
+                    title="पुढील महिना"
+                  >
+                    <ChevronRight className="size-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1 text-center">
+                  {weekHeaders.map((wh, idx) => (
+                    <div
+                      key={wh}
+                      className={`text-[10px] font-black py-1 ${idx === 0 ? "text-rose-500" : "text-slate-500"}`}
+                    >
+                      {wh}
+                    </div>
+                  ))}
+                  {cells.map((cell, idx) => {
+                    if (!cell.day) return <div key={`empty-${idx}`} />;
+                    const dObj = new Date(calYear, calMonth, cell.day);
+                    const dIso = format(dObj, "yyyy-MM-dd");
+                    const isSun = dObj.getDay() === 0;
+                    const isCustomHol = Boolean(findHolidayForDate(customHolidays, dIso, selectedClass, selectedMedium));
+                    const isFuture = isDayInFuture(dObj);
+                    const isSel = !isAllDaysMode && activeIso === dIso;
+                    const isToday = dIso === todayIso;
+
+                    return (
+                      <button
+                        key={dIso}
+                        type="button"
+                        disabled={isFuture}
+                        onClick={() => {
+                          if (isFuture) {
+                            toast.error("केवळ उद्यापर्यंतचे (पुढील १ दिवस) पाठ टाचण पाहता येईल.");
+                            return;
+                          }
+                          const newMonthStr = format(dObj, "MM");
+                          const newWeek = cell.day! <= 10 ? "1 to 10" : cell.day! <= 20 ? "11 to 20" : "21 to 31";
+                          setIsAllDaysMode(false);
+                          setActiveDate(dObj);
+                          onDateChange?.(dObj);
+                          if (onSelectMonth && newMonthStr !== selectedMonth) {
+                            onSelectMonth(newMonthStr);
+                          }
+                          onSelectWeek?.(newWeek);
+                          setIsCalendarOpen(false);
+                        }}
+                        className={`h-8 rounded-lg text-xs font-black transition-all flex items-center justify-center ${
+                          isFuture
+                            ? "text-slate-300 cursor-not-allowed"
+                            : isSel
+                            ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm cursor-pointer"
+                            : isSun || isCustomHol
+                            ? "bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                            : isToday
+                            ? "bg-amber-50 text-orange-700 ring-1 ring-orange-400 hover:bg-amber-100 cursor-pointer"
+                            : "text-slate-800 hover:bg-slate-100 cursor-pointer"
+                        }`}
+                      >
+                        {cell.day}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
           <div className="grid grid-cols-6 sm:grid-cols-11 gap-1.5 w-full">
             {/* All Days Pill */}
             <button

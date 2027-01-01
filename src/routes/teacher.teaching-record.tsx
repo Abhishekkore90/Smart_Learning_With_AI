@@ -87,6 +87,23 @@ const weeks = [
   { id: "21 to 31", label: "21 to 30/31", mr: "21 ते 30/31 तारीख" },
 ];
 
+export const getAcademicYearRange = (referenceDate: Date = new Date()) => {
+  const currentMonthNum = referenceDate.getMonth() + 1;
+  const startYear = currentMonthNum >= 6 ? referenceDate.getFullYear() : referenceDate.getFullYear() - 1;
+  const endYear = startYear + 1;
+  return {
+    startYear,
+    endYear,
+    label: `${startYear}-${String(endYear).slice(-2)}`,
+  };
+};
+
+export const getYearForAcademicMonth = (monthId: string, referenceDate: Date = new Date()): number => {
+  const mNum = parseInt(monthId, 10);
+  const { startYear, endYear } = getAcademicYearRange(referenceDate);
+  return mNum >= 6 ? startYear : endYear;
+};
+
 export const isAcademicMonthInFuture = (monthId: string, referenceDate: Date = new Date()): boolean => {
   const mNum = parseInt(monthId, 10);
   const monthOrder = mNum >= 6 ? mNum - 6 : mNum + 6;
@@ -105,7 +122,7 @@ function TeachingRecordPage() {
 
   const initialDiaryQuery = useMemo(() => {
     if (typeof window === "undefined") {
-      return { medium: null, cls: null, year: 2026, month: null, week: null, dateObj: new Date() };
+      return { medium: null, cls: null, year: new Date().getFullYear(), month: null, week: null, dateObj: new Date() };
     }
     const sp = new URLSearchParams(window.location.search);
     const rawMed = (sp.get("medium") || "").trim().toLowerCase();
@@ -113,8 +130,8 @@ function TeachingRecordPage() {
     const cls = normalizeClassQueryParam(sp.get("class"), "diary") || null;
     const rawDate = (sp.get("date") || "").trim();
     const dateMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    let year = 2026;
     let month: string | null = (sp.get("month") || "").trim() || null;
+    let year = month ? getYearForAcademicMonth(month) : new Date().getFullYear();
     let week: string | null = (sp.get("week") || "").trim() || null;
     let dateObj = new Date();
     if (dateMatch) {
@@ -1263,13 +1280,14 @@ function TeachingRecordPage() {
                           <div className="text-center space-y-2 pt-2">
                             <h2 className="text-3xl font-black text-slate-900 tracking-tight italic">Select Month / महिना निवडा</h2>
                             <p className="text-xs font-bold text-slate-500">
-                              निवडलेले माध्यम: <span className="text-orange-600 font-black">{selectedMedium === "Marathi" ? "मराठी माध्यम" : "सेमी इंग्रजी"}</span> • इयत्ता: <span className="text-purple-600 font-black">{selectedClass}</span> • वर्ष: <span className="text-teal-600 font-black">{selectedYear}</span>
+                              निवडलेले माध्यम: <span className="text-orange-600 font-black">{selectedMedium === "Marathi" ? "मराठी माध्यम" : "सेमी इंग्रजी"}</span> • इयत्ता: <span className="text-purple-600 font-black">{selectedClass}</span> • शैक्षणिक वर्ष: <span className="text-teal-600 font-black">{getAcademicYearRange().label}</span>
                             </p>
                           </div>
 
                           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 max-w-4xl mx-auto w-full">
                             {months.map((m) => {
                               const isFuture = isAcademicMonthInFuture(m.id);
+                              const monthYear = getYearForAcademicMonth(m.id);
                               return (
                                 <motion.button
                                   key={m.id}
@@ -1282,21 +1300,21 @@ function TeachingRecordPage() {
                                       return;
                                     }
                                     setSelectedMonth(m.id);
+                                    setSelectedYear(monthYear);
                                     const today = new Date();
                                     const isCurrentMonthAndYear =
-                                      selectedYear === today.getFullYear() &&
+                                      monthYear === today.getFullYear() &&
                                       parseInt(m.id, 10) === today.getMonth() + 1;
                                     const todayDay = today.getDate();
                                     const initialWeek = isCurrentMonthAndYear
                                       ? (todayDay <= 10 ? "1 to 10" : todayDay <= 20 ? "11 to 20" : "21 to 31")
                                       : "1 to 10";
                                     setSelectedWeek(initialWeek);
-                                    const updatedDate = new Date(selectedDate);
-                                    updatedDate.setFullYear(selectedYear);
-                                    updatedDate.setMonth(parseInt(m.id, 10) - 1);
-                                    if (isCurrentMonthAndYear) {
-                                      updatedDate.setDate(todayDay);
-                                    }
+                                    const updatedDate = new Date(
+                                      monthYear,
+                                      parseInt(m.id, 10) - 1,
+                                      isCurrentMonthAndYear ? todayDay : 1
+                                    );
                                     setSelectedDate(updatedDate);
                                   }}
                                   className={`group relative p-6 rounded-2xl border-2 text-center transition-all duration-300 flex flex-col items-center gap-2 shadow-sm ${
@@ -1314,7 +1332,7 @@ function TeachingRecordPage() {
                                   </div>
                                   <div className="space-y-0.5">
                                     <h3 className="text-base font-black leading-tight tracking-tight text-slate-800">{m.mr}</h3>
-                                    <p className={`text-[10px] font-bold uppercase tracking-wider ${isFuture ? "text-slate-400" : "text-pink-500"}`}>{m.name}</p>
+                                    <p className={`text-[10px] font-bold uppercase tracking-wider ${isFuture ? "text-slate-400" : "text-pink-500"}`}>{m.name} {monthYear}</p>
                                   </div>
                                   {isFuture && (
                                     <span className="text-[10px] bg-slate-200/90 text-slate-600 px-2 py-0.5 rounded-full font-black mt-1">
@@ -1352,7 +1370,14 @@ function TeachingRecordPage() {
                             selectedMonth={selectedMonth}
                             selectedWeek={selectedWeek}
                             selectedDate={selectedDate}
-                            onDateChange={(d) => setSelectedDate(d)}
+                            onDateChange={(d) => {
+                              setSelectedDate(d);
+                              setSelectedYear(d.getFullYear());
+                            }}
+                            onSelectMonth={(m) => {
+                              setSelectedMonth(m);
+                              setSelectedYear(getYearForAcademicMonth(m));
+                            }}
                             onSelectWeek={(w) => setSelectedWeek(w)}
                             onBack={handleBack}
                             schoolProfile={schoolProfile}
